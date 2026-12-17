@@ -125,7 +125,7 @@ internal class Smoke {
         try{
             LocalDb.FilePath=Path.GetFullPath("obj/Smoke/"+Guid.NewGuid().ToString("N")+".sqlite3");
             var app=new Application();
-            Desktop.Home=Path.GetFullPath(@"..\bh_backup\bin\Release");
+            Desktop.Home=Path.GetFullPath(@"Tests\fixtures");
             Desktop.Config=Path.Combine(Desktop.Home,@"data\config");Desktop.Utils=Path.Combine(Desktop.Home,@"data\utils");
             Desktop.Palette(false);
             var scope=DirectoryScope.Current();
