@@ -20,6 +20,27 @@ public partial class Printers {
     }
 }
 public partial class Shell {
+    internal void DemoUsers(List<DirectoryRow> people){
+        records=people;loaded=true;Filter();Records.SelectedIndex=0;
+    }
+    internal void TestSwitch(){
+        var network=new List<Station>();var aisReads=new List<Station>();
+        scan=new System.Threading.CancellationTokenSource();
+        aisRequested=false;
+        var active=scan;
+        Poll(scan.Token,(station,ais,token,onlyAis)=>{
+            if(!onlyAis)network.Add(station);
+            if(ais)aisReads.Add(station);
+            if(network.Count==1&&!onlyAis){
+                Monitor.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Machines.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Monitor.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            }
+            return System.Threading.Tasks.Task.FromResult(true);
+        }).GetAwaiter().GetResult();
+        Smoke.Check(active==scan&&monitor&&network.SequenceEqual(rows)&&aisReads.Count==rows.Count&&aisReads.Distinct().Count()==rows.Count,"Single scan on repeated AIS switch");
+        scan.Dispose();scan=null;Mode(false,false);
+    }
     internal void Demo(List<Station> samples){
         Identity.Text=@"DEMO\admin";DomainName.Text="office.example";
         Office.Text="6194";
@@ -28,6 +49,17 @@ public partial class Shell {
         Search.Text="НеАдЕкВаТнАя";
         Smoke.Check(Table.Items.Count==1,"Поиск по заметке в главной таблице");
         Search.Clear();Filter();Table.SelectedIndex=0;
+        TestSwitch();
+        var menu=QuickMenu(PCNote.From(samples[1]));
+        var rating=(MenuItem)menu.Items[3];
+        ((MenuItem)rating.Items[4]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Smoke.Check(samples[1].Rating==5&&Selected==samples[0]&&Ratings.Load()[samples[1].NoteKey]==5,"Rating menu targets clicked row");
+        ((MenuItem)rating.Items[6]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Smoke.Check(samples[1].Rating==null&&Ratings.Load().Count==0,"Reset rating");
+        Rate(samples[0],4);
+        Rate(samples[1],5);
+        Rate(samples[2],1);
+        Smoke.Check(Table.Columns.Last().SortMemberPath=="Rating","Numeric rating column");
         Status.Text="Демонстрационные данные";
     }
 }
@@ -107,6 +139,16 @@ internal class Smoke {
         bool refused=false;
         try{empty.Record(info,false,1,"");}catch(InvalidOperationException){refused=true;}
         Check(refused&&empty.Balance(info.Toner)==0,"Stock cannot go below zero");
+        using(var db=new LocalDb()){
+            db.Query("INSERT INTO notes VALUES('a','office.example','Old','Первая','2020')");
+            db.Query("INSERT INTO notes VALUES('b','OFFICE.EXAMPLE','OLD','Вторая','2021')");
+        }
+        PCNote.Migrate("office.example","old,Test,TEST");
+        var migrated=PCNote.All();
+        Check(migrated.Count==2&&migrated.Any(n=>n.Text.Contains("Первая")&&n.Text.Contains("Вторая")),"Preserve multiple notes and deduplicate stars");
+        foreach(var n in migrated)n.Delete();
+        PCNote.Migrate("office.example","old,Test");
+        Check(PCNote.All().Count==0,"No resurrection");
         var note=new PCNote{Computer="PC-01",Domain="office.example",Text="Неадекватная реакция очереди • O'Brien"};
         note.Save();
         var found=PCNote.All().Single();
@@ -114,10 +156,18 @@ internal class Smoke {
         found.Text+=". Проверить драйвер.";found.Save();
         Check(PCNote.All().Count==1,"Update note");
         new PCNote{Computer="PC-03",Domain="office.example",Text="Заменили картридж в кабинете 203."}.Save();
-        var notes=new Notes(null,"office.example","НЕАДЕКВАТНАЯ");
-        Check(notes.Table.Items.Count==1,"Offline search");
-        notes.Search.Clear();
-        Render(notes,"Notes",930,610);
+        var other=new PCNote{User=true,Domain="office.example",Login="pc-03",Person="Иван",Computer="PC-03"};
+        other.Save(true);other.Save(true);
+        Check(PCNote.All().Count==3,"User separate from machine");
+        var favorites=new Shell();
+        favorites.Favorites.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        favorites.Search.Text="НЕАДЕКВАТНАЯ";
+        Check(favorites.Records.Items.Count==1,"Offline search");
+        favorites.Search.Clear();
+        favorites.Records.SelectedItem=favorites.Records.Items.Cast<DirectoryRow>().First(r=>r.Name=="PC-03");
+        favorites.DomainName.Text="office.example";favorites.Identity.Text=@"DEMO\admin";
+        Render(favorites,"Notes",1220,670);
+        other.Delete();
         PCNote.All().First(n=>n.Computer=="PC-03").Delete();
         Check(PCNote.All().Count==1,"Delete note");
     }
@@ -167,12 +217,24 @@ internal class Smoke {
             users.DomainName.Text="office.example";
             users.Office.Text="6194";
             users.Kind.SelectedIndex=2;
-            users.Records.ItemsSource=new[]{new DirectoryRow{Name="Анна Соколова",Login="asokolova",Description="Сектор поддержки",State="Активна"}};
+            var user=new DirectoryRow{Name="Анна Соколова",Type="user",Domain="office.example",Login="asokolova",Description="Сектор поддержки",State="Активна"};
+            var people=new List<DirectoryRow>{user};
+            var linkedPC=new Station{Domain=user.Domain,Name="PC-05",Owner="Анна Соколова",Online="В сети",Ip="192.0.2.5",Latency=4};
+            DirectoryRow.Link(people,new[]{linkedPC});
+            Check(user.PC==linkedPC,"Linked PC");
+            users.DemoUsers(people);
+            Check(users.RecordCheck.IsEnabled&&users.NotesButton.IsEnabled&&users.RecordNetwork.Text.Contains("192.0.2.5"),"User panel");
+            users.RecordStar.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Check(PCNote.All().Single(n=>n.User).Text=="","Star without note");
+            users.RecordStar.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Check(users.Records.SelectedItem==user&&users.Records.Items.Count==1,"User selection after star toggle");
             users.Counts.Text="Показано 1 из 1";users.Empty.Visibility=Visibility.Collapsed;users.Status.Text="Демонстрационные данные";
             Render(users,"Users",1030,630);
+            DirectoryRow.Link(people,new[]{linkedPC,new Station{Domain=user.Domain,Name="PC-06",Owner=linkedPC.Owner}});
+            Check(user.PC==null,"Ambiguous PC");
             var shell=new Shell();
             shell.Kind.SelectedIndex=2;
-            Check(shell.Records.Visibility==Visibility.Visible&&shell.SidePanel.Visibility==Visibility.Collapsed,"Users");
+            Check(shell.Records.Visibility==Visibility.Visible&&shell.SidePanel.Visibility==Visibility.Visible&&!shell.NotesButton.IsEnabled,"Users");
             shell.Kind.SelectedIndex=0;shell.Demo(samples);
             Render(shell,"Directory",1260,720);
             var win=new Printers(samples,"6194   /   Workstations");win.Demo(reports);Render(win,"Printers",1080,610);

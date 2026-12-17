@@ -6,7 +6,7 @@
     <TextBlock Text="&#xE770;" FontFamily="Segoe MDL2 Assets" FontSize="23" Foreground="{DynamicResource Accent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
    </Border>
    <Button Name="Refresh" DockPanel.Dock="Right" Content="Обновить" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" VerticalAlignment="Center"/>
-   <Button Name="PCNotes" DockPanel.Dock="Right" Content="Заметки" Style="{StaticResource Quiet}" VerticalAlignment="Center"/>
+   <Button Name="PCNotes" DockPanel.Dock="Right" Content="Заметка" Style="{StaticResource Quiet}" VerticalAlignment="Center"/>
    <Button Name="Copy" DockPanel.Dock="Right" Content="Сводка для заявки" Style="{StaticResource Quiet}" ToolTip="Копировать техническую сводку без ФИО, логина и групп AD" VerticalAlignment="Center"/>
    <StackPanel><TextBlock Name="Hostname" FontSize="24" FontWeight="SemiBold"/><TextBlock Name="Person" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,4,0,0"/></StackPanel>
   </DockPanel>

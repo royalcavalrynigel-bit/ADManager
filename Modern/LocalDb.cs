@@ -26,6 +26,9 @@ internal sealed class LocalDb:IDisposable {
         try{
             Check(sqlite3_open16(FilePath,out db));
             Check(sqlite3_busy_timeout(db,3000));
+            Query("CREATE TABLE IF NOT EXISTS migrations(name TEXT PRIMARY KEY)");
+            Query("CREATE TABLE IF NOT EXISTS favorites(id TEXT PRIMARY KEY, domain TEXT, pc TEXT, person TEXT, login TEXT, dns TEXT, body TEXT, isuser INTEGER, changed TEXT)");
+            Query("CREATE TABLE IF NOT EXISTS ratings(id TEXT PRIMARY KEY, score INTEGER CHECK(score BETWEEN 1 AND 5))");
             Query("CREATE TABLE IF NOT EXISTS notes(id TEXT PRIMARY KEY, domain TEXT, pc TEXT, body TEXT, changed TEXT)");
             Query("CREATE TABLE IF NOT EXISTS queues(scope TEXT, pc TEXT, dns TEXT, room TEXT, name TEXT, address TEXT, port TEXT, driver TEXT, seen TEXT)");
             Query("CREATE INDEX IF NOT EXISTS queue_index ON queues(scope,pc)");

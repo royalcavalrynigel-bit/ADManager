@@ -9,6 +9,32 @@ using System.DirectoryServices;
 
 namespace Modern {
 public sealed class DirectoryRow {
+    internal PCNote Entry;
+    internal Station PC;
+    public string Domain {get;set;}
+    public string Machine {get{return PC==null?"":PC.Name;}}
+    public string Memo {get{return Entry==null?"":Entry.Text;}}
+    internal string LinkHint="ПК не найден";
+    internal static void Link(List<DirectoryRow> entries,IEnumerable<Station> machines){
+        // Mirror the displayName prefix lookup in DirectoryReader.Account, rejecting ambiguity in either direction.
+        var users=entries.Where(r=>r.Type=="user"&&!String.IsNullOrWhiteSpace(r.Name)).ToList();
+        foreach(var user in users){user.PC=null;user.LinkHint="ПК не найден";}
+        var names=new Dictionary<string,DirectoryRow>(StringComparer.OrdinalIgnoreCase);
+        foreach(var user in users){
+            for(int i=1;i<=user.Name.Length;i++){
+                string prefix=user.Name.Substring(0,i);
+                names[prefix]=names.ContainsKey(prefix)?null:user;
+            }
+        }
+        var ambiguous=new HashSet<DirectoryRow>();
+        foreach(var machine in machines.GroupBy(m=>m.NoteKey,StringComparer.OrdinalIgnoreCase).Select(g=>g.First())){
+            DirectoryRow user;
+            if(String.IsNullOrWhiteSpace(machine.Owner)||!names.TryGetValue(machine.Owner.Trim(),out user)||user==null)continue;
+            if(user.PC!=null||ambiguous.Contains(user)){
+                ambiguous.Add(user);user.PC=null;user.LinkHint="Несколько ПК";
+            }else user.PC=machine;
+        }
+    }
     public string Name {get;set;}
     public string Login {get;set;}
     public string Description {get;set;}
@@ -95,15 +121,17 @@ internal sealed class DirectoryScope {
         string bit="(userAccountControl:1.2.840.113556.1.4.803:=2)";
         string filter=users?"(&(objectCategory=person)(objectClass=user)"+(disabled?bit:"(!"+bit+")")+")":"(objectClass=*)";
         using(var root=new DirectoryEntry("LDAP://"+path))
-        using(var query=new DirectorySearcher(root,filter,new[]{"name","displayName","sAMAccountName","description","objectClass","userAccountControl","distinguishedName"})){
+        using(var query=new DirectorySearcher(root,filter,new[]{"name","displayName","sAMAccountName","description","objectClass","userAccountControl","distinguishedName","dNSHostName"})){
             query.PageSize=500;query.ClientTimeout=TimeSpan.FromSeconds(40);
             using(var matches=query.FindAll())foreach(SearchResult row in matches){
                 token.ThrowIfCancellationRequested();
                 Func<string,string> get=key=>row.Properties.Contains(key)?Convert.ToString(row.Properties[key][0]):"";
                 if(String.Equals(get("distinguishedName"),path.Substring(path.IndexOf('/')+1),StringComparison.OrdinalIgnoreCase))continue;
                 int flags;
-                result.Add(new DirectoryRow{Name=get("displayName")==""?get("name"):get("displayName"),Login=get("sAMAccountName"),
-                    Type=row.Properties["objectClass"].Cast<string>().LastOrDefault(),Description=get("description"),
+                string domain=path.Split('/')[0];
+                var type=row.Properties["objectClass"].Cast<string>().LastOrDefault();
+                result.Add(new DirectoryRow{Domain=domain,PC=type=="computer"?new Station{Domain=domain,Name=get("name"),Owner=get("description"),DnsName=get("dNSHostName")}:null,Name=get("displayName")==""?get("name"):get("displayName"),Login=get("sAMAccountName"),
+                    Type=type,Description=get("description"),
                     State=Int32.TryParse(get("userAccountControl"),out flags)?((flags&2)==0?"Активна":"Отключена"):"—"});
             }
         }
