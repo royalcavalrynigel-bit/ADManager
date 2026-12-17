@@ -1,0 +1,25 @@
+# Visual Studio
+.vs/
+*.suo
+*.user
+
+# Результаты компиляции
+bin/
+obj/
+
+# Архивы
+*.zip
+*.7z
+*.rar
+
+# Резервные копии
+MigrationBackup/
+
+# Локальные данные
+*.db
+*.sqlite
+*.log
+.env
+
+# Потенциально служебные данные
+ADManager-Users.html
