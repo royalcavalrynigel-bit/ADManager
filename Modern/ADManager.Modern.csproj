@@ -5,7 +5,7 @@
 <OutputType>WinExe</OutputType><TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
 <AssemblyName>ADManager.Modern</AssemblyName><RootNamespace>Modern</RootNamespace>
 <OutputPath>bin\$(Configuration)\</OutputPath><PlatformTarget>x64</PlatformTarget>
-<ApplicationIcon>..\bh_backup\COMPUTER.ICO</ApplicationIcon>
+<ApplicationIcon>COMPUTER.ICO</ApplicationIcon>
 </PropertyGroup>
 <ItemGroup>
 <Reference Include="System"/>
@@ -21,7 +21,7 @@
 <Reference Include="WindowsBase"/>
 <Reference Include="PresentationCore"/>
 <Reference Include="PresentationFramework"/>
-<Compile Include="*.cs"/><Compile Include="..\bh_backup\libs\xf_config.cs"><Link>Config.cs</Link></Compile>
+<Compile Include="*.cs"/>
 <Page Include="*.xaml"/>
 </ItemGroup>
 <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets"/>

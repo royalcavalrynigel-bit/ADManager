@@ -1,6 +1,6 @@
 ﻿# AD Manager Modern
 
-Отдельная WPF-консоль для Windows x64 и .NET Framework 4.8. Сборка находится в [bin/Release/ADManager.Modern.exe](bin/Release/ADManager.Modern.exe). Исходное решение AD_manager.sln не изменено. Проверки интерфейса и обработки данных выполняются автономно на демонстрационных данных. Для проверки сетевых функций требуется тестовый домен.
+Отдельная WPF-консоль для Windows x64 и .NET Framework 4.8. Готовый комплект для запуска лежит в [portable](../portable): скачайте папку и откройте `ADManager.Modern.exe`. Сборка из исходников появляется в [bin/Release/ADManager.Modern.exe](bin/Release/ADManager.Modern.exe). Исходное решение AD_manager.sln не изменено. Проверки интерфейса и обработки данных выполняются автономно на демонстрационных данных. Для проверки сетевых функций требуется тестовый домен.
 
 ## Размещение и права
 
@@ -102,8 +102,8 @@ Windows 10/11 x64, .NET Framework 4.8 и системная библиотека
 
 ## Исходники
 
-Main.xaml и Shell.cs задают основное окно. StationCard.xaml и StationCard.cs задают карточку. В RestartWindow.xaml и RestartWindow.cs находятся подтверждение и таймер. Workstation.cs содержит запросы WMI и вызовы Windows для перезагрузки. Desktop.cs и Styles.xaml отвечают за запуск, настройки и темы. Exchange.xaml, Exchange.cs и BrowserPane.xaml, BrowserPane.cs реализуют встроенный файловый менеджер. Directory.cs читает AD, WMI и сведения АИС. Builder.xaml и Builder.cs отвечают за подготовку пакета. Для сборки откройте ADManager.Modern.csproj в Visual Studio с компонентом разработки классических приложений .NET и целевым пакетом 4.8. Из исходного проекта используются libs\xf_config.cs и COMPUTER.ICO. Сторонних пакетов NuGet у нового проекта нет.
+Main.xaml и Shell.cs задают основное окно. StationCard.xaml и StationCard.cs задают карточку. В RestartWindow.xaml и RestartWindow.cs находятся подтверждение и таймер. Workstation.cs содержит запросы WMI и вызовы Windows для перезагрузки. Desktop.cs и Styles.xaml отвечают за запуск, настройки и темы. Exchange.xaml, Exchange.cs и BrowserPane.xaml, BrowserPane.cs реализуют встроенный файловый менеджер. Directory.cs читает AD, WMI и сведения АИС. Builder.xaml и Builder.cs отвечают за подготовку пакета. Для сборки откройте ADManager.Modern.csproj в Visual Studio с компонентом разработки классических приложений .NET и целевым пакетом 4.8. Config.cs и COMPUTER.ICO лежат в каталоге Modern. Сторонних пакетов NuGet у нового проекта нет.
 
 ## Автономные проверки
 
-Tests/Smoke.ps1 собирает Release и отдельный тестовый EXE в obj/Smoke. Тесты используют конфигурацию из дерева проекта, синтетические данные и отрисовку WPF без открытия окон. Они проверяют маршрутизацию веток, классификацию ПО, SQLite, заметки, остатки картриджей, выбор кабинета, группировку очередей, фильтры и подготовку локального источника RSAT без запуска DISM. Примеры окон сохраняются в Preview.
+Tests/Smoke.ps1 собирает Release и отдельный тестовый EXE в obj/Smoke. Тесты используют демонстрационную конфигурацию из Tests/fixtures, синтетические данные и отрисовку WPF без открытия окон. Они проверяют маршрутизацию веток, классификацию ПО, SQLite, заметки, остатки картриджей, выбор кабинета, группировку очередей, фильтры и подготовку локального источника RSAT без запуска DISM. Примеры окон сохраняются в Preview.

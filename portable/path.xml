@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appSettings>
+  <ADM_config id="data" value="data\"/>
+  <ADM_config id="config" value="data\config\"/>
+  <ADM_config id="img" value="data\img\"/>
+  <ADM_config id="utils" value="data\utils\"/>
+</appSettings>
