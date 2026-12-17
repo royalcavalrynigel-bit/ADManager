@@ -4,9 +4,17 @@ WPF-консоль для Windows x64 и .NET Framework 4.8.
 
 ## Скачать и запустить
 
-1. Откройте папку [`portable`](portable).
-2. Скачайте её целиком или возьмите архив репозитория: **Code → Download ZIP**.
-3. Запустите `portable\ADManager.Modern.exe`.
+Готовый `ADManager.Modern.exe` в репозиторий не кладётся: скачанный с GitHub файл Windows Defender пометил как угрозу и не дал его открыть. Конфигурация для запуска остаётся в папке [`portable`](portable).
+
+1. Скачайте архив репозитория: **Code → Download ZIP** и распакуйте его.
+2. Соберите программу на этом компьютере из каталога `Modern`:
+
+```powershell
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\MSBuild.exe" ADManager.Modern.csproj /p:Configuration=Release
+```
+
+3. Скопируйте `Modern\bin\Release\ADManager.Modern.exe` в папку `portable`.
+4. Запустите `portable\ADManager.Modern.exe`.
 
 Рядом с EXE должны остаться `path.xml` и папка `data`. Домен и ветки Active Directory задаются в **Настройки**. Если компьютер в домене, программа может взять DNS-имя домена из Windows.
 

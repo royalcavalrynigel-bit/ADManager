@@ -1,6 +1,6 @@
 ﻿# AD Manager Modern
 
-Отдельная WPF-консоль для Windows x64 и .NET Framework 4.8. Готовый комплект для запуска лежит в [portable](../portable): скачайте папку и откройте `ADManager.Modern.exe`. Сборка из исходников появляется в [bin/Release/ADManager.Modern.exe](bin/Release/ADManager.Modern.exe). Исходное решение AD_manager.sln не изменено. Проверки интерфейса и обработки данных выполняются автономно на демонстрационных данных. Для проверки сетевых функций требуется тестовый домен.
+Отдельная WPF-консоль для Windows x64 и .NET Framework 4.8. В [portable](../portable) лежат `path.xml` и `data`. Сборка появляется в [bin/Release/ADManager.Modern.exe](bin/Release/ADManager.Modern.exe); этот EXE нужно скопировать в `portable` и запускать уже оттуда. Готовый EXE в репозиторий не входит. Исходное решение AD_manager.sln не изменено. Проверки интерфейса и обработки данных выполняются автономно на демонстрационных данных. Для проверки сетевых функций требуется тестовый домен.
 
 ## Размещение и права
 
