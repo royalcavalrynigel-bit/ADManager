@@ -2,9 +2,9 @@
 <DockPanel Margin="24" TextElement.Foreground="{DynamicResource Ink}">
 <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12"><Button Name="History" DockPanel.Dock="Right" Content="История сборок"/><TextBlock Text="FixBuilder" FontSize="28" FontWeight="SemiBold"/></DockPanel>
 <StackPanel DockPanel.Dock="Bottom">
-<ProgressBar Name="Progress" Height="5" Margin="0,8,0,8" Foreground="#087E74"/>
+<ProgressBar Name="Progress" Height="5" Margin="0,8,0,8" Foreground="{DynamicResource AccentFill}"/>
 <TextBox Name="Report" Height="132" IsReadOnly="True" VerticalScrollBarVisibility="Auto" TextWrapping="Wrap" Text="Выберите папку Client или каталог с пронумерованными исправлениями."/>
-<WrapPanel HorizontalAlignment="Right"><Button Name="Cancel" Content="Отменить" IsEnabled="False"/><Button Name="Validate" Content="Проверить состав"/><Button Name="Create" Content="Создать EXE" Background="#087E74" Foreground="White" MinWidth="140"/></WrapPanel>
+<WrapPanel HorizontalAlignment="Right"><Button Name="Cancel" Content="Отменить" IsEnabled="False"/><Button Name="Validate" Content="Проверить состав"/><Button Name="Create" Content="Создать EXE" Background="{DynamicResource AccentFill}" Foreground="White" MinWidth="140"/></WrapPanel>
 </StackPanel>
 <DockPanel Name="Inputs">
 <StackPanel DockPanel.Dock="Top">

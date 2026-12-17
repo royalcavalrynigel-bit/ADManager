@@ -28,13 +28,13 @@
   <TextBlock Style="{StaticResource Caption}" Text="Оперативная память"/>
   <TextBlock Name="Memory" Text="—" FontWeight="SemiBold" FontSize="21" TextTrimming="CharacterEllipsis" Margin="0,6,0,6"/>
   <TextBlock Name="MemoryHint" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="13"/>
-  <ProgressBar Name="RamBar" Margin="0,13,0,0" Height="5" Background="{DynamicResource Stripe}" BorderThickness="0" Foreground="#397AE2"/>
+  <ProgressBar Name="RamBar" Margin="0,13,0,0" Height="5" Background="{DynamicResource Stripe}" BorderThickness="0" Foreground="{DynamicResource AccentFill}"/>
  </StackPanel></Border>
    <Border Style="{StaticResource Panel}" Padding="14" Margin="4,0"><StackPanel>
   <TextBlock Style="{StaticResource Caption}" Text="Свободно на системном диске"/>
   <TextBlock Name="Free" Text="—" FontWeight="SemiBold" FontSize="21" TextTrimming="CharacterEllipsis" Margin="0,6,0,6"/>
   <TextBlock Name="Volume" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="13"/>
-  <ProgressBar Name="UsedBar" Margin="0,13,0,0" Height="5" Background="{DynamicResource Stripe}" BorderThickness="0" Foreground="#397AE2"/>
+  <ProgressBar Name="UsedBar" Margin="0,13,0,0" Height="5" Background="{DynamicResource Stripe}" BorderThickness="0" Foreground="{DynamicResource AccentFill}"/>
  </StackPanel></Border>
   </UniformGrid>
   <Border Style="{StaticResource Panel}" Padding="14">

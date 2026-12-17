@@ -8,11 +8,11 @@
   <StackPanel>
    <DockPanel>
     <Button Name="Cancel" Content="Отменить" DockPanel.Dock="Right" IsEnabled="False"/>
-    <Button Name="Send" Content="На удалённый ПК   →" DockPanel.Dock="Left" Background="#355BE8" Foreground="White" Padding="18,10"/>
-    <Button Name="Receive" Content="←   На мой ПК" DockPanel.Dock="Left" Background="#087D71" Foreground="White" Padding="18,10"/>
+    <Button Name="Send" Content="На удалённый ПК   →" DockPanel.Dock="Left" Background="{DynamicResource AccentFill}" Foreground="White" Padding="18,10"/>
+    <Button Name="Receive" Content="←   На мой ПК" DockPanel.Dock="Left" Background="{DynamicResource Selected}" Foreground="{DynamicResource Ink}" BorderBrush="{DynamicResource Accent}" Padding="18,10"/>
     <TextBlock Name="Message" VerticalAlignment="Center" TextWrapping="Wrap" Margin="14,0" Text="Выделите файлы или папки и выберите направление. F5 копирует из активной панели."/>
    </DockPanel>
-   <ProgressBar Name="Bar" Height="4" Margin="3,10,3,0" Foreground="#355BE8" Background="{DynamicResource Stripe}" BorderThickness="0"/>
+   <ProgressBar Name="Bar" Height="4" Margin="3,10,3,0" Foreground="{DynamicResource AccentFill}" Background="{DynamicResource Stripe}" BorderThickness="0"/>
   </StackPanel>
  </Border>
  <Grid Name="Panels">

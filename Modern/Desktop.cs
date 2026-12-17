@@ -55,28 +55,38 @@ internal static class Desktop {
                 if(cfg.config_folder.Length>0) Config=Path.GetFullPath(cfg.config_folder);
                 if(cfg.utils_folder.Length>0) Utils=Path.GetFullPath(cfg.utils_folder);
             }
-            Palette(Get("Theme")=="dark");
+            Palette(Get("Theme")!="light");
             string mode=args.Length==0?"":args[0].TrimStart('-').ToLowerInvariant();
             if(mode=="ip"||mode=="telbook"||mode=="init") { Legacy(mode); return; }
             UseVnc=mode=="vnc"||Get("Remote")=="VNC";
             app.Run(mode=="fix"?(Window)new BuilderWindow():new Shell());
         } catch(Exception e) { MessageBox.Show(e.Message,"Ошибка запуска AD Manager"); }
     }
-    static SolidColorBrush Brush(string hex) {return new SolidColorBrush((Color)ColorConverter.ConvertFromString("#"+hex));}
+    static Color Tone(string hex) {return (Color)ColorConverter.ConvertFromString("#"+hex);}
+    static SolidColorBrush Brush(string hex) {var b=new SolidColorBrush(Tone(hex));b.Freeze();return b;}
+    static LinearGradientBrush Flow(params string[] hex) {
+        var brush=new LinearGradientBrush{StartPoint=new Point(0,0),EndPoint=new Point(1,0.2)};
+        for(int i=0;i<hex.Length;i++) brush.GradientStops.Add(new GradientStop(Tone(hex[i]),hex.Length==1?0:i/(double)(hex.Length-1)));
+        brush.Freeze();
+        return brush;
+    }
     internal static void Palette(bool dark) {
         var r=Application.Current.Resources;
-        r["Canvas"]=Brush(dark?"10151F":"F3F6FA");
-        r["Card"]=Brush(dark?"1A2230":"FFFFFF");
-        r["Stripe"]=Brush(dark?"242E3F":"F1F4F9");
-        r["Line"]=Brush(dark?"323E51":"DFE5EE");
-        r["Ink"]=Brush(dark?"EEF3FF":"14233B");
-        r["Muted"]=Brush(dark?"ACBCD2":"566780");
-        r["Accent"]=Brush(dark?"97BCFF":"2258C6");
-        r["Selected"]=Brush(dark?"233C60":"EAF2FF");
-        r["Good"]=Brush(dark?"66E1BC":"007B5A");
-        r["GoodBg"]=Brush(dark?"133F3B":"E1F7F0");
-        r["Danger"]=Brush(dark?"FFA198":"B53229");
-        r["DangerBg"]=Brush(dark?"492931":"FFF0EC");
+        r["Canvas"]=Brush(dark?"080E1C":"F3F6FA");
+        r["Card"]=Brush(dark?"10182C":"FFFFFF");
+        r["Stripe"]=Brush(dark?"18243C":"F1F4F9");
+        r["Line"]=Brush(dark?"2A3C60":"DFE5EE");
+        r["Ink"]=Brush(dark?"F4F7FC":"14233B");
+        r["Muted"]=Brush(dark?"A9B6CE":"566780");
+        r["Accent"]=Brush(dark?"9EBEFF":"2258C6");
+        r["Selected"]=Brush(dark?"1A3260":"EAF2FF");
+        r["Good"]=Brush(dark?"6FCBB4":"007B5A");
+        r["GoodBg"]=Brush(dark?"12352E":"E1F7F0");
+        r["Danger"]=Brush(dark?"E7A39A":"B53229");
+        r["DangerBg"]=Brush(dark?"3A2428":"FFF0EC");
+        r["AccentFill"]=dark?Flow("1F4EAE","2C66D0","3B78DC"):Flow("245ACB","245ACB");
+        r["PanelFill"]=dark?Flow("162038","10182C"):Flow("FFFFFF","FFFFFF");
+        r["HeaderFill"]=dark?Flow("121C36","0C1428"):Flow("FFFFFF","FFFFFF");
         if(r.MergedDictionaries.Count==0)
             r.MergedDictionaries.Add(new ResourceDictionary{Source=new Uri("/ADManager.Modern;component/Styles.xaml",UriKind.Relative)});
     }

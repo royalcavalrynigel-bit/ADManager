@@ -18,7 +18,7 @@ public sealed class FileRow {
     public long Bytes {get;set;}
     public DateTime Modified {get;set;}
     public string Icon {get{return Folder?"\uE8B7":"\uE8A5";}}
-    public string Tint {get{return Folder?"#D99A21":"#7391DD";}}
+    public string Tint {get{return Folder?"#C4B5FD":"#7DD3FC";}}
     public string Size {get{return Folder?"":Format(Bytes);}}
     internal static string Format(long bytes) {
         double n=bytes;int i=0;
@@ -86,7 +86,7 @@ public partial class BrowserPane:UserControl {
         host=target==null?null:target.Target;
         Machine.Text=host??Environment.MachineName;
         Role.Text=host==null?"МОЙ КОМПЬЮТЕР":"УДАЛЁННЫЙ КОМПЬЮТЕР";
-        if(host!=null){Badge.Background=Brushes.RoyalBlue;Glyph.Text="\uE839";}
+        if(host!=null){Glyph.Text="\uE839";}
         string first=Desktop.Get(host==null?"Left":"Right",@"C:\");
         await Browse(first);
     }

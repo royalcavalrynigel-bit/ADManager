@@ -4,7 +4,7 @@
   <Style x:Key="GridText" TargetType="TextBlock"><Setter Property="TextTrimming" Value="CharacterEllipsis"/><Setter Property="ToolTip" Value="{Binding Text,RelativeSource={RelativeSource Self}}"/></Style>
  </Window.Resources>
  <DockPanel>
-  <Border DockPanel.Dock="Top" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="22,10">
+  <Border DockPanel.Dock="Top" Background="{DynamicResource HeaderFill}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="22,10">
    <DockPanel>
     <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
      <Button Name="Theme" Style="{StaticResource Quiet}" ToolTip="Сменить тему" FontFamily="Segoe MDL2 Assets" Content="&#xE708;" FontSize="17"/>
@@ -20,7 +20,7 @@
      </Button>
     </StackPanel>
     <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Margin="0,0,26,0">
-     <Border Background="#245ACB" Width="36" Height="36" CornerRadius="10"><Path Stroke="White" StrokeThickness="1.7" StrokeLineJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center" Data="M7,0 H15 V6 H7 Z M11,6 V10 M4,14 V10 H18 V14 M0,14 H8 V20 H0 Z M14,14 H22 V20 H14 Z"/></Border>
+     <Border Background="{DynamicResource AccentFill}" Width="36" Height="36" CornerRadius="12"><Path Stroke="White" StrokeThickness="1.7" StrokeLineJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center" Data="M7,0 H15 V6 H7 Z M11,6 V10 M4,14 V10 H18 V14 M0,14 H8 V20 H0 Z M14,14 H22 V20 H14 Z"/></Border>
      <TextBlock Text="AD Manager" VerticalAlignment="Center" FontSize="20" FontWeight="Bold" Margin="10,0,0,0"/>
     </StackPanel>
     <StackPanel Orientation="Horizontal">
@@ -131,7 +131,7 @@
         <Button Name="ShowOffline" Style="{StaticResource Nav}" ToolTip="Нет ответа ICMP или ошибка DNS. Это не означает, что ПК выключен."/>
        </StackPanel>
       </DockPanel>
-      <ProgressBar DockPanel.Dock="Top" Name="ScanProgress" Height="3" Foreground="#245ACB" Background="{DynamicResource Stripe}" BorderThickness="0"/>
+      <ProgressBar DockPanel.Dock="Top" Name="ScanProgress" Height="3" Foreground="{DynamicResource AccentFill}" Background="{DynamicResource Stripe}" BorderThickness="0"/>
       <Grid>
        <DataGrid Name="Table" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{DynamicResource Line}" Background="{DynamicResource Card}" RowBackground="{DynamicResource Card}" Foreground="{DynamicResource Ink}" BorderThickness="0" HeadersVisibility="Column" RowHeight="45" ColumnHeaderHeight="38" EnableRowVirtualization="True" CanUserAddRows="False">
         <DataGrid.Columns>

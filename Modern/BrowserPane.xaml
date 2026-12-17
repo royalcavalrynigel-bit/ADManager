@@ -3,7 +3,7 @@
 <DockPanel>
  <StackPanel DockPanel.Dock="Top">
   <DockPanel Margin="2,2,2,12">
-   <Border Name="Badge" Width="42" Height="42" Background="#087D71" CornerRadius="12" Margin="0,0,11,0"><TextBlock Name="Glyph" Text="&#xE770;" FontFamily="Segoe MDL2 Assets" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="20"/></Border>
+   <Border Name="Badge" Width="42" Height="42" Background="{DynamicResource AccentFill}" CornerRadius="12" Margin="0,0,11,0"><TextBlock Name="Glyph" Text="&#xE770;" FontFamily="Segoe MDL2 Assets" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="20"/></Border>
    <StackPanel><TextBlock Name="Role" Foreground="{DynamicResource Muted}" FontSize="12"/><TextBlock Name="Machine" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/></StackPanel>
   </DockPanel>
   <DockPanel>

@@ -136,7 +136,7 @@ public partial class Shell:Window {
         Book.Click+=(o,e)=>Desktop.Legacy("telbook");
         Phones.Click+=(o,e)=>Desktop.Legacy("ip");
         History.Click+=(o,e)=>Desktop.Journal();
-        Theme.Click+=(o,e)=>{bool dark=Desktop.Get("Theme")!="dark"; Desktop.Save("Theme",dark?"dark":"light");Desktop.Palette(dark);};
+        Theme.Click+=(o,e)=>{bool light=Desktop.Get("Theme")=="light"; Desktop.Save("Theme",light?"dark":"light");Desktop.Palette(light);};
         Prefs.Click+=(o,e)=>Desktop.Preferences();
         Export.Click+=(o,e)=>Csv();
         Refresh.Click+=async(o,e)=>await Load();
