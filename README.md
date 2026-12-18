@@ -1,23 +1,35 @@
-# AD Manager
-
-WPF-консоль для Windows x64 и .NET Framework 4.8.
+# AD Manager Modern
 
 ## Скачать и запустить
 
-1. Откройте папку [`portable`](portable).
-2. Скачайте её целиком или возьмите архив репозитория: **Code → Download ZIP**.
-3. Запустите `portable\ADManager.Modern.exe`.
+Для Windows 10 и 11 x64 с .NET Framework 4.8. Готовая программа входит в архив.
 
-Рядом с EXE должны остаться `path.xml` и папка `data`. Домен и ветки Active Directory задаются в **Настройки**. Если компьютер в домене, программа может взять DNS-имя домена из Windows.
+1. [Скачайте ZIP с версией Hi-Tech](https://github.com/royalcavalrynigel-bit/ADManager/archive/refs/heads/codex/hitech.zip) или выберите ветку **codex/hitech** и нажмите **Code → Download ZIP**.
+2. Распакуйте архив целиком.
+3. Откройте **portable** и запустите **ADManager.Modern.exe**. Для переноса на рабочий компьютер достаточно папки **portable** целиком.
 
-Для чтения каталога нужна доменная учётная запись с доступом к AD. Подключение через Configuration Manager или VNC, классический `AD_manager.exe`, 7-Zip для FixBuilder и пакеты RSAT в комплект не входят: их пути указываются в настройках или кладутся в `portable\data\utils`.
+Сборка не подписана. Контрольная сумма SHA-256 находится в [ADManager.Modern.exe.sha256](portable/ADManager.Modern.exe.sha256). Для сверки из корня распакованного архива в PowerShell выполните
 
-## Сборка из исходников
+    Get-FileHash .\portable\ADManager.Modern.exe -Algorithm SHA256
 
-Откройте `Modern\ADManager.Modern.csproj` в Visual Studio с разработкой классических приложений .NET Framework 4.8. Либо из каталога `Modern`:
+## Сборка из исходников для разработчиков
 
-```powershell
-powershell -File Tests\Smoke.ps1
-```
+Для самостоятельной сборки из корня репозитория выполните
 
-Готовый EXE появится в `Modern\bin\Release\ADManager.Modern.exe`. Подробности интерфейса и проверок — в [Modern/README.md](Modern/README.md).
+    .\build.cmd
+
+Запускайте **Modern\bin\Release\ADManager.Modern.exe**. Для переноса на другой компьютер можно скопировать папку Release. Устанавливать старую версию, скачивать пакеты NuGet или подключаться к домену для сборки не требуется.
+
+В Visual Studio откройте Modern\ADManager.Modern.csproj и выберите Release. Для разработки рекомендуется .NET Framework 4.8 Developer Pack.
+
+## Автономные проверки WPF
+
+    .\build.ps1 -Test
+
+Если запуск сценариев PowerShell разрешён, выполните команду выше. Тесты используют демонстрационные данные. Результаты находятся в Modern\obj\Smoke. Запускайте проверки в интерактивном сеансе Windows.
+
+## Первый запуск
+
+Укажите домен и ветки Active Directory в настройках. Для чтения AD нужна учётная запись с соответствующими правами. Папка portable содержит шаблоны. Сборка добавляет в выходную папку только отсутствующие path.xml и data\config\optiones.ini. Без них программа использует встроенные значения по умолчанию. Не размещайте рабочие настройки в репозитории.
+
+Для отдельных операций требуются внешние инструменты. Configuration Manager, VNC, 7-Zip для FixBuilder и пакеты RSAT в комплект не входят. Телефонный справочник, IP-телефония и запуск классического приложения доступны только при наличии дополнительного AD_manager.exe рядом с EXE. [Подробности](Modern/README.md).

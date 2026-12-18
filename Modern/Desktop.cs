@@ -14,7 +14,7 @@ namespace Modern {
 internal static class Desktop {
     internal static string Home=AppDomain.CurrentDomain.BaseDirectory;
     internal static string Config, Utils;
-    static string Store=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"ADManager.Modern");
+    internal static string Store=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"ADManager.Modern");
     static XElement settings=new XElement("settings");
     internal static string Get(string key,string fallback="") { return (string)settings.Element(key)??fallback; }
     internal static void Save(string key,string value) {
@@ -38,23 +38,27 @@ internal static class Desktop {
         lock(fileLock) history.Content=new TextBox{IsReadOnly=true,Text=File.Exists(path)?String.Join("\n",File.ReadLines(path).Where(line=>!builds||line.Contains("FixBuilder •")).Reverse().Take(500)):"Пока нет записей",TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         history.Show();
     }
+    internal static void ConfigurePaths(string directory) {
+        Home=Path.GetFullPath(directory);
+        Config=Path.Combine(Home,@"data\config");
+        Utils=Path.Combine(Home,@"data\utils");
+        string file=Path.Combine(Home,"path.xml");
+        if(!File.Exists(file))return;
+        foreach(var item in XDocument.Load(file).Descendants("ADM_config")){
+            string key=(string)item.Attribute("id"), value=(string)item.Attribute("value");
+            if(String.IsNullOrWhiteSpace(value))continue;
+            if(key=="config")Config=Path.GetFullPath(Path.Combine(Home,value));
+            if(key=="utils")Utils=Path.GetFullPath(Path.Combine(Home,value));
+        }
+    }
+    internal static bool HasClassic {get{return File.Exists(Path.Combine(Home,"AD_manager.exe"));}}
     [STAThread] static void Main(string[] args) {
         var app=new Application();
         app.DispatcherUnhandledException+=(o,e)=>{ MessageBox.Show(e.Exception.Message,"AD Manager"); e.Handled=true; };
         try {
             var file=Path.Combine(Store,"settings.xml");
             if(File.Exists(file)) settings=XElement.Load(file);
-            if(!File.Exists(Path.Combine(Home,"path.xml"))) {
-                var original=Path.GetFullPath(Path.Combine(Home,@"..\..\..\bh_backup\bin\Release"));
-                if(File.Exists(Path.Combine(original,"path.xml"))) Home=original;
-            }
-            Environment.CurrentDirectory=Home;
-            Config=Path.Combine(Home,@"data\config"); Utils=Path.Combine(Home,@"data\utils");
-            if(File.Exists("path.xml")) {
-                var cfg=new bh_backup.xf_config(); cfg.LoadConfigs();
-                if(cfg.config_folder.Length>0) Config=Path.GetFullPath(cfg.config_folder);
-                if(cfg.utils_folder.Length>0) Utils=Path.GetFullPath(cfg.utils_folder);
-            }
+            ConfigurePaths(Home);
             Palette(Get("Theme")=="dark");
             string mode=args.Length==0?"":args[0].TrimStart('-').ToLowerInvariant();
             if(mode=="ip"||mode=="telbook"||mode=="init") { Legacy(mode); return; }
@@ -77,6 +81,18 @@ internal static class Desktop {
         r["GoodBg"]=Brush(dark?"133F3B":"E1F7F0");
         r["Danger"]=Brush(dark?"FFA198":"B53229");
         r["DangerBg"]=Brush(dark?"492931":"FFF0EC");
+        // Main workspace only. Keep other windows on the shared application palette.
+        r["ThemeIcon"]=dark?"\uE706":"\uE708";
+        r["InputEdge"]=Brush(dark?"536F99":"899DBD");
+        r["DeskBase"]=Brush(dark?"090F1B":"EDF2FA");
+        r["DeskPanel"]=Brush(dark?"111C2E":"FFFFFF");
+        r["DeskField"]=Brush(dark?"0B1526":"F8FAFE");
+        r["DeskEdge"]=Brush(dark?"293C56":"D6E0EE");
+        r["DeskHeader"]=Brush(dark?"1C2C44":"E8EFF9");
+        r["DeskSignal"]=Brush(dark?"52DAD8":"006C77");
+        r["DeskActive"]=Brush(dark?"153358":"E3EFFF");
+        r["DeskFocus"]=Brush(dark?"529DFD":"3069D6");
+        r["DeskKey"]=Brush(dark?"253C59":"DBE8FB");
         if(r.MergedDictionaries.Count==0)
             r.MergedDictionaries.Add(new ResourceDictionary{Source=new Uri("/ADManager.Modern;component/Styles.xaml",UriKind.Relative)});
     }
@@ -96,7 +112,9 @@ internal static class Desktop {
         using(Process.Start(new ProcessStartInfo(file,args){UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(file)})) {}
         Log(action);
     }
-    internal static void Legacy(string mode) { Start(Path.Combine(Home,"AD_manager.exe"),mode,"Классический AD Manager "+mode); }
+    internal static void Legacy(string mode) {
+        if(!HasClassic){MessageBox.Show("Этот режим требует отдельной установки AD_manager.exe рядом с программой.","AD Manager");return;}
+        Start(Path.Combine(Home,"AD_manager.exe"),mode,"Классический AD Manager "+mode); }
     internal static bool UseVnc;
     internal static event Action SettingsChanged;
     internal static string Viewer(){

@@ -20,6 +20,64 @@ public partial class Printers {
     }
 }
 public partial class Shell {
+    internal void EdgeCases(){
+        Identity.Text=@"DEMO\operator";
+        DomainName.Text="north.administration.department.long.example";
+        Office.Text="Центральное подразделение Управления автоматизации";
+        Kind.ItemsSource=Branch.Parse("Организация/Центральный офис/Рабочие станции|pc");
+        Kind.SelectedIndex=0;
+        loaded=true;Filter();
+        Smoke.Check(EmptyTitle.Text=="Нет устройств в AD","Empty device query");
+        rows.Add(new Station{Name="TERMINAL-SPECIALIST-001",Owner="Специалист",Online="Остановлено",Ip="192.0.2.201",Domain="office.example"});
+        Filter();
+        Table.Columns[0].Width=900;
+        // An invalid domain keeps this test offline even if the guard is accidentally removed.
+        scope.Domain="";
+        Status.Text="before";
+        checking=true;
+        Smoke.Check(Load().IsCompleted&&scan==null&&Status.Text=="before","Single device update blocks bulk refresh");
+        checking=false;
+        Status.Text="Демонстрационные данные";
+    }
+    internal void LargeList(bool filtered){
+        Identity.Text=@"DEMO\operator";
+        DomainName.Text="office.example";
+        Office.Text="6194";
+        rows=Enumerable.Range(1,200).Select(i=>new Station{
+            Domain="office.example", Name=(i%9==0?"NB-":"WS-")+i.ToString("0000"),
+            Owner=new[]{"Архив","Отдел кадров","Бухгалтерия","Регистрация документов","Канцелярия","Техническая поддержка","Переговорная","Рабочее место специалиста"}[i%8],
+            Online=i%7==0?"Ошибка DNS":i%5==0?"Нет ICMP":"В сети",
+            Ip=i%7==0?"":"192.0.2."+i,Location=(200+i%40).ToString(),
+            Os=i%6==0?"Windows 10 Pro":"Windows 11 Pro",Phone="21-"+(10+i%89),
+            Latency=i%7==0||i%5==0?(long?)null:3+i%12
+        }).ToList();
+        loaded=true;Filter();
+        var chosenDomain=rows[1].Domain;
+        stars.Add(rows[1].Name);
+        QualifyFavorites(chosenDomain);
+        Mode(false,true);
+        Smoke.Check(Table.Items.Count==1,"Migrate unqualified favorite");
+        rows[1].Domain="different.example";Filter();
+        Smoke.Check(Table.Items.Count==0,"Favorite domain isolation");
+        rows[1].Domain=chosenDomain;
+        Search.Text="no-match";
+        Smoke.Check(EmptyTitle.Text=="Нет совпадений","Favorite search miss");
+        stars.Clear(); Search.Clear();Mode(false,false);
+        Smoke.Check(Table.Items.Count==200&&Table.EnableRowVirtualization,"200 devices");
+        Table.SelectedIndex=1;
+        var chosen=Selected;
+        Search.Text="Бухгалтерия";
+        Smoke.Check(Selected==chosen&&Table.Items.Count==25,"Search preserves matching selection");
+        var snapshot=CsvSnapshot();
+        Search.Text="WS-0197";
+        Smoke.Check(Table.Items.Count==1&&Selected==null&&Details.Visibility==Visibility.Collapsed,"No implicit selection");
+        Smoke.Check(snapshot.Count==26&&snapshot[1].Contains("WS-0002"),"CSV snapshot");
+        ClearSearch.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Smoke.Check(Table.Items.Count==200&&Search.Text=="","Clear search");
+        if(filtered)Search.Text="Бухгалтерия";
+        Table.SelectedIndex=filtered?0:1;
+        Status.Text="Демонстрационные данные";
+    }
     internal void Demo(List<Station> samples){
         Identity.Text=@"DEMO\admin";DomainName.Text="office.example";
         Office.Text="6194";
@@ -46,11 +104,21 @@ internal class Smoke {
         panel.Measure(new Size(width,height));panel.Arrange(new Rect(0,0,width,height));panel.UpdateLayout();
         System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle,new Action(()=>{}));
         panel.UpdateLayout();
+        var shell=win as Shell;
+        if(shell!=null){
+            double center=shell.SearchFrame.TranslatePoint(new Point(shell.SearchFrame.ActualWidth/2,0),panel).X;
+            Check(Math.Abs(center-width/2.0)<=2,"Centered search "+width);
+            if(shell.Table.Visibility==Visibility.Visible){
+                Check(shell.Table.Columns[1].ActualWidth>=125&&shell.Table.Columns[4].ActualWidth>=137,"Readable status and IP");
+                Check(shell.Table.Columns[0].ActualWidth<=310,"Frozen column leaves space");
+            }
+            Check(shell.Office.ActualWidth<=144&&shell.Kind.ActualWidth<=212&&shell.Refresh.ActualWidth>=120,"Scope controls");
+        }
         var bitmap=new RenderTargetBitmap(width,height,96,96,PixelFormats.Pbgra32);
         bitmap.Render(panel);
         var png=new PngBitmapEncoder();
         png.Frames.Add(BitmapFrame.Create(bitmap));
-        using(var stream=File.Create("Preview/"+name+".png"))png.Save(stream);
+        using(var stream=File.Create("obj/Smoke/"+name+".png"))png.Save(stream);
         Console.WriteLine("OK "+name);
     }
     static void ZipTest(){
@@ -121,12 +189,16 @@ internal class Smoke {
         PCNote.All().First(n=>n.Computer=="PC-03").Delete();
         Check(PCNote.All().Count==1,"Delete note");
     }
-    [STAThread] static int Main(){
+    [STAThread] static int Main(string[] args){
         try{
             LocalDb.FilePath=Path.GetFullPath("obj/Smoke/"+Guid.NewGuid().ToString("N")+".sqlite3");
             var app=new Application();
-            Desktop.Home=Path.GetFullPath(@"Tests\fixtures");
-            Desktop.Config=Path.Combine(Desktop.Home,@"data\config");Desktop.Utils=Path.Combine(Desktop.Home,@"data\utils");
+            Desktop.Store=Path.ChangeExtension(LocalDb.FilePath,"profile");
+            Desktop.ConfigurePaths(Desktop.Store);
+            Check(DirectoryScope.Ini("domain","default")=="default","No configuration required");
+            Desktop.ConfigurePaths(args.Length==0?@"bin\Release":args[0]);
+            Check(File.Exists(Path.Combine(Desktop.Home,"path.xml"))&&File.Exists(Path.Combine(Desktop.Config,"optiones.ini")),"Standalone output");
+            Desktop.ConfigurePaths(@"Tests\fixtures");
             Desktop.Palette(false);
             var scope=DirectoryScope.Current();
             Check(scope.Suffix("6194").StartsWith("OU=IFNS6194,OU=UFNS61,"),"6194");
@@ -175,6 +247,17 @@ internal class Smoke {
             Check(shell.Records.Visibility==Visibility.Visible&&shell.SidePanel.Visibility==Visibility.Collapsed,"Users");
             shell.Kind.SelectedIndex=0;shell.Demo(samples);
             Render(shell,"Directory",1260,720);
+            foreach(bool dark in new[]{false,true}){
+                Desktop.Palette(dark);
+                foreach(int width in new[]{1380,990}){
+                    var screen=new Shell();
+                    screen.LargeList(width==990);
+                    Render(screen,(dark?"Dark":"Light")+width,width,width==990?630:820);
+                }
+            }
+            var edge=new Shell();edge.EdgeCases();
+            Render(edge,"LongValues",990,630);
+            Desktop.Palette(false);
             var win=new Printers(samples,"6194   /   Workstations");win.Demo(reports);Render(win,"Printers",1080,610);
             var card=new StationCard(samples[0]);
             card.SessionUser.Text=@"DEMO\ivanov";card.Uptime.Text="2 дн. 04 ч.";card.Memory.Text="7,2 ГБ";card.Free.Text="96 ГБ";

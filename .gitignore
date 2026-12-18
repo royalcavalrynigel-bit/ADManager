@@ -23,3 +23,7 @@ MigrationBackup/
 
 # Потенциально служебные данные
 ADManager-Users.html
+
+/portable/*.exe
+!/portable/ADManager.Modern.exe
+*.sqlite3
