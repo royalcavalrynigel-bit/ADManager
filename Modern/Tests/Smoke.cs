@@ -106,6 +106,13 @@ internal class Smoke {
         panel.UpdateLayout();
         var shell=win as Shell;
         if(shell!=null){
+            var chrome=System.Windows.Shell.WindowChrome.GetWindowChrome(shell);
+            Check(chrome!=null&&chrome.CaptionHeight>0&&shell.WindowHeader.TranslatePoint(new Point(),panel).Y==0,"Integrated caption");
+            Check(shell.Builder.TranslatePoint(new Point(shell.Builder.ActualWidth,0),panel).X<=shell.Theme.TranslatePoint(new Point(),panel).X,
+                "Navigation fits the title bar "+width);
+            foreach(var button in new[]{shell.Machines,shell.Builder,shell.Theme,shell.Prefs,shell.Extra,shell.MinimizeWindow,shell.MaximizeWindow,shell.CloseWindow})
+                Check(System.Windows.Shell.WindowChrome.GetIsHitTestVisibleInChrome(button)&&button.ActualWidth>0&&
+                    button.TranslatePoint(new Point(button.ActualWidth,0),panel).X<=width,"Interactive caption "+button.Name);
             double center=shell.SearchFrame.TranslatePoint(new Point(shell.SearchFrame.ActualWidth/2,0),panel).X;
             Check(Math.Abs(center-width/2.0)<=2,"Centered search "+width);
             if(shell.Table.Visibility==Visibility.Visible){

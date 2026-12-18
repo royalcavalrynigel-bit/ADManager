@@ -90,6 +90,35 @@ public partial class Shell:Window {
         TitleText.Text=compact?(Current.Kind=="user"?"Пользователи":"Объекты AD"):monitor?"Контроль АИС":favorite?"Избранное":"Рабочие места";
         Filter();
     }
+    void HeaderSizeChanged(object sender,SizeChangedEventArgs e){
+        BrandName.Visibility=e.NewSize.Width<1110?Visibility.Collapsed:Visibility.Visible;
+    }
+    void MinimizeClick(object sender,RoutedEventArgs e){SystemCommands.MinimizeWindow(this);}
+    void MaximizeClick(object sender,RoutedEventArgs e){
+        if(WindowState==WindowState.Maximized)SystemCommands.RestoreWindow(this);
+        else SystemCommands.MaximizeWindow(this);
+    }
+    void CloseClick(object sender,RoutedEventArgs e){SystemCommands.CloseWindow(this);}
+    [DllImport("user32.dll")]
+    static extern int GetSystemMetrics(int index);
+    Thickness MaximizedFrame(){
+        // The native frame includes the padded border. Both metrics are in device pixels.
+        const int SM_CXSIZEFRAME=32, SM_CYSIZEFRAME=33, SM_CXPADDEDBORDER=92;
+        int padding=GetSystemMetrics(SM_CXPADDEDBORDER);
+        var scale=System.Windows.Media.VisualTreeHelper.GetDpi(this);
+        double x=(GetSystemMetrics(SM_CXSIZEFRAME)+padding)/scale.DpiScaleX;
+        double y=(GetSystemMetrics(SM_CYSIZEFRAME)+padding)/scale.DpiScaleY;
+        return new Thickness(x,y,x,y);
+    }
+    protected override void OnStateChanged(EventArgs e){
+        base.OnStateChanged(e);
+        if(Workspace==null || WindowState==WindowState.Minimized)return;
+        bool full=WindowState==WindowState.Maximized;
+        // Windows places the invisible resize frame outside the work area when maximized.
+        Workspace.Margin=full?MaximizedFrame():new Thickness(0);
+        MaximizeWindow.Content=full?"\uE923":"\uE922";
+        MaximizeWindow.ToolTip=full?"Восстановить":"Развернуть";
+    }
     public Shell() {
         InitializeComponent();
         Identity.Text=System.Security.Principal.WindowsIdentity.GetCurrent().Name;
