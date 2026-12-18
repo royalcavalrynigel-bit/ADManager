@@ -50,7 +50,7 @@ internal class Smoke {
         bitmap.Render(panel);
         var png=new PngBitmapEncoder();
         png.Frames.Add(BitmapFrame.Create(bitmap));
-        using(var stream=File.Create("Preview/"+name+".png"))png.Save(stream);
+        using(var stream=File.Create("obj/Smoke/"+name+".png"))png.Save(stream);
         Console.WriteLine("OK "+name);
     }
     static void ZipTest(){
@@ -125,8 +125,12 @@ internal class Smoke {
         try{
             LocalDb.FilePath=Path.GetFullPath("obj/Smoke/"+Guid.NewGuid().ToString("N")+".sqlite3");
             var app=new Application();
-            Desktop.Home=Path.GetFullPath(@"Tests\fixtures");
-            Desktop.Config=Path.Combine(Desktop.Home,@"data\config");Desktop.Utils=Path.Combine(Desktop.Home,@"data\utils");
+            Desktop.Store=Path.ChangeExtension(LocalDb.FilePath,"profile");
+            Desktop.ConfigurePaths(Desktop.Store);
+            Check(DirectoryScope.Ini("domain","default")=="default","No configuration required");
+            Desktop.ConfigurePaths(@"bin\Release");
+            Check(File.Exists(Path.Combine(Desktop.Home,"path.xml"))&&File.Exists(Path.Combine(Desktop.Config,"optiones.ini")),"Standalone output");
+            Desktop.ConfigurePaths(@"Tests\fixtures");
             Desktop.Palette(false);
             var scope=DirectoryScope.Current();
             Check(scope.Suffix("6194").StartsWith("OU=IFNS6194,OU=UFNS61,"),"6194");

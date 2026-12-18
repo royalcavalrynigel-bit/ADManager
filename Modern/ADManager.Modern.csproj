@@ -25,4 +25,12 @@
 <Page Include="*.xaml"/>
 </ItemGroup>
 <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets"/>
+<!-- Seed a new output directory without overwriting local deployment settings. -->
+<Target Name="AfterBuild">
+  <Copy SourceFiles="..\portable\path.xml" DestinationFolder="$(TargetDir)"
+        Condition="!Exists('$(TargetDir)path.xml')" />
+  <Copy SourceFiles="..\portable\data\config\optiones.ini" DestinationFolder="$(TargetDir)data\config"
+        Condition="!Exists('$(TargetDir)data\config\optiones.ini')" />
+  <MakeDir Directories="$(TargetDir)data\utils" />
+</Target>
 </Project>

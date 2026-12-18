@@ -38,7 +38,7 @@ internal sealed class DirectoryScope {
     internal string Domain,Root,Pattern,Branches;
     internal bool Legacy;
     internal static string Ini(string key,string fallback=""){
-        string value=new bh_backup.xf_InI(Path.Combine(Desktop.Config,"optiones.ini")).Read("optiones",key).Trim();
+        string value=Config.ReadOption(Path.Combine(Desktop.Config,"optiones.ini"),key);
         return value.Length==0?fallback:value;
     }
     static IEnumerable<XElement> Read(string file){

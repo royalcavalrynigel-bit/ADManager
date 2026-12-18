@@ -132,6 +132,13 @@ public partial class Shell:Window {
         Target.Text=Desktop.Get("Version");Fixes.Text=Desktop.Get("Fixes");
         Target.TextChanged+=(o,e)=>Filter();Fixes.TextChanged+=(o,e)=>Filter();
         Builder.Click+=(o,e)=>new BuilderWindow().Show();
+        if(!Desktop.HasClassic){
+            foreach(var entry in new[]{Legacy,Book,Phones}){
+                entry.IsEnabled=false;
+                entry.ToolTip="Требуется дополнительный модуль AD_manager.exe";
+                System.Windows.Controls.ToolTipService.SetShowOnDisabled(entry,true);
+            }
+        }
         Legacy.Click+=(o,e)=>Desktop.Legacy("");
         Book.Click+=(o,e)=>Desktop.Legacy("telbook");
         Phones.Click+=(o,e)=>Desktop.Legacy("ip");

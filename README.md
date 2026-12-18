@@ -1,23 +1,23 @@
-# AD Manager
+# AD Manager Modern
 
-WPF-консоль для Windows x64 и .NET Framework 4.8.
+## Сборка из GitHub
 
-## Скачать и запустить
+На Windows 10 или 11 x64 с .NET Framework 4.8 скачайте **Code → Download ZIP** с нужной ветки и распакуйте архив целиком. В PowerShell из корня репозитория выполните
 
-1. Откройте папку [`portable`](portable).
-2. Скачайте её целиком или возьмите архив репозитория: **Code → Download ZIP**.
-3. Запустите `portable\ADManager.Modern.exe`.
+    powershell.exe -NoProfile -File .\build.ps1
 
-Рядом с EXE должны остаться `path.xml` и папка `data`. Домен и ветки Active Directory задаются в **Настройки**. Если компьютер в домене, программа может взять DNS-имя домена из Windows.
+Запускайте **Modern\bin\Release\ADManager.Modern.exe**. Для переноса на другой компьютер можно скопировать папку Release. Устанавливать старую версию, скачивать пакеты NuGet или подключаться к домену для сборки не требуется.
 
-Для чтения каталога нужна доменная учётная запись с доступом к AD. Подключение через Configuration Manager или VNC, классический `AD_manager.exe`, 7-Zip для FixBuilder и пакеты RSAT в комплект не входят: их пути указываются в настройках или кладутся в `portable\data\utils`.
+В Visual Studio откройте Modern\ADManager.Modern.csproj и выберите Release. Для разработки рекомендуется .NET Framework 4.8 Developer Pack.
 
-## Сборка из исходников
+## Автономные проверки WPF
 
-Откройте `Modern\ADManager.Modern.csproj` в Visual Studio с разработкой классических приложений .NET Framework 4.8. Либо из каталога `Modern`:
+    powershell.exe -NoProfile -File .\build.ps1 -Test
 
-```powershell
-powershell -File Tests\Smoke.ps1
-```
+Тесты используют демонстрационные данные. Результаты находятся в Modern\obj\Smoke. Запускайте проверки в интерактивном сеансе Windows.
 
-Готовый EXE появится в `Modern\bin\Release\ADManager.Modern.exe`. Подробности интерфейса и проверок — в [Modern/README.md](Modern/README.md).
+## Первый запуск
+
+Укажите домен и ветки Active Directory в настройках. Для чтения AD нужна учётная запись с соответствующими правами. Папка portable содержит шаблоны. Сборка добавляет в выходную папку только отсутствующие path.xml и data\config\optiones.ini. Без них программа использует встроенные значения по умолчанию. Не размещайте рабочие настройки в репозитории.
+
+Для отдельных операций требуются внешние инструменты. Configuration Manager, VNC, 7-Zip для FixBuilder и пакеты RSAT в комплект не входят. Телефонный справочник, IP-телефония и запуск классического приложения доступны только при наличии дополнительного AD_manager.exe рядом с EXE. [Подробности](Modern/README.md).
