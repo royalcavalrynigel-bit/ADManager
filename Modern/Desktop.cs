@@ -81,6 +81,18 @@ internal static class Desktop {
         r["GoodBg"]=Brush(dark?"133F3B":"E1F7F0");
         r["Danger"]=Brush(dark?"FFA198":"B53229");
         r["DangerBg"]=Brush(dark?"492931":"FFF0EC");
+        // Main workspace only. Keep other windows on the shared application palette.
+        r["ThemeIcon"]=dark?"\uE706":"\uE708";
+        r["InputEdge"]=Brush(dark?"536F99":"899DBD");
+        r["DeskBase"]=Brush(dark?"090F1B":"EDF2FA");
+        r["DeskPanel"]=Brush(dark?"111C2E":"FFFFFF");
+        r["DeskField"]=Brush(dark?"0B1526":"F8FAFE");
+        r["DeskEdge"]=Brush(dark?"293C56":"D6E0EE");
+        r["DeskHeader"]=Brush(dark?"1C2C44":"E8EFF9");
+        r["DeskSignal"]=Brush(dark?"52DAD8":"006C77");
+        r["DeskActive"]=Brush(dark?"153358":"E3EFFF");
+        r["DeskFocus"]=Brush(dark?"529DFD":"3069D6");
+        r["DeskKey"]=Brush(dark?"253C59":"DBE8FB");
         if(r.MergedDictionaries.Count==0)
             r.MergedDictionaries.Add(new ResourceDictionary{Source=new Uri("/ADManager.Modern;component/Styles.xaml",UriKind.Relative)});
     }

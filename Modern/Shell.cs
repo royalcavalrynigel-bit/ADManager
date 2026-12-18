@@ -14,9 +14,9 @@ using System.Windows.Data;
 namespace Modern {
 public partial class Shell:Window {
     private List<Station> rows=new List<Station>();
-    private HashSet<string> stars=new HashSet<string>(Desktop.Get("Stars").Split(','),StringComparer.OrdinalIgnoreCase);
+    private HashSet<string> stars=new HashSet<string>(Desktop.Get("Stars").Split(new[]{','},StringSplitOptions.RemoveEmptyEntries),StringComparer.OrdinalIgnoreCase);
     private CancellationTokenSource scan;
-    private bool monitor, favorite, loaded;
+    private bool monitor, favorite, loaded, checking;
     private int connectivity,finished;
     private Station Selected {get{return Table.SelectedItem as Station;}}
     DirectoryScope scope;
@@ -50,11 +50,23 @@ public partial class Shell:Window {
             new Printers(loaded?rows.Select(x=>x.Copy()).ToList():new List<Station>(),Office.Text+"   /   "+Current.Path,key).Show();
         }catch(Exception ex){MessageBox.Show(this,ex.Message,"Принтеры");}
     }
+    // Existing profiles stored only computer names. Bind them once to the configured domain.
+    void QualifyFavorites(string domain){
+        if(String.IsNullOrWhiteSpace(domain))return;
+        var legacy=stars.Where(name=>!name.Contains('\\')).ToArray();
+        if(legacy.Length==0)return;
+        foreach(var name in legacy){
+            stars.Remove(name);
+            stars.Add(domain+"\\"+name);
+        }
+        Desktop.Save("Stars",String.Join(",",stars));
+    }
     void Configure(){
         scope=DirectoryScope.Current();
-        DomainName.Text=scope.Domain;
+        QualifyFavorites(scope.Domain);
+        DomainName.Text=String.IsNullOrWhiteSpace(scope.Domain)?"Укажите в настройках":scope.Domain;
         Office.IsReadOnly=!scope.Pattern.Contains("{код}");
-        Office.ToolTip=Office.IsReadOnly?"В настройках задан фиксированный путь":"Введите код и нажмите Enter";
+        Office.ToolTip="Подразделение";
         if(Office.IsReadOnly)Office.Text=scope.Pattern.Length==0?"Корень":scope.Pattern;
         else Office.Text=DirectoryScope.LastCode();
         Kind.ItemsSource=Branch.Parse(scope.Branches);
@@ -85,7 +97,10 @@ public partial class Shell:Window {
         if(Double.TryParse(Desktop.Get("Width"),System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out width)&&width>=MinWidth)Width=width;
         Width=Math.Min(SystemParameters.WorkArea.Width,Width);
         Height=Math.Min(Height,SystemParameters.WorkArea.Height);
+        SearchFrame.MouseLeftButtonDown+=(o,e)=>{if(!e.Handled)Search.Focus();};
         Search.TextChanged+=(o,e)=>Filter();
+        ClearSearch.Click+=(o,e)=>{Search.Clear();Search.Focus();};
+        Search.PreviewKeyDown+=(o,e)=>{if(e.Key==Key.Escape&&Search.Text.Length>0){Search.Clear();e.Handled=true;}};
         Search.ToolTip="Поиск по компьютеру, ФИО, IP, телефону и кабинету";
         Table.SelectionChanged+=(o,e)=>Describe();
         Table.MouseDoubleClick+=(o,e)=>{if(Selected!=null && ItemsControl.ContainerFromElement(Table,e.OriginalSource as DependencyObject) is DataGridRow) Card(Selected);};
@@ -121,10 +136,22 @@ public partial class Shell:Window {
         };
         Star.Click+=(o,e)=>{
             var s=Selected;
-            if(!stars.Remove(s.Name)) stars.Add(s.Name);
+            if(!stars.Remove(s.NoteKey)) stars.Add(s.NoteKey);
             Desktop.Save("Stars",String.Join(",",stars)); Filter(); Describe();
         };
-        Check.Click+=async(o,e)=>{var s=Selected;Check.IsEnabled=false;try{await Update(s,true,CancellationToken.None);Filter();Describe();}finally{Check.IsEnabled=true;}};
+        Check.Click+=async(o,e)=>{
+            var s=Selected;
+            if(s==null||checking||scan!=null)return;
+            checking=true;
+            Refresh.IsEnabled=Check.IsEnabled=false;
+            try{
+                await Update(s,true,CancellationToken.None);
+                if(rows.Contains(s)){Filter();Describe();}
+            }finally{
+                checking=false;
+                Refresh.IsEnabled=Check.IsEnabled=scan==null;
+            }
+        };
         Machines.Click+=(o,e)=>{if(Compact&&scan==null){var first=Kind.Items.Cast<Branch>().FirstOrDefault(b=>b.Machines);if(first!=null)Kind.SelectedItem=first;}if(!Compact)Mode(false,false);};
         Monitor.Click+=(o,e)=>Mode(true,false);
         Favorites.Click+=(o,e)=>Mode(false,true);
@@ -143,7 +170,10 @@ public partial class Shell:Window {
         Book.Click+=(o,e)=>Desktop.Legacy("telbook");
         Phones.Click+=(o,e)=>Desktop.Legacy("ip");
         History.Click+=(o,e)=>Desktop.Journal();
-        Theme.Click+=(o,e)=>{bool dark=Desktop.Get("Theme")!="dark"; Desktop.Save("Theme",dark?"dark":"light");Desktop.Palette(dark);};
+        Theme.Click+=(o,e)=>{
+            bool dark=Desktop.Get("Theme")!="dark";
+            Desktop.Save("Theme",dark?"dark":"light");Desktop.Palette(dark);
+        };
         Prefs.Click+=(o,e)=>Desktop.Preferences();
         Export.Click+=(o,e)=>Csv();
         Refresh.Click+=async(o,e)=>await Load();
@@ -160,6 +190,7 @@ public partial class Shell:Window {
         }
         Mode(false,false);Describe();
         Status.Text="Введите подразделение и нажмите Enter. Двойной щелчок открывает карточку.";
+        Office.ToolTipOpening+=(o,e)=>Office.ToolTip=Office.IsReadOnly?"Фиксированный путь · "+Office.Text:"Введите код и нажмите Enter. "+Office.Text;
         Office.TextChanged+=(o,e)=>InvalidateScope();
         Office.KeyDown+=async(o,e)=>{if(e.Key==Key.Enter&&scan==null){e.Handled=true;await Load();}};
         Kind.SelectionChanged+=(o,e)=>SwitchBranch();
@@ -219,19 +250,19 @@ public partial class Shell:Window {
         Network.Text=s.Online+(s.Latency.HasValue?"  ·  "+s.Latency+" мс":"");
         Network.SetResourceReference(TextBlock.ForegroundProperty,s.Online=="В сети"?"Good":"Muted");
         Network.ToolTip=s.NetworkHint;
-        CopyIp.Content=Present(s.Ip)+"   ⧉";CopyIp.IsEnabled=!String.IsNullOrEmpty(s.Ip);
+        IpValue.Text=Present(s.Ip);CopyIp.IsEnabled=!String.IsNullOrEmpty(s.Ip);
         Contact.Text="Каб. "+Present(s.Location)+"     Тел. "+Present(s.Phone);
         OSValue.Text=Present(s.Os);
         AisValue.Text=Present(s.Version);
         FixValue.Text=Present(s.Patches);
         AisError.Text=s.Error;
-        Star.Content=stars.Contains(s.Name)?"\uE735":"\uE734";
-        Star.ToolTip=stars.Contains(s.Name)?"Убрать из избранного":"В избранное";
+        Star.Content=stars.Contains(s.NoteKey)?"\uE735":"\uE734";
+        Star.ToolTip=stars.Contains(s.NoteKey)?"Убрать из избранного":"В избранное";
         RestartWindow.Configure(Restart,s);
     }
     bool VisibleInScope(Station s,string text){
         List<PCNote> memo;
-        return (!favorite||stars.Contains(s.Name))&&(!monitor||Problems.IsChecked!=true||s.State!="Совпадает")&&
+        return (!favorite||stars.Contains(s.NoteKey))&&(!monitor||Problems.IsChecked!=true||s.State!="Совпадает")&&
             (text.Length==0||String.Join(" ",s.Name,s.Owner,s.Ip,s.Location,s.Phone,s.Os,s.Version).IndexOf(text,StringComparison.CurrentCultureIgnoreCase)>=0||notes.TryGetValue(s.NoteKey,out memo)&&memo.Any(n=>n.Matches(text)));
     }
     bool NoAnswer(Station s){return s.Online=="Нет ICMP"||s.Online=="Ошибка DNS";}
@@ -242,8 +273,8 @@ public partial class Shell:Window {
             Records.ItemsSource=visible;
             Counts.Text="Показано "+visible.Count+" из "+records.Count;
             Empty.Visibility=visible.Count==0?Visibility.Visible:Visibility.Collapsed;
-            EmptyTitle.Text=loadError??(scan!=null?"Чтение AD…":loaded?"Нет совпадений":Office.IsReadOnly?"Загрузите ветку":"Введите подразделение");
-            EmptyHint.Text=loadError!=null?"Проверьте код подразделения и путь в настройках.":loaded?"Проверьте фильтры и выбранную ветку.":"Enter или F5 для загрузки.";
+            EmptyTitle.Text=loadError??(scan!=null?"Чтение AD…":loaded?(records.Count==0?"Ветка пуста":"Нет совпадений"):Office.IsReadOnly?"Загрузите ветку":"Введите подразделение");
+            EmptyHint.Text=loadError!=null?"Проверьте код подразделения и путь в настройках.":loaded?(records.Count==0?"В этой области AD нет объектов по заданным условиям.":"Проверьте фильтры и выбранную ветку."):"Enter или F5 для загрузки.";
             return;
         }
         int total=0,online=0,offline=0,match=0;
@@ -268,12 +299,13 @@ public partial class Shell:Window {
         ShowAll.Tag=connectivity==0?"active":""; ShowOnline.Tag=connectivity==1?"active":""; ShowOffline.Tag=connectivity==2?"active":"";
         Counts.Text=monitor?"Совпадает "+match:"Показано "+allowed.Count+" из "+rows.Count;
         Empty.Visibility=allowed.Count==0?Visibility.Visible:Visibility.Collapsed;
-        EmptyTitle.Text=scan!=null?"Идёт проверка":!loaded?Office.IsReadOnly?"Загрузите ветку":"Введите подразделение":favorite&&total==0?"Нет избранных ПК":"Нет совпадений";
-        EmptyHint.Text=scan!=null?"Подходящие компьютеры появятся здесь.":!loaded?"Нажмите «Обновить» или F5, чтобы загрузить список из AD.":favorite&&total==0?"Нажмите звезду рядом с именем ПК в разделе «Компьютеры».":"Проверьте строку поиска, подразделение и фильтры.";
+        bool noStars=favorite&&!rows.Any(s=>stars.Contains(s.NoteKey));
+        EmptyTitle.Text=scan!=null?"Идёт проверка":!loaded?Office.IsReadOnly?"Загрузите ветку":"Введите подразделение":rows.Count==0?"Нет устройств в AD":noStars?"Нет избранных ПК":"Нет совпадений";
+        EmptyHint.Text=scan!=null?"Подходящие компьютеры появятся здесь.":!loaded?"Нажмите «Обновить» или F5, чтобы загрузить список из AD.":rows.Count==0?"Проверьте подразделение, ветку и флажок отключённых записей.":noStars?"Нажмите звезду рядом с именем ПК в разделе «Компьютеры».":"Проверьте строку поиска, подразделение и фильтры.";
         if(loadError!=null){EmptyTitle.Text=loadError;EmptyHint.Text="Проверьте код подразделения и путь в настройках.";}
     }
     async Task Load() {
-        if(scan!=null||Current==null)return;
+        if(scan!=null||checking||Current==null)return;
         string code=Office.IsReadOnly?"":Office.Text.Trim(),suffix;
         var branch=Current;
         try{suffix=scope.Suffix(code);}catch(Exception ex){Status.Text=ex.Message;return;}
@@ -326,6 +358,7 @@ public partial class Shell:Window {
             var s=queue.Dequeue();
             await Update(s,ais,token);
             if(token.IsCancellationRequested)break;
+            if(ReferenceEquals(s,Selected))Describe();
             ScanProgress.Value=++finished;
             if(finished%12==0||rows.Count<25){Filter();Describe();Status.Text="Проверено "+finished+" из "+rows.Count;}
         }
@@ -336,18 +369,29 @@ public partial class Shell:Window {
         catch(Exception ex){copy.Error=ex.Message;copy.Online="Ошибка";}
         if(!token.IsCancellationRequested)s.Apply(copy);
     }
-    void Csv(){
-        var dlg=new Microsoft.Win32.SaveFileDialog{Filter="CSV|*.csv",FileName="AD-Manager.csv"};
-        if(dlg.ShowDialog()!=true)return;
-        using(var file=new StreamWriter(dlg.FileName,false,new UTF8Encoding(true))) {
-            if(Compact){
-                file.WriteLine("Имя;Логин;Описание;Состояние;Тип");
-                foreach(var r in Records.Items.Cast<DirectoryRow>())file.WriteLine(String.Join(";",new[]{r.Name,r.Login,r.Description,r.State,r.Type}.Select(Cell)));
-                return;
-            }
-            file.WriteLine("Компьютер;Связь;Описание;Кабинет;IP;Телефон;ОС;Версия;Фиксы;Проверка");
-            foreach(var s in Table.Items.Cast<Station>()) file.WriteLine(String.Join(";",new[]{s.Name,s.Online,s.Owner,s.Location,s.Ip,s.Phone,s.Os,s.Version,s.Patches,s.State}.Select(Cell)));
+    List<string> CsvSnapshot(){
+        var lines=new List<string>();
+        if(Compact){
+            lines.Add("Имя;Логин;Описание;Состояние;Тип");
+            foreach(var r in Records.Items.Cast<DirectoryRow>())
+                lines.Add(String.Join(";",new[]{r.Name,r.Login,r.Description,r.State,r.Type}.Select(Cell)));
+        }else{
+            lines.Add("Компьютер;Связь;Описание;Кабинет;IP;Телефон;ОС;Версия;Фиксы;Проверка");
+            foreach(var s in Table.Items.Cast<Station>())
+                lines.Add(String.Join(";",new[]{s.Name,s.Online,s.Owner,s.Location,s.Ip,s.Phone,s.Os,s.Version,s.Patches,s.State}.Select(Cell)));
         }
+        return lines;
+    }
+    void Csv(){
+        // The modal dialog can dispatch progress callbacks which change the visible rows.
+        var lines=CsvSnapshot();
+        var dlg=new Microsoft.Win32.SaveFileDialog{Filter="CSV|*.csv",FileName="AD-Manager.csv"};
+        if(dlg.ShowDialog(this)!=true)return;
+        try{
+            File.WriteAllLines(dlg.FileName,lines,new UTF8Encoding(true));
+            Status.Text="Сохранено строк в CSV: "+(lines.Count-1);
+        }catch(UnauthorizedAccessException ex){MessageBox.Show(this,"Нет прав на запись. "+ex.Message,"Экспорт CSV");}
+         catch(IOException ex){MessageBox.Show(this,"Не удалось сохранить файл. "+ex.Message,"Экспорт CSV");}
     }
     static string Cell(string value) {
         string t=(value??"").Trim();
