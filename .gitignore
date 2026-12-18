@@ -25,4 +25,5 @@ MigrationBackup/
 ADManager-Users.html
 
 /portable/*.exe
+!/portable/ADManager.Modern.exe
 *.sqlite3

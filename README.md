@@ -1,8 +1,20 @@
 # AD Manager Modern
 
-## Сборка из GitHub
+## Скачать и запустить
 
-На Windows 10 или 11 x64 с .NET Framework 4.8 скачайте **Code → Download ZIP** с нужной ветки и распакуйте архив целиком. В PowerShell из корня репозитория выполните
+Для Windows 10 и 11 x64 с .NET Framework 4.8. Готовая программа входит в архив.
+
+1. [Скачайте ZIP с версией Hi-Tech](https://github.com/royalcavalrynigel-bit/ADManager/archive/refs/heads/codex/hitech.zip) или выберите ветку **codex/hitech** и нажмите **Code → Download ZIP**.
+2. Распакуйте архив целиком.
+3. Откройте **portable** и запустите **ADManager.Modern.exe**. Для переноса на рабочий компьютер достаточно папки **portable** целиком.
+
+Сборка не подписана. Контрольная сумма SHA-256 находится в [ADManager.Modern.exe.sha256](portable/ADManager.Modern.exe.sha256). Для сверки из корня распакованного архива в PowerShell выполните
+
+    Get-FileHash .\portable\ADManager.Modern.exe -Algorithm SHA256
+
+## Сборка из исходников для разработчиков
+
+Для самостоятельной сборки из корня репозитория выполните
 
     .\build.cmd
 
