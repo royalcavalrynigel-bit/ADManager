@@ -1,10 +1,14 @@
-# AD Manager Modern
+﻿# AD Manager Modern
+
+Тестовая версия объединяет интерфейс Hi-Tech с избранным пользователей и ПК, заметками, оценками и автоматическим опросом АИС. Быстрые действия доступны по правой кнопке мыши.
+
+Программа использует общую локальную базу с основной версией. Перед тестом закройте программу и сохраните копию файла `%LOCALAPPDATA%\ADManager.Modern\inventory.sqlite3`, если он существует. Старые заметки копируются в избранное один раз. Дальнейшие изменения заметок между версиями не синхронизируются.
 
 ## Скачать и запустить
 
 Для Windows 10 и 11 x64 с .NET Framework 4.8. Готовая программа входит в архив.
 
-1. [Скачайте ZIP с версией Hi-Tech](https://github.com/royalcavalrynigel-bit/ADManager/archive/refs/heads/codex/hitech.zip) или выберите ветку **codex/hitech** и нажмите **Code → Download ZIP**.
+1. [Скачайте ZIP с тестовой версией Hi-Tech](https://github.com/royalcavalrynigel-bit/ADManager/archive/refs/heads/test/hitech-favorites-ais.zip) или выберите ветку **test/hitech-favorites-ais** и нажмите **Code → Download ZIP**.
 2. Распакуйте архив целиком.
 3. Откройте **portable** и запустите **ADManager.Modern.exe**. Для переноса на рабочий компьютер достаточно папки **portable** целиком.
 
