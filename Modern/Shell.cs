@@ -18,6 +18,8 @@ public partial class Shell:Window {
     private CancellationTokenSource scan;
     private bool monitor, favorite, loaded, checking;
     private int connectivity,finished;
+    private bool inNotes;
+    private string directoryQuery="";
     private Station Selected {get{return Table.SelectedItem as Station;}}
     DirectoryScope scope;
     Branch Current {get{return Kind.SelectedItem as Branch;}}
@@ -27,13 +29,55 @@ public partial class Shell:Window {
     Dictionary<string,List<PCNote>> notes=new Dictionary<string,List<PCNote>>(StringComparer.OrdinalIgnoreCase);
     void ReloadNotes(){
         try{
-            notes=PCNote.All().GroupBy(n=>n.Key,StringComparer.OrdinalIgnoreCase)
+            var items=PCNote.All();
+            notes=items.GroupBy(n=>n.Key,StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g=>g.Key,g=>g.ToList(),StringComparer.OrdinalIgnoreCase);
+            if(inNotes)NotesView.SetItems(items);
             Filter();Describe();
-        }catch(Exception ex){Status.Text="Не удалось прочитать заметки. "+ex.Message;}
+        }catch(Exception ex){
+            Status.Text="Не удалось прочитать заметки. "+ex.Message;
+            if(inNotes)MessageBox.Show(this,Status.Text,"Заметки");
+        }
     }
-    void OpenNotes(Station s){
-        new Notes(s,scope.Domain,s==null?Search.Text.Trim():""){Owner=this}.ShowDialog();
+    void UpdateHeader(){
+        var active=inNotes?NotesButton:monitor?Monitor:favorite?Favorites:Machines;
+        foreach(var button in new[]{Machines,Monitor,Favorites,NotesButton})
+            button.Tag=button==active?"active":"";
+        TitleText.Text=inNotes?"Заметки":Compact?(Current.Kind=="user"?"Пользователи":"Объекты AD"):
+            monitor?"Контроль АИС":favorite?"Избранное":"Рабочие места";
+        SearchHint.Text=inNotes?"Текст заметки, компьютер или домен":Compact?"Имя, логин или описание":"ПК, кабинет, IP, телефон, заметка";
+        Search.ToolTip=SearchHint.Text;
+        System.Windows.Automation.AutomationProperties.SetName(Search,"Поиск: "+SearchHint.Text);
+    }
+    internal void OpenNotes(Station target){
+        if(inNotes&&NotesView.Editing){
+            if(target==null||!NotesView.CanLeave())return;
+        }
+        var query=target!=null?"":inNotes?Search.Text:directoryQuery;
+        NotesView.Open(target,scope.Domain,query);
+        inNotes=true;
+        DirectoryView.Visibility=DirectoryActions.Visibility=Status.Visibility=Visibility.Collapsed;
+        NotesView.Visibility=Visibility.Visible;
+        UpdateHeader();
+        Search.Text=query;
+        Search.Focus();Search.SelectAll();
+    }
+    void NavigateDirectory(bool ais,bool fav){
+        if(inNotes){
+            if(!NotesView.CanLeave())return;
+            // Restore the original input without refiltering the device list or moving its selection.
+            Search.Text=directoryQuery;
+            inNotes=false;
+            NotesView.Visibility=Visibility.Collapsed;
+            DirectoryView.Visibility=DirectoryActions.Visibility=Status.Visibility=Visibility.Visible;
+            UpdateHeader();
+            if(ais==monitor&&fav==favorite)return;
+        }
+        if(Compact&&scan==null){
+            var first=Kind.Items.Cast<Branch>().FirstOrDefault(b=>b.Machines);
+            if(first!=null)Kind.SelectedItem=first;
+        }
+        if(!Compact)Mode(ais,fav);
     }
     void OpenPrinters(){
         if(Current==null||Compact)return;
@@ -78,8 +122,6 @@ public partial class Shell:Window {
         bool compact=Compact;
         if(compact)Mode(false,false);
         MachinesLabel.Text=compact?"Каталог AD":"Компьютеры";
-        SearchHint.Text=compact?"Имя, логин или описание":"ПК, кабинет, IP, телефон, заметка";
-        Search.ToolTip=SearchHint.Text;
         SidePanel.Visibility=Filters.Visibility=Table.Visibility=PrintersButton.Visibility=compact?Visibility.Collapsed:Visibility.Visible;
         Records.Visibility=compact?Visibility.Visible:Visibility.Collapsed;
         Grid.SetColumnSpan(ResultPanel,compact?3:1);
@@ -87,7 +129,7 @@ public partial class Shell:Window {
         Disabled.IsEnabled=Current!=null&&Current.Kind!="all";
         if(!Disabled.IsEnabled)Disabled.IsChecked=false;
         Records.Columns[4].Visibility=Current!=null&&Current.Kind=="user"?Visibility.Collapsed:Visibility.Visible;
-        TitleText.Text=compact?(Current.Kind=="user"?"Пользователи":"Объекты AD"):monitor?"Контроль АИС":favorite?"Избранное":"Рабочие места";
+        UpdateHeader();
         Filter();
     }
     void HeaderSizeChanged(object sender,SizeChangedEventArgs e){
@@ -126,11 +168,22 @@ public partial class Shell:Window {
         if(Double.TryParse(Desktop.Get("Width"),System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out width)&&width>=MinWidth)Width=width;
         Width=Math.Min(SystemParameters.WorkArea.Width,Width);
         Height=Math.Min(Height,SystemParameters.WorkArea.Height);
+        if(!SystemParameters.HighContrast){
+            var uri=new Uri("/ADManager.Modern;component/SearchIBeam.cur",UriKind.Relative);
+            using(var resource=Application.GetResourceStream(uri).Stream)
+                Search.Cursor=new Cursor(resource,true);
+            Search.ForceCursor=true;
+        }
         SearchFrame.MouseLeftButtonDown+=(o,e)=>{if(!e.Handled)Search.Focus();};
-        Search.TextChanged+=(o,e)=>Filter();
+        Search.TextChanged+=(o,e)=>{
+            if(inNotes)NotesView.SearchFor(Search.Text);
+            else{directoryQuery=Search.Text;Filter();}
+        };
+        NotesView.ClearQuery+=()=>Search.Clear();
+        NotesView.EditingChanged+=editing=>SearchFrame.IsEnabled=NewNote.IsEnabled=!editing;
+        NewNote.Click+=(o,e)=>NotesView.BeginEdit(null);
         ClearSearch.Click+=(o,e)=>{Search.Clear();Search.Focus();};
         Search.PreviewKeyDown+=(o,e)=>{if(e.Key==Key.Escape&&Search.Text.Length>0){Search.Clear();e.Handled=true;}};
-        Search.ToolTip="Поиск по компьютеру, ФИО, IP, телефону и кабинету";
         Table.SelectionChanged+=(o,e)=>Describe();
         Table.MouseDoubleClick+=(o,e)=>{if(Selected!=null && ItemsControl.ContainerFromElement(Table,e.OriginalSource as DependencyObject) is DataGridRow) Card(Selected);};
         More.Click+=(o,e)=>Card(Selected);
@@ -181,9 +234,9 @@ public partial class Shell:Window {
                 Refresh.IsEnabled=Check.IsEnabled=scan==null;
             }
         };
-        Machines.Click+=(o,e)=>{if(Compact&&scan==null){var first=Kind.Items.Cast<Branch>().FirstOrDefault(b=>b.Machines);if(first!=null)Kind.SelectedItem=first;}if(!Compact)Mode(false,false);};
-        Monitor.Click+=(o,e)=>Mode(true,false);
-        Favorites.Click+=(o,e)=>Mode(false,true);
+        Machines.Click+=(o,e)=>NavigateDirectory(false,false);
+        Monitor.Click+=(o,e)=>NavigateDirectory(true,false);
+        Favorites.Click+=(o,e)=>NavigateDirectory(false,true);
         Problems.Click+=(o,e)=>Filter();
         Target.Text=Desktop.Get("Version");Fixes.Text=Desktop.Get("Fixes");
         Target.TextChanged+=(o,e)=>Filter();Fixes.TextChanged+=(o,e)=>Filter();
@@ -208,6 +261,7 @@ public partial class Shell:Window {
         Refresh.Click+=async(o,e)=>await Load();
         Stop.Click+=(o,e)=>{if(scan!=null)scan.Cancel();Status.Text="Ожидание завершения текущих запросов…";};
         Closing+=(o,e)=>{
+            if(inNotes&&!NotesView.CanLeave()){e.Cancel=true;return;}
             if(scan!=null) scan.Cancel();
             Desktop.Save("Version",Target.Text); Desktop.Save("Fixes",Fixes.Text);
             Desktop.Save("Width",RestoreBounds.Width.ToString(System.Globalization.CultureInfo.InvariantCulture));
@@ -231,10 +285,11 @@ public partial class Shell:Window {
         Desktop.SettingsChanged+=OnPreferences;
         Closed+=(o,e)=>Desktop.SettingsChanged-=OnPreferences;
         PreviewKeyDown+=async(o,e)=>{
-            if(e.Key==Key.F5&&scan==null) {e.Handled=true;await Load();}
+            if(inNotes&&e.Key==Key.F5){e.Handled=true;if(!NotesView.Editing)ReloadNotes();}
+            else if(e.Key==Key.F5&&scan==null) {e.Handled=true;await Load();}
             else if(e.Key==Key.F&&Keyboard.Modifiers==(ModifierKeys.Control|ModifierKeys.Shift)){e.Handled=true;OpenNotes(null);}
             else if(e.Key==Key.F && Keyboard.Modifiers==ModifierKeys.Control){Search.Focus();Search.SelectAll();e.Handled=true;}
-            else if(e.Key==Key.F8&&Selected!=null){Desktop.Connect(Selected);e.Handled=true;}
+            else if(!inNotes&&e.Key==Key.F8&&Selected!=null){Desktop.Connect(Selected);e.Handled=true;}
         };
     }
     void OnPreferences(){
@@ -247,9 +302,7 @@ public partial class Shell:Window {
     void Mode(bool ais,bool fav) {
         monitor=ais;favorite=fav;
         connectivity=0;
-        foreach(var button in new[]{Machines,Monitor,Favorites})
-            button.Tag=button==(ais?Monitor:fav?Favorites:Machines)?"active":"";
-        TitleText.Text=ais?"Контроль АИС":fav?"Избранное":"Рабочие места";
+        UpdateHeader();
         Baseline.Visibility=ais?Visibility.Visible:Visibility.Collapsed;
         for(int i=3;i<10;i++) Table.Columns[i].Visibility=(i<7? !ais:ais)?Visibility.Visible:Visibility.Collapsed;
         Filter();
@@ -296,7 +349,7 @@ public partial class Shell:Window {
     }
     bool NoAnswer(Station s){return s.Online=="Нет ICMP"||s.Online=="Ошибка DNS";}
     void Filter(){
-        string text=Search.Text.Trim();
+        string text=directoryQuery.Trim();
         if(Compact){
             var visible=records.Where(r=>String.Join(" ",r.Name,r.Login,r.Description,r.Type,r.State).IndexOf(text,StringComparison.CurrentCultureIgnoreCase)>=0).ToList();
             Records.ItemsSource=visible;

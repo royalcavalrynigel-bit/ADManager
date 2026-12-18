@@ -74,6 +74,12 @@ public partial class Shell {
         Smoke.Check(snapshot.Count==26&&snapshot[1].Contains("WS-0002"),"CSV snapshot");
         ClearSearch.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Smoke.Check(Table.Items.Count==200&&Search.Text=="","Clear search");
+        Table.SelectedIndex=190;
+        var beforeNotes=Selected;
+        NotesButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Search.Text="PC-01";
+        Machines.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Smoke.Check(Selected==beforeNotes&&Table.Items.Count==200&&Search.Text=="","Notes preserve device context");
         if(filtered)Search.Text="Бухгалтерия";
         Table.SelectedIndex=filtered?0:1;
         Status.Text="Демонстрационные данные";
@@ -115,11 +121,15 @@ internal class Smoke {
                     button.TranslatePoint(new Point(button.ActualWidth,0),panel).X<=width,"Interactive caption "+button.Name);
             double center=shell.SearchFrame.TranslatePoint(new Point(shell.SearchFrame.ActualWidth/2,0),panel).X;
             Check(Math.Abs(center-width/2.0)<=2,"Centered search "+width);
-            if(shell.Table.Visibility==Visibility.Visible){
+            Check(shell.Search.CaretBrush==Application.Current.Resources["Accent"],"Adaptive search caret");
+            Check(SystemParameters.HighContrast||shell.Search.ForceCursor&&shell.Search.Cursor!=null,"Search pointer");
+            if(shell.DirectoryView.Visibility==Visibility.Visible&&shell.Table.Visibility==Visibility.Visible){
                 Check(shell.Table.Columns[1].ActualWidth>=125&&shell.Table.Columns[4].ActualWidth>=137,"Readable status and IP");
                 Check(shell.Table.Columns[0].ActualWidth<=310,"Frozen column leaves space");
             }
-            Check(shell.Office.ActualWidth<=144&&shell.Kind.ActualWidth<=212&&shell.Refresh.ActualWidth>=120,"Scope controls");
+            if(shell.DirectoryView.Visibility==Visibility.Visible)
+                Check(shell.Office.ActualWidth<=144&&shell.Kind.ActualWidth<=212&&shell.Refresh.ActualWidth>=120,"Scope controls");
+            else Check(shell.NotesView.ActualWidth>900&&shell.NewNote.IsVisible==shell.Search.IsVisible&&shell.NewNote.ActualWidth>90,"Integrated notes toolbar");
         }
         var bitmap=new RenderTargetBitmap(width,height,96,96,PixelFormats.Pbgra32);
         bitmap.Render(panel);
@@ -189,10 +199,48 @@ internal class Smoke {
         found.Text+=". Проверить драйвер.";found.Save();
         Check(PCNote.All().Count==1,"Update note");
         new PCNote{Computer="PC-03",Domain="office.example",Text="Заменили картридж в кабинете 203."}.Save();
-        var notes=new Notes(null,"office.example","НЕАДЕКВАТНАЯ");
-        Check(notes.Table.Items.Count==1,"Offline search");
-        notes.Search.Clear();
-        Render(notes,"Notes",930,610);
+        var shell=new Shell();
+        shell.Identity.Text=@"DEMO\operator";
+        shell.Search.Text="НЕАДЕКВАТНАЯ";
+        var notes=shell.NotesView;
+        int windows=Application.Current.Windows.Count;
+        shell.NotesButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Check(notes.Table.Items.Count==1&&notes.Visibility==Visibility.Visible,"Offline search");
+        Check((string)shell.NotesButton.Tag=="active"&&Application.Current.Windows.Count==windows,"Notes in main window");
+        shell.Search.Clear();
+        Check(notes.Table.Items.Count==2,"Clear notes search");
+        shell.Machines.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Check(shell.Search.Text=="НЕАДЕКВАТНАЯ"&&notes.Visibility==Visibility.Collapsed,"Restore device query");
+        shell.Search.Clear();
+        shell.OpenNotes(new Station{Name="PC-01",Domain="office.example"});
+        Check(notes.Table.Items.Count==1&&notes.OnlyPC.IsChecked==true,"Scoped notes");
+        shell.NewNote.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Check(notes.Editing&&notes.Host.IsReadOnly&&notes.Host.Text=="PC-01","Inline editor for selected PC");
+        notes.Save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Check(notes.Editing&&notes.Error.Text.Length>0,"Empty note rejected inline");
+        notes.Draft.Text="Проверка редактора";
+        notes.Save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Check(!notes.Editing&&notes.Body.Text=="Проверка редактора","Created and selected");
+        notes.Edit.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        notes.Draft.Text="Изменённый текст";
+        notes.Save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Check(notes.Body.Text=="Изменённый текст"&&PCNote.All().Count==3,"Inline update");
+        ((PCNote)notes.Table.SelectedItem).Delete();
+        shell.NotesButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Render(shell,"Notes",1260,720);
+        Desktop.Palette(true);
+        var dark=new Shell();
+        dark.Identity.Text=@"DEMO\operator";
+        dark.OpenNotes(null);
+        Render(dark,"NotesDark",990,630);
+        var editor=new Shell();
+        editor.Identity.Text=@"DEMO\operator";
+        editor.OpenNotes(new Station{Name="PC-01",Domain="office.example"});
+        editor.NewNote.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        editor.NotesView.Draft.Text="Проверить подключение принтера.";
+        Render(editor,"NotesEditor",990,630);
+        Check(editor.NotesView.Draft.ActualHeight>=100&&editor.NotesView.Save.ActualWidth>80,"Note editor in compact window");
+        Desktop.Palette(false);
         PCNote.All().First(n=>n.Computer=="PC-03").Delete();
         Check(PCNote.All().Count==1,"Delete note");
     }
