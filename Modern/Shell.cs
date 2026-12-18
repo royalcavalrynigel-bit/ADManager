@@ -18,7 +18,11 @@ public partial class Shell:Window {
     private CancellationTokenSource scan;
     private bool monitor, favorite, loaded, checking;
     private int connectivity,finished;
-    private bool inNotes;
+    enum Page { Directory, Notes, Builder }
+    Page page;
+    bool inNotes {get{return page==Page.Notes;}}
+    BuilderView builderView;
+
     private string directoryQuery="";
     private Station Selected {get{return Table.SelectedItem as Station;}}
     DirectoryScope scope;
@@ -40,8 +44,8 @@ public partial class Shell:Window {
         }
     }
     void UpdateHeader(){
-        var active=inNotes?NotesButton:monitor?Monitor:favorite?Favorites:Machines;
-        foreach(var button in new[]{Machines,Monitor,Favorites,NotesButton})
+        var active=page==Page.Builder?Builder:inNotes?NotesButton:monitor?Monitor:favorite?Favorites:Machines;
+        foreach(var button in new[]{Machines,Monitor,Favorites,NotesButton,Builder})
             button.Tag=button==active?"active":"";
         TitleText.Text=inNotes?"Заметки":Compact?(Current.Kind=="user"?"Пользователи":"Объекты AD"):
             monitor?"Контроль АИС":favorite?"Избранное":"Рабочие места";
@@ -49,28 +53,46 @@ public partial class Shell:Window {
         Search.ToolTip=SearchHint.Text;
         System.Windows.Automation.AutomationProperties.SetName(Search,"Поиск: "+SearchHint.Text);
     }
+    void ShowPage(Page next){
+        if(inNotes&&next!=Page.Notes){
+            // Restore the query while the search handler still points to notes.
+            Search.Text=directoryQuery;
+        }
+        page=next;
+        BuilderHost.Visibility=next==Page.Builder?Visibility.Visible:Visibility.Collapsed;
+        DirectoryAndNotes.Visibility=next==Page.Builder?Visibility.Collapsed:Visibility.Visible;
+        DirectoryView.Visibility=DirectoryActions.Visibility=Status.Visibility=inNotes?Visibility.Collapsed:Visibility.Visible;
+        NotesView.Visibility=inNotes?Visibility.Visible:Visibility.Collapsed;
+        UpdateHeader();
+    }
+    void OpenBuilder(){
+        if(page==Page.Builder||(inNotes&&!NotesView.CanLeave()))return;
+        if(builderView==null){
+            builderView=new BuilderView();
+            BuilderHost.Content=builderView;
+            builderView.ActivityChanged+=()=>{
+                BuilderIcon.Text=builderView.Busy?"\uE895":"\uE90F";
+                Builder.ToolTip=builderView.Activity.Text;
+                BuilderIcon.SetResourceReference(TextBlock.ForegroundProperty,builderView.Busy?"DeskSignal":"Muted");
+            };
+        }
+        ShowPage(Page.Builder);
+        if(!builderView.Busy)builderView.Folder.Focus();
+    }
     internal void OpenNotes(Station target){
         if(inNotes&&NotesView.Editing){
             if(target==null||!NotesView.CanLeave())return;
         }
         var query=target!=null?"":inNotes?Search.Text:directoryQuery;
         NotesView.Open(target,scope.Domain,query);
-        inNotes=true;
-        DirectoryView.Visibility=DirectoryActions.Visibility=Status.Visibility=Visibility.Collapsed;
-        NotesView.Visibility=Visibility.Visible;
-        UpdateHeader();
+        ShowPage(Page.Notes);
         Search.Text=query;
         Search.Focus();Search.SelectAll();
     }
     void NavigateDirectory(bool ais,bool fav){
-        if(inNotes){
-            if(!NotesView.CanLeave())return;
-            // Restore the original input without refiltering the device list or moving its selection.
-            Search.Text=directoryQuery;
-            inNotes=false;
-            NotesView.Visibility=Visibility.Collapsed;
-            DirectoryView.Visibility=DirectoryActions.Visibility=Status.Visibility=Visibility.Visible;
-            UpdateHeader();
+        if(page!=Page.Directory){
+            if(inNotes&&!NotesView.CanLeave())return;
+            ShowPage(Page.Directory);
             if(ais==monitor&&fav==favorite)return;
         }
         if(Compact&&scan==null){
@@ -240,7 +262,7 @@ public partial class Shell:Window {
         Problems.Click+=(o,e)=>Filter();
         Target.Text=Desktop.Get("Version");Fixes.Text=Desktop.Get("Fixes");
         Target.TextChanged+=(o,e)=>Filter();Fixes.TextChanged+=(o,e)=>Filter();
-        Builder.Click+=(o,e)=>new BuilderWindow().Show();
+        Builder.Click+=(o,e)=>OpenBuilder();
         if(!Desktop.HasClassic){
             foreach(var entry in new[]{Legacy,Book,Phones}){
                 entry.IsEnabled=false;
@@ -261,6 +283,7 @@ public partial class Shell:Window {
         Refresh.Click+=async(o,e)=>await Load();
         Stop.Click+=(o,e)=>{if(scan!=null)scan.Cancel();Status.Text="Ожидание завершения текущих запросов…";};
         Closing+=(o,e)=>{
+            if(builderView!=null&&!builderView.CanClose()){e.Cancel=true;return;}
             if(inNotes&&!NotesView.CanLeave()){e.Cancel=true;return;}
             if(scan!=null) scan.Cancel();
             Desktop.Save("Version",Target.Text); Desktop.Save("Fixes",Fixes.Text);
@@ -285,9 +308,10 @@ public partial class Shell:Window {
         Desktop.SettingsChanged+=OnPreferences;
         Closed+=(o,e)=>Desktop.SettingsChanged-=OnPreferences;
         PreviewKeyDown+=async(o,e)=>{
+            if(e.Key==Key.F&&Keyboard.Modifiers==(ModifierKeys.Control|ModifierKeys.Shift)){e.Handled=true;OpenNotes(null);return;}
+            if(page==Page.Builder)return;
             if(inNotes&&e.Key==Key.F5){e.Handled=true;if(!NotesView.Editing)ReloadNotes();}
             else if(e.Key==Key.F5&&scan==null) {e.Handled=true;await Load();}
-            else if(e.Key==Key.F&&Keyboard.Modifiers==(ModifierKeys.Control|ModifierKeys.Shift)){e.Handled=true;OpenNotes(null);}
             else if(e.Key==Key.F && Keyboard.Modifiers==ModifierKeys.Control){Search.Focus();Search.SelectAll();e.Handled=true;}
             else if(!inNotes&&e.Key==Key.F8&&Selected!=null){Desktop.Connect(Selected);e.Handled=true;}
         };

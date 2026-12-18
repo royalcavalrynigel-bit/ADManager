@@ -132,11 +132,13 @@
      <Button Name="Favorites" Style="{StaticResource SectionTab}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE734;"/><TextBlock Text="Избранное"/></StackPanel></Button>
      <Button Name="Monitor" Style="{StaticResource SectionTab}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE9D9;"/><TextBlock Text="Контроль АИС"/></StackPanel></Button>
      <Button Name="NotesButton" ToolTip="Поиск по всем локальным заметкам   Ctrl+Shift+F" Style="{StaticResource SectionTab}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE70B;"/><TextBlock Text="Заметки"/></StackPanel></Button>
-     <Button Name="Builder" Style="{StaticResource Quiet}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE90F;"/><TextBlock Text="FixBuilder"/></StackPanel></Button>
+     <Button Name="Builder" Style="{StaticResource SectionTab}"><StackPanel Orientation="Horizontal"><TextBlock Name="BuilderIcon" Style="{StaticResource Icon}" Text="&#xE90F;"/><TextBlock Text="FixBuilder"/></StackPanel></Button>
     </StackPanel>
    </DockPanel>
   </Border>
-  <DockPanel Margin="16,11,16,9">
+  <Grid Margin="16,11,16,9">
+   <ContentControl Name="BuilderHost" Visibility="Collapsed" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Focusable="False"/>
+   <DockPanel Name="DirectoryAndNotes">
    <DockPanel DockPanel.Dock="Bottom" Margin="2,8,2,0">
     <TextBlock Name="Identity" DockPanel.Dock="Right" Foreground="{DynamicResource Muted}" FontSize="12" Margin="18,0,0,0"/>
     <Grid>
@@ -222,27 +224,7 @@
         <TextBlock Name="DomainName" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}"/>
        </DockPanel>
       </StackPanel>
-      <CheckBox Name="Disabled" Grid.Column="3" Content="Отключённые в AD" Margin="10,21,24,0" VerticalAlignment="Center" ToolTip="Показать только отключённые учётные записи" Cursor="Hand">
-       <CheckBox.Template>
-        <ControlTemplate TargetType="CheckBox">
-         <StackPanel Orientation="Horizontal" Background="Transparent">
-          <Border Name="Mark" Width="17" Height="17" CornerRadius="4" BorderBrush="{DynamicResource InputEdge}" BorderThickness="1" Background="{DynamicResource DeskField}">
-           <Path Name="Tick" Data="M 0,4 L 4,8 10,0" Stroke="White" StrokeThickness="1.8" StrokeLineJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Hidden"/>
-          </Border>
-          <ContentPresenter VerticalAlignment="Center" Margin="8,0,0,0"/>
-         </StackPanel>
-         <ControlTemplate.Triggers>
-          <Trigger Property="IsChecked" Value="True">
-           <Setter TargetName="Tick" Property="Visibility" Value="Visible"/>
-           <Setter TargetName="Mark" Property="Background" Value="#245ACB"/>
-          </Trigger>
-          <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Mark" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
-          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Mark" Property="BorderBrush" Value="{DynamicResource DeskFocus}"/></Trigger>
-          <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".55"/><Setter Property="Cursor" Value="Arrow"/></Trigger>
-         </ControlTemplate.Triggers>
-        </ControlTemplate>
-       </CheckBox.Template>
-      </CheckBox>
+      <CheckBox Name="Disabled" Grid.Column="3" Content="Отключённые в AD" Margin="10,21,24,0" VerticalAlignment="Center" ToolTip="Показать только отключённые учётные записи" Cursor="Hand" Template="{StaticResource DeskCheck}"/>
       <Grid Grid.Column="4" VerticalAlignment="Bottom" Height="36">
        <Button Name="Refresh" Style="{StaticResource Primary}" Margin="0" Padding="9,6" ToolTip="Загрузить из Active Directory (F5)" AutomationProperties.Name="Обновить">
         <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE72C;"/><TextBlock Text="Обновить"/><TextBlock Text="F5" FontSize="12" Margin="11,0,0,0" VerticalAlignment="Center" Opacity=".86"/></StackPanel>
@@ -367,5 +349,6 @@
     </DockPanel>
    </Grid>
   </DockPanel>
+  </Grid>
  </DockPanel>
 </Window>

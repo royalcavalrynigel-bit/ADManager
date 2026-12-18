@@ -7,6 +7,9 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Threading;
 
 namespace Modern {
 public partial class Printers {
@@ -119,17 +122,23 @@ internal class Smoke {
             foreach(var button in new[]{shell.Machines,shell.Builder,shell.Theme,shell.Prefs,shell.Extra,shell.MinimizeWindow,shell.MaximizeWindow,shell.CloseWindow})
                 Check(System.Windows.Shell.WindowChrome.GetIsHitTestVisibleInChrome(button)&&button.ActualWidth>0&&
                     button.TranslatePoint(new Point(button.ActualWidth,0),panel).X<=width,"Interactive caption "+button.Name);
-            double center=shell.SearchFrame.TranslatePoint(new Point(shell.SearchFrame.ActualWidth/2,0),panel).X;
-            Check(Math.Abs(center-width/2.0)<=2,"Centered search "+width);
-            Check(shell.Search.CaretBrush==Application.Current.Resources["Accent"],"Adaptive search caret");
-            Check(SystemParameters.HighContrast||shell.Search.ForceCursor&&shell.Search.Cursor!=null,"Search pointer");
-            if(shell.DirectoryView.Visibility==Visibility.Visible&&shell.Table.Visibility==Visibility.Visible){
-                Check(shell.Table.Columns[1].ActualWidth>=125&&shell.Table.Columns[4].ActualWidth>=137,"Readable status and IP");
-                Check(shell.Table.Columns[0].ActualWidth<=310,"Frozen column leaves space");
+            if(shell.BuilderHost.Visibility==Visibility.Visible){
+                var builder=(BuilderView)shell.BuilderHost.Content;
+                Check(shell.DirectoryAndNotes.Visibility==Visibility.Collapsed&&builder.List.ActualHeight>=90&&
+                    builder.Report.ActualHeight>=100&&builder.Create.ActualWidth>=110,"FixBuilder fits "+width);
+            }else{
+                double center=shell.SearchFrame.TranslatePoint(new Point(shell.SearchFrame.ActualWidth/2,0),panel).X;
+                Check(Math.Abs(center-width/2.0)<=2,"Centered search "+width);
+                Check(shell.Search.CaretBrush==Application.Current.Resources["Accent"],"Adaptive search caret");
+                Check(SystemParameters.HighContrast||shell.Search.ForceCursor&&shell.Search.Cursor!=null,"Search pointer");
+                if(shell.DirectoryView.Visibility==Visibility.Visible&&shell.Table.Visibility==Visibility.Visible){
+                    Check(shell.Table.Columns[1].ActualWidth>=125&&shell.Table.Columns[4].ActualWidth>=137,"Readable status and IP");
+                    Check(shell.Table.Columns[0].ActualWidth<=310,"Frozen column leaves space");
+                }
+                if(shell.DirectoryView.Visibility==Visibility.Visible)
+                    Check(shell.Office.ActualWidth<=144&&shell.Kind.ActualWidth<=212&&shell.Refresh.ActualWidth>=120,"Scope controls");
+                else Check(shell.NotesView.ActualWidth>900&&shell.NewNote.IsVisible==shell.Search.IsVisible&&shell.NewNote.ActualWidth>90,"Integrated notes toolbar");
             }
-            if(shell.DirectoryView.Visibility==Visibility.Visible)
-                Check(shell.Office.ActualWidth<=144&&shell.Kind.ActualWidth<=212&&shell.Refresh.ActualWidth>=120,"Scope controls");
-            else Check(shell.NotesView.ActualWidth>900&&shell.NewNote.IsVisible==shell.Search.IsVisible&&shell.NewNote.ActualWidth>90,"Integrated notes toolbar");
         }
         var bitmap=new RenderTargetBitmap(width,height,96,96,PixelFormats.Pbgra32);
         bitmap.Render(panel);
@@ -137,6 +146,115 @@ internal class Smoke {
         png.Frames.Add(BitmapFrame.Create(bitmap));
         using(var stream=File.Create("obj/Smoke/"+name+".png"))png.Save(stream);
         Console.WriteLine("OK "+name);
+    }
+    static void Click(Button button){
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    }
+    static void Complete(Task task){
+        var timeout=System.Diagnostics.Stopwatch.StartNew();
+        while(!task.IsCompleted){
+            if(timeout.Elapsed.TotalSeconds>15)throw new TimeoutException("FixBuilder");
+            Dispatcher.CurrentDispatcher.Invoke(DispatcherPriority.ApplicationIdle,new Action(()=>{}));
+            Thread.Sleep(2);
+        }
+        task.GetAwaiter().GetResult();
+    }
+    static void TestBuilder(){
+        var previous=SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+        try{
+            var folder=Directory.CreateDirectory("obj/Smoke/"+Guid.NewGuid().ToString("N")).FullName;
+            foreach(string n in new[]{"10","2","3"}){
+                string client=Directory.CreateDirectory(Path.Combine(folder,n,"Client")).FullName;
+                File.WriteAllText(Path.Combine(client,"common.txt"),n);
+                File.WriteAllText(Path.Combine(client,"item"+n+".txt"),n);
+            }
+            var shell=new Shell();
+            shell.Identity.Text=@"DEMO\operator";
+            shell.Search.Text="WS-0123";
+            int windows=Application.Current.Windows.Count;
+            Click(shell.Builder);
+            var view=(BuilderView)shell.BuilderHost.Content;
+            Check(Application.Current.Windows.Count==windows&&(string)shell.Builder.Tag=="active","FixBuilder is a tab");
+            view.Folder.Text=folder;
+            view.Many.IsChecked=true;
+            view.VersionBox.Text="3.1.20";
+            view.Delay.Text="45";
+            view.Duration.Text="20";
+            Complete(view.DiscoverFolders());
+            var boxes=view.List.Items.Cast<CheckBox>().ToList();
+            Check(boxes.Select(b=>((KeyValuePair<int,string>)b.Tag).Key).SequenceEqual(new[]{2,3,10}),"Numeric fix order");
+            Click(view.All);
+            Check(boxes.All(b=>b.IsChecked==true),"Select fixes");
+            Click(view.None);
+            Check(boxes.All(b=>b.IsChecked==false),"Deselect fixes");
+            Click(view.All);
+            Complete(view.DiscoverFolders());
+            Check(view.List.Items.Cast<CheckBox>().All(b=>b.IsChecked==true),"Keep selection on rediscovery");
+            var job=view.Run(false);
+            Click(shell.NotesButton);
+            Check(shell.NotesView.Visibility==Visibility.Visible&&shell.BuilderHost.Visibility==Visibility.Collapsed,"Notes during validation");
+            Complete(job);
+            Click(shell.Builder);
+            Check(view==shell.BuilderHost.Content&&view.Delay.Text=="45"&&view.Duration.Text=="20"&&!view.Busy,"Reuse builder");
+            Check(view.Report.Text.Contains("Файлов • 4")&&view.Report.Text.Contains("Пропуск между 3 и 10")&&
+                view.Report.Text.Contains("Замена • common.txt"),"Validate and warn without 7-Zip");
+            Click(shell.Machines);
+            Check(shell.Search.Text=="WS-0123"&&shell.DirectoryView.Visibility==Visibility.Visible,"Directory restored from builder");
+            Click(shell.Builder);
+            var cancel=view.Run(false);
+            Click(view.Cancel);
+            Complete(cancel);
+            Check(!view.Busy&&view.Report.Text.Contains("Отменено")&&view.Inputs.IsEnabled,"Cancellation restores controls");
+            view.VersionBox.Text="bad";
+            Complete(view.Run(false));
+            Check(view.Report.Text.Contains("Проверьте версию"),"Invalid version");
+            view.VersionBox.Text="3.1.20";
+            view.Delay.Text="-1";
+            Complete(view.Run(false));
+            Check(view.Report.Text.Contains("интервалы"),"Invalid timing");
+            view.Delay.Text="45";
+            Directory.CreateDirectory(Path.Combine(folder,"02","Client"));
+            Complete(view.DiscoverFolders());
+            Check(view.List.Items.Count==0&&view.Report.Text.Contains("Повторяется номер 2"),"Duplicate fixes rejected");
+            view.Many.IsChecked=false;
+            view.Folder.Text=Path.Combine(folder,"2","Client");
+            Complete(view.Run(false));
+            Check(view.Report.Text.Contains("Файлов • 2"),"Single Client inspection");
+            view.Duration.Text="5";
+            Check(view.Activity.Text.Contains("изменены"),"Results marked stale on input changes");
+            var savedUtils=Desktop.Utils;
+            try{
+                Desktop.Utils=Path.Combine(folder,"empty-utils");
+                Complete(view.Run(true));
+                Check(view.Report.Text.Contains("7zS.sfx")&&!view.Busy,"Missing tools block packaging only");
+            }finally{Desktop.Utils=savedUtils;}
+            var standalone=new BuilderWindow();
+            Check(standalone.Content is BuilderView,"Standalone -fix host");
+            Render(standalone,"FixStandalone",730,580);
+            foreach(bool dark in new[]{true,false}){
+                Desktop.Palette(dark);
+                var screen=new Shell();
+                screen.Identity.Text=@"DEMO\operator";
+                Click(screen.Builder);
+                var pane=(BuilderView)screen.BuilderHost.Content;
+                var cwd=Environment.CurrentDirectory;
+                try{
+                    Environment.CurrentDirectory=folder;
+                    pane.Many.IsChecked=true;
+                    pane.Folder.Text=@"Updates\Fixes";
+                    foreach(var n in new[]{"12","13","14","15"}){
+                        var demo=Directory.CreateDirectory(Path.Combine(pane.Folder.Text,n,"Client")).FullName;
+                        File.WriteAllText(Path.Combine(demo,"demo"+n+".txt"),"test");
+                    }
+                    Complete(pane.DiscoverFolders());
+                    pane.VersionBox.Text="3.1.20";
+                    Click(pane.All);
+                    Complete(pane.Run(false));
+                }finally{Environment.CurrentDirectory=cwd;}
+                Render(screen,dark?"FixBuilder":"FixBuilderLight",dark?1260:990,dark?720:630);
+            }
+        }finally{SynchronizationContext.SetSynchronizationContext(previous);}
     }
     static void ZipTest(){
         var folder=Directory.CreateDirectory("obj/Smoke/"+Guid.NewGuid().ToString("N"));
@@ -289,6 +407,7 @@ internal class Smoke {
             Check(Branch.Parse("Workstations|pc\nOther|all\nCN=Users|user")[2].Kind=="user","branch types");
             Check(Diagnostics.Match("Kaspersky Security Center Network Agent","15.1")<0,"network agent is not KES");
             TestInventory();
+            TestBuilder();
             var users=new Shell();
             users.Identity.Text=@"DEMO\admin";
             users.DomainName.Text="office.example";

@@ -56,6 +56,23 @@
   <Setter Property="FontSize" Value="19"/><Setter Property="FontWeight" Value="SemiBold"/>
   <Setter Property="TextWrapping" Value="Wrap"/>
  </Style>
+ <ControlTemplate x:Key="DeskCheck" TargetType="CheckBox">
+  <StackPanel Orientation="Horizontal" Background="Transparent">
+   <Border Name="Mark" Width="17" Height="17" CornerRadius="4" BorderBrush="{DynamicResource InputEdge}" BorderThickness="1" Background="{DynamicResource DeskField}">
+    <Path Name="Tick" Data="M 0,4 L 4,8 10,0" Stroke="White" StrokeThickness="1.8" StrokeLineJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Hidden"/>
+   </Border>
+   <ContentPresenter VerticalAlignment="Center" Margin="8,0,0,0"/>
+  </StackPanel>
+  <ControlTemplate.Triggers>
+   <Trigger Property="IsChecked" Value="True">
+    <Setter TargetName="Tick" Property="Visibility" Value="Visible"/>
+    <Setter TargetName="Mark" Property="Background" Value="#245ACB"/>
+   </Trigger>
+   <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Mark" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+   <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Mark" Property="BorderBrush" Value="{DynamicResource DeskFocus}"/></Trigger>
+   <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".55"/><Setter Property="Cursor" Value="Arrow"/></Trigger>
+  </ControlTemplate.Triggers>
+ </ControlTemplate>
  <Style TargetType="CheckBox"><Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
  <Style TargetType="TextBox">
   <Setter Property="CaretBrush" Value="{DynamicResource Accent}"/>

@@ -13,9 +13,25 @@ using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 
 namespace Modern {
-public partial class BuilderWindow:Window {
-    CancellationTokenSource cancel;
+// The -fix command-line mode and the main tab share exactly one implementation.
+public sealed class BuilderWindow:Window {
     public BuilderWindow(){
+        Title="FixBuilder • АИС Налог-3";
+        WindowStartupLocation=WindowStartupLocation.CenterScreen;
+        Width=890;Height=710;MinWidth=730;MinHeight=580;
+        SetResourceReference(BackgroundProperty,"DeskBase");
+        var view=new BuilderView{Margin=new Thickness(16)};
+        Content=view;
+        Closing+=(o,e)=>{if(!view.CanClose())e.Cancel=true;};
+    }
+}
+public partial class BuilderView:UserControl {
+    CancellationTokenSource cancel;
+    bool closeAfterCancel;
+    internal bool Busy {get{return cancel!=null;}}
+    internal event Action ActivityChanged;
+
+    public BuilderView(){
         InitializeComponent();
         try {
             string file=Path.Combine(Desktop.Config,"FixBuilder.xml");
@@ -32,48 +48,151 @@ public partial class BuilderWindow:Window {
         Folder.Text=Desktop.Get("Source",Folder.Text);
         VersionBox.Text=Desktop.Get("BuildVersion",VersionBox.Text);
         Delay.Text=Desktop.Get("Delay",Delay.Text); Duration.Text=Desktop.Get("Duration",Duration.Text);
-        Folder.TextChanged+=(o,e)=>List.Items.Clear();
-        Browse.Click+=(o,e)=>{
+        Many.IsChecked=Desktop.Get("BuildMultiple","0")=="1";
+        Folder.TextChanged+=(o,e)=>ResetList();
+        foreach(var field in new[]{Folder,VersionBox,Delay,Duration})
+            field.TextChanged+=(o,e)=>MarkChanged();
+        Browse.Click+=async(o,e)=>{
             using(var dlg=new System.Windows.Forms.FolderBrowserDialog()){
                 dlg.SelectedPath=Folder.Text;
-                if(dlg.ShowDialog()==System.Windows.Forms.DialogResult.OK) {
-                    Folder.Text=dlg.SelectedPath;
-                    Many.IsChecked=!String.Equals(Path.GetFileName(Folder.Text),"Client",StringComparison.OrdinalIgnoreCase);
-                    DiscoverFolders();
-                }
+                if(dlg.ShowDialog()!=System.Windows.Forms.DialogResult.OK)return;
+                Folder.Text=dlg.SelectedPath;
+                Many.IsChecked=!String.Equals(Path.GetFileName(Folder.Text),"Client",StringComparison.OrdinalIgnoreCase);
             }
+            await DiscoverFolders();
         };
-        Many.Click+=(o,e)=>DiscoverFolders();
-        Discover.Click+=(o,e)=>DiscoverFolders();
-        All.Click+=(o,e)=>{foreach(CheckBox box in List.Items)box.IsChecked=true;};
-        None.Click+=(o,e)=>{foreach(CheckBox box in List.Items)box.IsChecked=false;};
+        Many.Click+=async(o,e)=>await DiscoverFolders();
+        Discover.Click+=async(o,e)=>await DiscoverFolders();
+        All.Click+=(o,e)=>SelectAll(true);
+        None.Click+=(o,e)=>SelectAll(false);
         Validate.Click+=async(o,e)=>await Run(false);
         Create.Click+=async(o,e)=>await Run(true);
-        Cancel.Click+=(o,e)=>{if(cancel!=null)cancel.Cancel();};
-        Closing+=(o,e)=>{if(cancel!=null){cancel.Cancel();e.Cancel=true;}};
+        Cancel.Click+=(o,e)=>RequestCancel();
         History.Click+=(o,e)=>Desktop.Journal(true);
+        ResetList();
     }
-    void DiscoverFolders(){
+    void ResetList(){
         List.Items.Clear();
-        try {
-            if(Many.IsChecked!=true){Report.Text="Один каталог Client.";return;}
-            var folders=new SortedDictionary<int,string>();
-            foreach(string path in Directory.GetDirectories(Folder.Text)) {
-                int n;
-                if(Int32.TryParse(Path.GetFileName(path),out n)&&n>=0&&Directory.Exists(Path.Combine(path,"Client"))) {
-                    if(folders.ContainsKey(n)) throw new InvalidDataException("Повторяется номер "+n);
-                    folders.Add(n,path);
-                }
+        bool many=Many.IsChecked==true;
+        Discover.IsEnabled=many;
+        SelectionBar.Visibility=many?Visibility.Visible:Visibility.Collapsed;
+        Guide.Visibility=Visibility.Visible;
+        GuideText.Text=many?"Нажмите «Найти», чтобы выбрать исправления.":"Один каталог Client";
+        Hint.Text=many?"При совпадении путей используется файл из исправления с наибольшим номером.":"Выберите саму папку Client. Для папок вида 1\\Client включите режим по номерам.";
+        Count.Text="0 / 0";
+        All.IsEnabled=None.IsEnabled=false;
+    }
+    void MarkChanged(){
+        if(!Busy&&(Activity.Text=="Проверка завершена"||Activity.Text=="Пакет создан"))SetActivity("Параметры изменены. Повторите проверку.");
+    }
+    void SelectAll(bool value){
+        MarkChanged();
+        foreach(CheckBox box in List.Items)box.IsChecked=value;
+        Count.Text=(value?List.Items.Count:0)+" / "+List.Items.Count;
+    }
+    void CountSelection(){
+        MarkChanged();
+        Count.Text=List.Items.Cast<CheckBox>().Count(b=>b.IsChecked==true)+" / "+List.Items.Count;
+    }
+    void SetActivity(string text){
+        Activity.Text=text;
+        if(ActivityChanged!=null)ActivityChanged();
+    }
+    void StartWork(string text){
+        cancel=new CancellationTokenSource();
+        Inputs.IsEnabled=false;
+        Create.Visibility=Validate.Visibility=Visibility.Collapsed;
+        Cancel.Visibility=Visibility.Visible;Cancel.IsEnabled=true;
+        Report.Clear();Progress.IsIndeterminate=true;
+        SetActivity(text);
+    }
+    void EndWork(){
+        cancel.Dispose();cancel=null;
+        Inputs.IsEnabled=true;Progress.IsIndeterminate=false;
+        Cancel.IsEnabled=false;Cancel.Visibility=Visibility.Collapsed;
+        Create.Visibility=Validate.Visibility=Visibility.Visible;
+        if(ActivityChanged!=null)ActivityChanged();
+        if(closeAfterCancel){
+            closeAfterCancel=false;
+            var owner=Window.GetWindow(this);
+            if(owner!=null)owner.Dispatcher.BeginInvoke(new Action(owner.Close));
+        }
+    }
+    void RequestCancel(){
+        if(!Busy)return;
+        Cancel.IsEnabled=false;
+        SetActivity("Остановка…");
+        cancel.Cancel();
+    }
+    internal bool CanClose(){
+        if(!Busy)return true;
+        if(!closeAfterCancel&&MessageBox.Show(Window.GetWindow(this),"FixBuilder ещё работает. Отменить операцию и закрыть окно?",
+            "FixBuilder",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes){
+            closeAfterCancel=true;
+            RequestCancel();
+        }
+        return false;
+    }
+    static SortedDictionary<int,string> FindFolders(string folder,CancellationToken token){
+        var folders=new SortedDictionary<int,string>();
+        foreach(string path in Directory.EnumerateDirectories(Path.GetFullPath(folder))){
+            token.ThrowIfCancellationRequested();
+            int n;
+            if(Int32.TryParse(Path.GetFileName(path),out n)&&n>=0&&Directory.Exists(Path.Combine(path,"Client"))){
+                if(folders.ContainsKey(n))throw new InvalidDataException("Повторяется номер "+n);
+                folders.Add(n,path);
             }
-            foreach(var item in folders) List.Items.Add(new CheckBox{Content="Исправление "+item.Key,Tag=item,Margin=new Thickness(4)});
+        }
+        return folders;
+    }
+    internal async Task DiscoverFolders(){
+        if(Busy)return;
+        var chosen=new HashSet<int>(List.Items.Cast<CheckBox>().Where(b=>b.IsChecked==true)
+            .Select(b=>((KeyValuePair<int,string>)b.Tag).Key));
+        ResetList();
+        if(Many.IsChecked!=true||String.IsNullOrWhiteSpace(Folder.Text)){
+            Report.Text=Many.IsChecked==true?"Укажите каталог с исправлениями.":"Один каталог Client.";
+            SetActivity("Ожидание");return;
+        }
+        string folder=Folder.Text.Trim();
+        StartWork("Поиск исправлений…");
+        var token=cancel.Token;
+        try{
+            var folders=await Task.Run(()=>FindFolders(folder,token),token);
+            token.ThrowIfCancellationRequested();
+            foreach(var item in folders){
+                var box=new CheckBox{Content="Исправление "+item.Key,Tag=item,Margin=new Thickness(4),IsChecked=chosen.Contains(item.Key)};
+                box.Click+=(o,e)=>CountSelection();
+                List.Items.Add(box);
+            }
+            Guide.Visibility=folders.Count==0?Visibility.Visible:Visibility.Collapsed;
+            GuideText.Text="Нет папок вида 1\\Client, 2\\Client.";
+            All.IsEnabled=None.IsEnabled=folders.Count>0;
+            CountSelection();
             Report.Text="Доступно исправлений • "+folders.Count;
-        } catch(Exception ex){Report.Text=ex.Message;}
+            SetActivity("Поиск завершён");
+        }catch(OperationCanceledException){SetActivity("Поиск отменён");}
+         catch(Exception ex){SetActivity("Ошибка поиска");Report.Text=ex.Message;}
+        finally{EndWork();}
+    }
+    // Do not open a modal dialog over a different workspace while inspection finishes.
+    async Task WaitForTab(CancellationToken token){
+        token.ThrowIfCancellationRequested();
+        if(IsVisible)return;
+        SetActivity("Вернитесь в FixBuilder для продолжения");
+        var ready=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        DependencyPropertyChangedEventHandler changed=(o,e)=>{if(IsVisible)ready.TrySetResult(true);};
+        IsVisibleChanged+=changed;
+        try{
+            using(token.Register(()=>ready.TrySetCanceled()))await ready.Task;
+        }finally{IsVisibleChanged-=changed;}
+        token.ThrowIfCancellationRequested();
     }
     void Note(string text){Report.AppendText(text+Environment.NewLine);Report.ScrollToEnd();}
-    async Task Run(bool build){
-        Inputs.IsEnabled=Create.IsEnabled=Validate.IsEnabled=false; Cancel.IsEnabled=true;
-        cancel=new CancellationTokenSource();var token=cancel.Token;
-        Report.Clear();Progress.IsIndeterminate=true;
+    internal async Task Run(bool build){
+        if(Busy)return;
+        StartWork("Проверка состава…");
+        var token=cancel.Token;
         try{
             var job=new Package{Version=VersionBox.Text.Trim(),Delay=Delay.Text.Trim(),Duration=Duration.Text.Trim(),Token=token};
             if(Many.IsChecked==true){
@@ -82,25 +201,35 @@ public partial class BuilderWindow:Window {
                     job.Numbers.Add(pair.Key);
                     job.Sources.Add(Path.Combine(pair.Value,"Client"));
                 }
-            }else job.Sources.Add(Folder.Text.Trim().TrimEnd('\\'));
-            var warnings=await Task.Run(()=>job.Inspect());
+            }else job.Sources.Add(Folder.Text.Trim().TrimEnd('\\','/'));
+            var warnings=await Task.Run(()=>job.Inspect(),token);
+            token.ThrowIfCancellationRequested();
             Note(job.Summary);
             foreach(var warning in warnings.Take(30))Note(warning);
             if(warnings.Count>30)Note("Ещё предупреждений • "+(warnings.Count-30));
-            if(!build)return;
-            if(warnings.Count>0&&MessageBox.Show("Предупреждений • "+warnings.Count+". Продолжить сборку?","FixBuilder",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+            if(!build){SetActivity("Проверка завершена");return;}
+            job.RequireTools();
+            await WaitForTab(token);
+            var owner=Window.GetWindow(this);
+            SetActivity("Выбор файла");
+            if(warnings.Count>0&&MessageBox.Show(owner,"Предупреждений • "+warnings.Count+". Продолжить сборку?","FixBuilder",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes){
+                SetActivity("Сборка отменена");return;
+            }
             var dialog=new Microsoft.Win32.SaveFileDialog{Filter="Программа установки|*.exe",FileName="AIS3_"+job.Version+(job.Numbers.Count==0?"":"_FIX_"+String.Join("-",job.Numbers.Take(12)))+".exe"};
-            if(dialog.ShowDialog()!=true)return;
+            if(dialog.ShowDialog(owner)!=true){SetActivity("Сборка отменена");return;}
             var output=dialog.FileName;
+            SetActivity("Сборка пакета…");
             IProgress<string> progress=new Progress<string>(Note);
-            string hash=await Task.Run(()=>job.Build(output,progress));
+            string hash=await Task.Run(()=>job.Build(output,progress),token);
             Note("Создано • "+output+"\nSHA-256 • "+hash);
+            SetActivity("Пакет создан");
             Desktop.Save("Source",Folder.Text);Desktop.Save("BuildVersion",job.Version);
+            Desktop.Save("BuildMultiple",Many.IsChecked==true?"1":"0");
             Desktop.Save("Delay",job.Delay);Desktop.Save("Duration",job.Duration);
             Desktop.Log("FixBuilder • "+job.Version+" • "+String.Join(",",job.Numbers)+" • "+Path.GetFileName(output)+" • SHA-256 "+hash);
-        }catch(OperationCanceledException){Note("Отменено.");}
-         catch(Exception ex){Note("Ошибка • "+ex.Message);if(build)Desktop.Log("FixBuilder • ошибка "+ex.GetType().Name);}
-        finally{cancel.Dispose();cancel=null;Progress.IsIndeterminate=false;Cancel.IsEnabled=false;Inputs.IsEnabled=Create.IsEnabled=Validate.IsEnabled=true;}
+        }catch(OperationCanceledException){SetActivity("Операция отменена");Note("Отменено.");}
+         catch(Exception ex){SetActivity("Ошибка");Note("Ошибка • "+ex.Message);if(build)Desktop.Log("FixBuilder • ошибка "+ex.GetType().Name);}
+        finally{EndWork();}
     }
 }
 internal class Package {
@@ -111,10 +240,14 @@ internal class Package {
     readonly Dictionary<string,string> files=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
     readonly string zip=Path.Combine(Desktop.Utils,@"7z\7z.exe"),stub=Path.Combine(Desktop.Utils,@"7z\7zS.sfx");
     long bytes;
+    internal void RequireTools(){
+        if(!File.Exists(zip)||!File.Exists(stub)||!File.Exists(Path.Combine(Desktop.Utils,@"7z\7z.dll")))throw new FileNotFoundException("Нужны 7z.exe, 7z.dll и 7zS.sfx в каталоге utils\\7z.");
+    }
     internal List<string> Inspect(){
+        Token.ThrowIfCancellationRequested();
+        files.Clear();bytes=0;Summary="";
         if(!Regex.IsMatch(Version,@"\A[0-9]{1,8}(\.[0-9]{1,8}){1,5}\z"))throw new InvalidDataException("Проверьте версию АИС.");
         if(!Regex.IsMatch(Delay,@"\A[0-9]{1,5}\z")||!Regex.IsMatch(Duration,@"\A[1-9][0-9]{0,4}\z"))throw new InvalidDataException("Проверьте интервалы в секундах.");
-        if(!File.Exists(zip)||!File.Exists(stub)||!File.Exists(Path.Combine(Desktop.Utils,@"7z\7z.dll")))throw new FileNotFoundException("Нужны 7z.exe, 7z.dll и 7zS.sfx в каталоге utils\\7z.");
         if(Sources.Count==0)throw new InvalidDataException("Выберите исправления.");
         var warnings=new List<string>();
         for(int i=1;i<Numbers.Count;i++)if(Numbers[i]-Numbers[i-1]>1)warnings.Add("Пропуск между "+Numbers[i-1]+" и "+Numbers[i]);
@@ -122,6 +255,7 @@ internal class Package {
             if(!String.Equals(Path.GetFileName(source),"Client",StringComparison.OrdinalIgnoreCase)||!Path.IsPathRooted(source))
                 throw new InvalidDataException("Укажите полный путь к папке Client.");
             var root=new DirectoryInfo(source);
+            if(!root.Exists)throw new DirectoryNotFoundException("Папка не найдена или недоступна • "+source);
             int count=0;
             foreach(var file in Walk(root)){
                 string rel=file.FullName.Substring(root.FullName.Length+1);
@@ -130,11 +264,16 @@ internal class Package {
             }
             if(count==0)throw new InvalidDataException("Нет файлов • "+source);
         }
-        bytes=files.Values.Sum(f=>new FileInfo(f).Length);
-        Summary=String.Format("Файлов • {0}    Размер • {1:F1} МБ    Предупреждений • {2}",files.Count,bytes/1048576.0,warnings.Count);
+        foreach(var file in files.Values){
+            Token.ThrowIfCancellationRequested();
+            bytes+=new FileInfo(file).Length;
+        }
+        string size=bytes<1024?bytes+" Б":bytes<1048576?(bytes/1024.0).ToString("F1")+" КБ":(bytes/1048576.0).ToString("F1")+" МБ";
+        Summary=String.Format("Файлов • {0}    Размер • {1}    Предупреждений • {2}",files.Count,size,warnings.Count);
         return warnings;
     }
     IEnumerable<FileInfo> Walk(DirectoryInfo dir){
+        Token.ThrowIfCancellationRequested();
         if((dir.Attributes&FileAttributes.ReparsePoint)!=0)throw new InvalidDataException("Ссылка в исходных данных • "+dir.Name);
         foreach(var file in dir.EnumerateFiles()){
             Token.ThrowIfCancellationRequested();
@@ -154,6 +293,8 @@ internal class Package {
         }
     }
     internal string Build(string output,IProgress<string> progress){
+        Token.ThrowIfCancellationRequested();
+        RequireTools();
         if(!String.Equals(Path.GetExtension(output),".exe",StringComparison.OrdinalIgnoreCase)||
             Sources.Any(x=>output.StartsWith(Path.GetFullPath(x)+"\\",StringComparison.OrdinalIgnoreCase)))
             throw new InvalidDataException("Сохраните EXE вне исходных папок.");
