@@ -18,6 +18,12 @@ public partial class Shell:Window {
     private CancellationTokenSource scan;
     private bool monitor, favorite, loaded, checking;
     private int connectivity,finished;
+    enum Page { Directory, Notes, Builder }
+    Page page;
+    bool inNotes {get{return page==Page.Notes;}}
+    BuilderView builderView;
+
+    private string directoryQuery="";
     private Station Selected {get{return Table.SelectedItem as Station;}}
     DirectoryScope scope;
     Branch Current {get{return Kind.SelectedItem as Branch;}}
@@ -27,13 +33,73 @@ public partial class Shell:Window {
     Dictionary<string,List<PCNote>> notes=new Dictionary<string,List<PCNote>>(StringComparer.OrdinalIgnoreCase);
     void ReloadNotes(){
         try{
-            notes=PCNote.All().GroupBy(n=>n.Key,StringComparer.OrdinalIgnoreCase)
+            var items=PCNote.All();
+            notes=items.GroupBy(n=>n.Key,StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(g=>g.Key,g=>g.ToList(),StringComparer.OrdinalIgnoreCase);
+            if(inNotes)NotesView.SetItems(items);
             Filter();Describe();
-        }catch(Exception ex){Status.Text="Не удалось прочитать заметки. "+ex.Message;}
+        }catch(Exception ex){
+            Status.Text="Не удалось прочитать заметки. "+ex.Message;
+            if(inNotes)MessageBox.Show(this,Status.Text,"Заметки");
+        }
     }
-    void OpenNotes(Station s){
-        new Notes(s,scope.Domain,s==null?Search.Text.Trim():""){Owner=this}.ShowDialog();
+    void UpdateHeader(){
+        var active=page==Page.Builder?Builder:inNotes?NotesButton:monitor?Monitor:favorite?Favorites:Machines;
+        foreach(var button in new[]{Machines,Monitor,Favorites,NotesButton,Builder})
+            button.Tag=button==active?"active":"";
+        TitleText.Text=inNotes?"Заметки":Compact?(Current.Kind=="user"?"Пользователи":"Объекты AD"):
+            monitor?"Контроль АИС":favorite?"Избранное":"Рабочие места";
+        SearchHint.Text=inNotes?"Текст заметки, компьютер или домен":Compact?"Имя, логин или описание":"ПК, кабинет, IP, телефон, заметка";
+        Search.ToolTip=SearchHint.Text;
+        System.Windows.Automation.AutomationProperties.SetName(Search,"Поиск: "+SearchHint.Text);
+    }
+    void ShowPage(Page next){
+        if(inNotes&&next!=Page.Notes){
+            // Restore the query while the search handler still points to notes.
+            Search.Text=directoryQuery;
+        }
+        page=next;
+        BuilderHost.Visibility=next==Page.Builder?Visibility.Visible:Visibility.Collapsed;
+        DirectoryAndNotes.Visibility=next==Page.Builder?Visibility.Collapsed:Visibility.Visible;
+        DirectoryView.Visibility=DirectoryActions.Visibility=Status.Visibility=inNotes?Visibility.Collapsed:Visibility.Visible;
+        NotesView.Visibility=NotesStatus.Visibility=NewNote.Visibility=inNotes?Visibility.Visible:Visibility.Collapsed;
+        UpdateHeader();
+    }
+    void OpenBuilder(){
+        if(page==Page.Builder||(inNotes&&!NotesView.CanLeave()))return;
+        if(builderView==null){
+            builderView=new BuilderView();
+            BuilderHost.Content=builderView;
+            builderView.ActivityChanged+=()=>{
+                BuilderIcon.Text=builderView.Busy?"\uE895":"\uE90F";
+                Builder.ToolTip=builderView.Activity.Text;
+                BuilderIcon.SetResourceReference(TextBlock.ForegroundProperty,builderView.Busy?"DeskSignal":"Muted");
+            };
+        }
+        ShowPage(Page.Builder);
+        if(!builderView.Busy)builderView.Folder.Focus();
+    }
+    internal void OpenNotes(Station target){
+        if(inNotes&&NotesView.Editing){
+            if(target==null||!NotesView.CanLeave())return;
+        }
+        var query=target!=null?"":inNotes?Search.Text:directoryQuery;
+        NotesView.Open(target,scope.Domain,query);
+        ShowPage(Page.Notes);
+        Search.Text=query;
+        Search.Focus();Search.SelectAll();
+    }
+    void NavigateDirectory(bool ais,bool fav){
+        if(page!=Page.Directory){
+            if(inNotes&&!NotesView.CanLeave())return;
+            ShowPage(Page.Directory);
+            if(ais==monitor&&fav==favorite)return;
+        }
+        if(Compact&&scan==null){
+            var first=Kind.Items.Cast<Branch>().FirstOrDefault(b=>b.Machines);
+            if(first!=null)Kind.SelectedItem=first;
+        }
+        if(!Compact)Mode(ais,fav);
     }
     void OpenPrinters(){
         if(Current==null||Compact)return;
@@ -64,7 +130,7 @@ public partial class Shell:Window {
     void Configure(){
         scope=DirectoryScope.Current();
         QualifyFavorites(scope.Domain);
-        DomainName.Text=String.IsNullOrWhiteSpace(scope.Domain)?"Укажите в настройках":scope.Domain;
+        DomainName.Text=String.IsNullOrWhiteSpace(scope.Domain)?"Не настроен":scope.Domain;
         Office.IsReadOnly=!scope.Pattern.Contains("{код}");
         Office.ToolTip="Подразделение";
         if(Office.IsReadOnly)Office.Text=scope.Pattern.Length==0?"Корень":scope.Pattern;
@@ -78,30 +144,42 @@ public partial class Shell:Window {
         bool compact=Compact;
         if(compact)Mode(false,false);
         MachinesLabel.Text=compact?"Каталог AD":"Компьютеры";
-        SearchHint.Text=compact?"Имя, логин или описание":"ПК, кабинет, IP, телефон, заметка";
-        Search.ToolTip=SearchHint.Text;
-        SidePanel.Visibility=Filters.Visibility=Table.Visibility=PrintersButton.Visibility=compact?Visibility.Collapsed:Visibility.Visible;
+        Filters.Visibility=Table.Visibility=PrintersButton.Visibility=compact?Visibility.Collapsed:Visibility.Visible;
         Records.Visibility=compact?Visibility.Visible:Visibility.Collapsed;
-        Grid.SetColumnSpan(ResultPanel,compact?3:1);
         Favorites.IsEnabled=Monitor.IsEnabled=!compact;
         Disabled.IsEnabled=Current!=null&&Current.Kind!="all";
         if(!Disabled.IsEnabled)Disabled.IsChecked=false;
         Records.Columns[4].Visibility=Current!=null&&Current.Kind=="user"?Visibility.Collapsed:Visibility.Visible;
-        TitleText.Text=compact?(Current.Kind=="user"?"Пользователи":"Объекты AD"):monitor?"Контроль АИС":favorite?"Избранное":"Рабочие места";
+        UpdateHeader();
         Filter();
+    }
+    void HeaderSizeChanged(object sender,SizeChangedEventArgs e){
+        BrandName.Visibility=e.NewSize.Width<1130?Visibility.Collapsed:Visibility.Visible;
     }
     public Shell() {
         InitializeComponent();
+        CaptionButtons.Attach(this,Workspace);
         Identity.Text=System.Security.Principal.WindowsIdentity.GetCurrent().Name;
         double width;
         if(Double.TryParse(Desktop.Get("Width"),System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out width)&&width>=MinWidth)Width=width;
         Width=Math.Min(SystemParameters.WorkArea.Width,Width);
         Height=Math.Min(Height,SystemParameters.WorkArea.Height);
+        if(!SystemParameters.HighContrast){
+            var uri=new Uri("/ADManager.Modern;component/SearchIBeam.cur",UriKind.Relative);
+            using(var resource=Application.GetResourceStream(uri).Stream)
+                Search.Cursor=new Cursor(resource,true);
+            Search.ForceCursor=true;
+        }
         SearchFrame.MouseLeftButtonDown+=(o,e)=>{if(!e.Handled)Search.Focus();};
-        Search.TextChanged+=(o,e)=>Filter();
+        Search.TextChanged+=(o,e)=>{
+            if(inNotes)NotesView.SearchFor(Search.Text);
+            else{directoryQuery=Search.Text;Filter();}
+        };
+        NotesView.ClearQuery+=()=>Search.Clear();
+        NotesView.EditingChanged+=editing=>SearchFrame.IsEnabled=NewNote.IsEnabled=!editing;
+        NewNote.Click+=(o,e)=>NotesView.BeginEdit(null);
         ClearSearch.Click+=(o,e)=>{Search.Clear();Search.Focus();};
         Search.PreviewKeyDown+=(o,e)=>{if(e.Key==Key.Escape&&Search.Text.Length>0){Search.Clear();e.Handled=true;}};
-        Search.ToolTip="Поиск по компьютеру, ФИО, IP, телефону и кабинету";
         Table.SelectionChanged+=(o,e)=>Describe();
         Table.MouseDoubleClick+=(o,e)=>{if(Selected!=null && ItemsControl.ContainerFromElement(Table,e.OriginalSource as DependencyObject) is DataGridRow) Card(Selected);};
         More.Click+=(o,e)=>Card(Selected);
@@ -149,16 +227,17 @@ public partial class Shell:Window {
                 if(rows.Contains(s)){Filter();Describe();}
             }finally{
                 checking=false;
-                Refresh.IsEnabled=Check.IsEnabled=scan==null;
+                Check.IsEnabled=scan==null;
+                UpdateRefresh();
             }
         };
-        Machines.Click+=(o,e)=>{if(Compact&&scan==null){var first=Kind.Items.Cast<Branch>().FirstOrDefault(b=>b.Machines);if(first!=null)Kind.SelectedItem=first;}if(!Compact)Mode(false,false);};
-        Monitor.Click+=(o,e)=>Mode(true,false);
-        Favorites.Click+=(o,e)=>Mode(false,true);
+        Machines.Click+=(o,e)=>NavigateDirectory(false,false);
+        Monitor.Click+=(o,e)=>NavigateDirectory(true,false);
+        Favorites.Click+=(o,e)=>NavigateDirectory(false,true);
         Problems.Click+=(o,e)=>Filter();
         Target.Text=Desktop.Get("Version");Fixes.Text=Desktop.Get("Fixes");
         Target.TextChanged+=(o,e)=>Filter();Fixes.TextChanged+=(o,e)=>Filter();
-        Builder.Click+=(o,e)=>new BuilderWindow().Show();
+        Builder.Click+=(o,e)=>OpenBuilder();
         if(!Desktop.HasClassic){
             foreach(var entry in new[]{Legacy,Book,Phones}){
                 entry.IsEnabled=false;
@@ -179,6 +258,8 @@ public partial class Shell:Window {
         Refresh.Click+=async(o,e)=>await Load();
         Stop.Click+=(o,e)=>{if(scan!=null)scan.Cancel();Status.Text="Ожидание завершения текущих запросов…";};
         Closing+=(o,e)=>{
+            if(builderView!=null&&!builderView.CanClose()){e.Cancel=true;return;}
+            if(inNotes&&!NotesView.CanLeave()){e.Cancel=true;return;}
             if(scan!=null) scan.Cancel();
             Desktop.Save("Version",Target.Text); Desktop.Save("Fixes",Fixes.Text);
             Desktop.Save("Width",RestoreBounds.Width.ToString(System.Globalization.CultureInfo.InvariantCulture));
@@ -189,7 +270,6 @@ public partial class Shell:Window {
             int value; if(Int32.TryParse(widths[i],out value)&&value>=45&&value<=900) Table.Columns[i].Width=value;
         }
         Mode(false,false);Describe();
-        Status.Text="Введите подразделение и нажмите Enter. Двойной щелчок открывает карточку.";
         Office.ToolTipOpening+=(o,e)=>Office.ToolTip=Office.IsReadOnly?"Фиксированный путь · "+Office.Text:"Введите код и нажмите Enter. "+Office.Text;
         Office.TextChanged+=(o,e)=>InvalidateScope();
         Office.KeyDown+=async(o,e)=>{if(e.Key==Key.Enter&&scan==null){e.Handled=true;await Load();}};
@@ -202,10 +282,12 @@ public partial class Shell:Window {
         Desktop.SettingsChanged+=OnPreferences;
         Closed+=(o,e)=>Desktop.SettingsChanged-=OnPreferences;
         PreviewKeyDown+=async(o,e)=>{
-            if(e.Key==Key.F5&&scan==null) {e.Handled=true;await Load();}
-            else if(e.Key==Key.F&&Keyboard.Modifiers==(ModifierKeys.Control|ModifierKeys.Shift)){e.Handled=true;OpenNotes(null);}
+            if(e.Key==Key.F&&Keyboard.Modifiers==(ModifierKeys.Control|ModifierKeys.Shift)){e.Handled=true;OpenNotes(null);return;}
+            if(page==Page.Builder)return;
+            if(inNotes&&e.Key==Key.F5){e.Handled=true;if(!NotesView.Editing)ReloadNotes();}
+            else if(e.Key==Key.F5&&scan==null) {e.Handled=true;await Load();}
             else if(e.Key==Key.F && Keyboard.Modifiers==ModifierKeys.Control){Search.Focus();Search.SelectAll();e.Handled=true;}
-            else if(e.Key==Key.F8&&Selected!=null){Desktop.Connect(Selected);e.Handled=true;}
+            else if(!inNotes&&e.Key==Key.F8&&Selected!=null){Desktop.Connect(Selected);e.Handled=true;}
         };
     }
     void OnPreferences(){
@@ -213,14 +295,14 @@ public partial class Shell:Window {
         var next=DirectoryScope.Current();
         if(next.Domain==scope.Domain&&next.Root==scope.Root&&next.Pattern==scope.Pattern&&next.Branches==scope.Branches&&next.Legacy==scope.Legacy)return;
         if(scan!=null){scan.Cancel();return;}
+        string entered=Office.IsReadOnly?null:Office.Text;
         Configure();
+        if(entered!=null&&!Office.IsReadOnly)Office.Text=entered;
     }
     void Mode(bool ais,bool fav) {
         monitor=ais;favorite=fav;
         connectivity=0;
-        foreach(var button in new[]{Machines,Monitor,Favorites})
-            button.Tag=button==(ais?Monitor:fav?Favorites:Machines)?"active":"";
-        TitleText.Text=ais?"Контроль АИС":fav?"Избранное":"Рабочие места";
+        UpdateHeader();
         Baseline.Visibility=ais?Visibility.Visible:Visibility.Collapsed;
         for(int i=3;i<10;i++) Table.Columns[i].Visibility=(i<7? !ais:ais)?Visibility.Visible:Visibility.Collapsed;
         Filter();
@@ -235,7 +317,8 @@ public partial class Shell:Window {
         finished=0;ScanProgress.Value=0;
         Table.SelectedItem=null;
         Describe();Filter();
-        Status.Text="Область поиска изменилась. Нажмите «Обновить».";
+        Status.Text=String.IsNullOrWhiteSpace(scope.Domain)?"Домен не настроен":
+            !Office.IsReadOnly&&String.IsNullOrWhiteSpace(Office.Text)?"Ожидание ввода подразделения":"F5  ·  Загрузить список";
     }
     static string Present(string s){return String.IsNullOrWhiteSpace(s)?"—":s;}
     void Describe(){
@@ -244,7 +327,7 @@ public partial class Shell:Window {
         NoSelection.Visibility=s==null?Visibility.Visible:Visibility.Collapsed;
         if(s==null)return;
         List<PCNote> savedNotes;
-        PCNotes.Content=notes.TryGetValue(s.NoteKey,out savedNotes)?"Заметки о ПК   ·   "+savedNotes.Count:"+  Заметка о ПК";
+        PCNotesLabel.Text=notes.TryGetValue(s.NoteKey,out savedNotes)?"Заметки о ПК   ·   "+savedNotes.Count:"Добавить заметку";
         OwnerName.Text=Present(s.Owner);
         Computer.Text=s.Name;
         Network.Text=s.Online+(s.Latency.HasValue?"  ·  "+s.Latency+" мс":"");
@@ -266,15 +349,76 @@ public partial class Shell:Window {
             (text.Length==0||String.Join(" ",s.Name,s.Owner,s.Ip,s.Location,s.Phone,s.Os,s.Version).IndexOf(text,StringComparison.CurrentCultureIgnoreCase)>=0||notes.TryGetValue(s.NoteKey,out memo)&&memo.Any(n=>n.Matches(text)));
     }
     bool NoAnswer(Station s){return s.Online=="Нет ICMP"||s.Online=="Ошибка DNS";}
+    enum NextStep { None, Settings, Office, Refresh, ClearSearch, Machines }
+    NextStep nextStep;
+
+    async void EmptyActionClick(object sender,RoutedEventArgs e){
+        switch(nextStep){
+            case NextStep.Settings: Desktop.Preferences();break;
+            case NextStep.Office: Office.Focus();Office.SelectAll();break;
+            case NextStep.Refresh: await Load();break;
+            case NextStep.ClearSearch: Search.Clear();Search.Focus();break;
+            case NextStep.Machines: NavigateDirectory(false,false);break;
+        }
+    }
+
+    void EmptyMessage(string title,string hint,string icon,NextStep step=NextStep.None,string action=null){
+        EmptyTitle.Text=title;
+        EmptyHint.Text=hint;
+        EmptyIcon.Text=icon;
+        DirectoryArt.Visibility=icon==null?Visibility.Visible:Visibility.Collapsed;
+        EmptyIcon.Visibility=icon==null?Visibility.Collapsed:Visibility.Visible;
+        nextStep=step;
+        EmptyAction.Content=action;
+        EmptyAction.Visibility=step==NextStep.None?Visibility.Collapsed:Visibility.Visible;
+    }
+
+    void UpdateRefresh(){
+        Refresh.IsEnabled=scan==null&&!checking&&scope!=null&&!String.IsNullOrWhiteSpace(scope.Domain)
+            &&(Office.IsReadOnly||!String.IsNullOrWhiteSpace(Office.Text));
+    }
+
+    void UpdateResults(int visible){
+        int total=Compact?records.Count:rows.Count;
+        bool hasList=loaded||total>0;
+        bool showDetails=!Compact&&visible>0;
+        SidePanel.Visibility=showDetails?Visibility.Visible:Visibility.Collapsed;
+        Grid.SetColumnSpan(ResultPanel,showDetails?1:3);
+        ResultTables.Visibility=ResultsBar.Visibility=hasList?Visibility.Visible:Visibility.Collapsed;
+        ScanProgress.Visibility=scan!=null?Visibility.Visible:Visibility.Collapsed;
+        OfficeHint.Visibility=Office.Text.Length==0&&!Office.IsReadOnly?Visibility.Visible:Visibility.Collapsed;
+        Export.IsEnabled=visible>0;
+        UpdateRefresh();
+        Empty.Visibility=visible==0?Visibility.Visible:Visibility.Collapsed;
+        if(visible>0)return;
+        Empty.Margin=new Thickness(18,hasList?34:0,18,0);
+        if(scan!=null)
+            EmptyMessage("Чтение Active Directory","Результаты появятся по мере загрузки.","\uE895");
+        else if(loadError!=null)
+            EmptyMessage(loadError,"Проверьте подразделение и путь к ветке в настройках.","\uE7BA",NextStep.Settings,"Открыть настройки");
+        else if(!loaded){
+            if(scope==null||String.IsNullOrWhiteSpace(scope.Domain))
+                EmptyMessage("Настройте подключение к домену","Укажите DNS-имя домена, чтобы загрузить объекты из Active Directory.",null,NextStep.Settings,"Настроить домен");
+            else if(!Office.IsReadOnly&&String.IsNullOrWhiteSpace(Office.Text))
+                EmptyMessage("Введите подразделение","Укажите код или название подразделения и нажмите Enter.",null,NextStep.Office,"Перейти к вводу");
+            else
+                EmptyMessage("Загрузите список из Active Directory","Проверьте выбранную ветку и нажмите F5.",null,NextStep.Refresh,"Загрузить список");
+        }else if(total==0)
+            EmptyMessage(Compact?"Ветка пуста":"Нет устройств в AD","Проверьте подразделение, ветку и фильтр отключённых записей.","\uE8B7");
+        else if(!Compact&&favorite&&!rows.Any(s=>stars.Contains(s.NoteKey)))
+            EmptyMessage("Нет избранных ПК","Нажмите звезду рядом с именем компьютера в его карточке.","\uE734",NextStep.Machines,"К компьютерам");
+        else if(!String.IsNullOrWhiteSpace(directoryQuery))
+            EmptyMessage("Нет совпадений","Измените запрос или проверьте фильтры.","\uE721",NextStep.ClearSearch,"Очистить поиск");
+        else
+            EmptyMessage("Нет совпадений","Проверьте активные фильтры списка.","\uE71C");
+    }
     void Filter(){
-        string text=Search.Text.Trim();
+        string text=directoryQuery.Trim();
         if(Compact){
             var visible=records.Where(r=>String.Join(" ",r.Name,r.Login,r.Description,r.Type,r.State).IndexOf(text,StringComparison.CurrentCultureIgnoreCase)>=0).ToList();
             Records.ItemsSource=visible;
             Counts.Text="Показано "+visible.Count+" из "+records.Count;
-            Empty.Visibility=visible.Count==0?Visibility.Visible:Visibility.Collapsed;
-            EmptyTitle.Text=loadError??(scan!=null?"Чтение AD…":loaded?(records.Count==0?"Ветка пуста":"Нет совпадений"):Office.IsReadOnly?"Загрузите ветку":"Введите подразделение");
-            EmptyHint.Text=loadError!=null?"Проверьте код подразделения и путь в настройках.":loaded?(records.Count==0?"В этой области AD нет объектов по заданным условиям.":"Проверьте фильтры и выбранную ветку."):"Enter или F5 для загрузки.";
+            UpdateResults(visible.Count);
             return;
         }
         int total=0,online=0,offline=0,match=0;
@@ -295,14 +439,10 @@ public partial class Shell:Window {
         var view=CollectionViewSource.GetDefaultView(rows);
         view.Filter=item=>allowed.Contains((Station)item);
         if(saved!=null&&allowed.Contains(saved)&&Selected!=saved)Table.SelectedItem=saved;
-        ShowAll.Content="Все   "+total; ShowOnline.Content="В сети   "+online;ShowOffline.Content="Без ответа   "+offline;
+        ShowAll.Content="Все   "+total; OnlineCount.Text="В сети   "+online; OfflineCount.Text="Без ответа   "+offline;
         ShowAll.Tag=connectivity==0?"active":""; ShowOnline.Tag=connectivity==1?"active":""; ShowOffline.Tag=connectivity==2?"active":"";
         Counts.Text=monitor?"Совпадает "+match:"Показано "+allowed.Count+" из "+rows.Count;
-        Empty.Visibility=allowed.Count==0?Visibility.Visible:Visibility.Collapsed;
-        bool noStars=favorite&&!rows.Any(s=>stars.Contains(s.NoteKey));
-        EmptyTitle.Text=scan!=null?"Идёт проверка":!loaded?Office.IsReadOnly?"Загрузите ветку":"Введите подразделение":rows.Count==0?"Нет устройств в AD":noStars?"Нет избранных ПК":"Нет совпадений";
-        EmptyHint.Text=scan!=null?"Подходящие компьютеры появятся здесь.":!loaded?"Нажмите «Обновить» или F5, чтобы загрузить список из AD.":rows.Count==0?"Проверьте подразделение, ветку и флажок отключённых записей.":noStars?"Нажмите звезду рядом с именем ПК в разделе «Компьютеры».":"Проверьте строку поиска, подразделение и фильтры.";
-        if(loadError!=null){EmptyTitle.Text=loadError;EmptyHint.Text="Проверьте код подразделения и путь в настройках.";}
+        UpdateResults(allowed.Count);
     }
     async Task Load() {
         if(scan!=null||checking||Current==null)return;
@@ -345,7 +485,7 @@ public partial class Shell:Window {
           catch(Exception ex){loadError="Ошибка загрузки";Status.Text="Ошибка • "+ex.Message;}
         finally {
             scan.Dispose();scan=null;
-            Refresh.IsEnabled=Prefs.IsEnabled=Office.IsEnabled=Kind.IsEnabled=Disabled.IsEnabled=Check.IsEnabled=true;
+            Prefs.IsEnabled=Office.IsEnabled=Kind.IsEnabled=Disabled.IsEnabled=Check.IsEnabled=true;
             Disabled.IsEnabled=branch.Kind!="all";
 
             OnPreferences();

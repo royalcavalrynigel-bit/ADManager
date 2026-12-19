@@ -7,6 +7,9 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows.Threading;
 
 namespace Modern {
 public partial class Printers {
@@ -20,6 +23,47 @@ public partial class Printers {
     }
 }
 public partial class Shell {
+    internal void DemoUser(){
+        Identity.Text=@"DEMO\admin";
+        DomainName.Text="office.example";
+        Office.Text="6194";
+        Kind.SelectedIndex=2;
+        records.Add(new DirectoryRow{Name="Анна Соколова",Login="asokolova",Description="Сектор поддержки",State="Активна"});
+        loaded=true;Filter();
+        Status.Text="Демонстрационные данные";
+        Smoke.Check(ResultTables.Visibility==Visibility.Visible&&Records.Items.Count==1&&Export.IsEnabled,"Directory rows and actions");
+    }
+    internal void FirstRun(bool withDomain){
+        Identity.Text=@"DEMO\operator";
+        scope.Domain=withDomain?"office.example":"";
+        DomainName.Text=withDomain?scope.Domain:"Не настроен";
+        Office.Text="";
+        InvalidateScope();
+        Smoke.Check(nextStep==(withDomain?NextStep.Office:NextStep.Settings)&&
+            EmptyAction.Visibility==Visibility.Visible&&SidePanel.Visibility==Visibility.Collapsed&&
+            Grid.GetColumnSpan(ResultPanel)==3&&!Export.IsEnabled&&!Refresh.IsEnabled,"First step matches directory configuration");
+    }
+    internal void DirectoryStates(){
+        FirstRun(true);
+        Office.Text="6194";
+        Smoke.Check(nextStep==NextStep.Refresh&&Refresh.IsEnabled,"Scope ready");
+        loadError="Ветка не найдена";Filter();
+        Smoke.Check(nextStep==NextStep.Settings&&Office.Text=="6194","Error preserves scope");
+        loadError=null;loaded=true;
+        rows=Enumerable.Range(1,18).Select(i=>new Station{
+            Domain="office.example",Name="WS-"+i.ToString("0000"),Location=(200+i).ToString(),
+            Owner=i%2==0?"Регистрация документов":"Отдел кадров",Ip="192.0.2."+i,
+            Os="Windows 11 Pro",Phone="21-"+(20+i),Online=i%5==0?"Нет ICMP":"В сети",
+            Version=i%4==0?"3.1.19":"3.1.20",Patches="12, 13, 14"
+        }).ToList();
+        Filter();
+        ShowOffline.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Smoke.Check(Table.Items.Count==3,"Filter unreachable devices");
+        ShowAll.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        stars.Add(rows[0].NoteKey);stars.Add(rows[2].NoteKey);
+        Target.Text="3.1.20";Fixes.Text="12, 13, 14";
+        Status.Text="Демонстрационные данные";
+    }
     internal void EdgeCases(){
         Identity.Text=@"DEMO\operator";
         DomainName.Text="north.administration.department.long.example";
@@ -61,7 +105,9 @@ public partial class Shell {
         Smoke.Check(Table.Items.Count==0,"Favorite domain isolation");
         rows[1].Domain=chosenDomain;
         Search.Text="no-match";
-        Smoke.Check(EmptyTitle.Text=="Нет совпадений","Favorite search miss");
+        Smoke.Check(EmptyTitle.Text=="Нет совпадений"&&nextStep==NextStep.ClearSearch&&SidePanel.Visibility==Visibility.Collapsed,"Favorite search miss");
+        EmptyAction.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Smoke.Check(Search.Text==""&&Table.Items.Count==1,"Recover from empty search");
         stars.Clear(); Search.Clear();Mode(false,false);
         Smoke.Check(Table.Items.Count==200&&Table.EnableRowVirtualization,"200 devices");
         Table.SelectedIndex=1;
@@ -74,6 +120,12 @@ public partial class Shell {
         Smoke.Check(snapshot.Count==26&&snapshot[1].Contains("WS-0002"),"CSV snapshot");
         ClearSearch.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Smoke.Check(Table.Items.Count==200&&Search.Text=="","Clear search");
+        Table.SelectedIndex=190;
+        var beforeNotes=Selected;
+        NotesButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Search.Text="PC-01";
+        Machines.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Smoke.Check(Selected==beforeNotes&&Table.Items.Count==200&&Search.Text=="","Notes preserve device context");
         if(filtered)Search.Text="Бухгалтерия";
         Table.SelectedIndex=filtered?0:1;
         Status.Text="Демонстрационные данные";
@@ -100,19 +152,56 @@ internal class Smoke {
         var panel=new Border{Child=root,Background=win.Background};
         panel.SetValue(TextBlock.ForegroundProperty,win.Foreground);
         panel.SetValue(TextBlock.FontSizeProperty,14.0);
-        panel.SetValue(TextBlock.FontFamilyProperty,new FontFamily("Segoe UI"));
+        panel.SetValue(TextBlock.FontFamilyProperty,win.FontFamily);
+        TextOptions.SetTextFormattingMode(panel,TextOptions.GetTextFormattingMode(win));
+        panel.UseLayoutRounding=win.UseLayoutRounding;
         panel.Measure(new Size(width,height));panel.Arrange(new Rect(0,0,width,height));panel.UpdateLayout();
         System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle,new Action(()=>{}));
         panel.UpdateLayout();
         var shell=win as Shell;
         if(shell!=null){
-            double center=shell.SearchFrame.TranslatePoint(new Point(shell.SearchFrame.ActualWidth/2,0),panel).X;
-            Check(Math.Abs(center-width/2.0)<=2,"Centered search "+width);
-            if(shell.Table.Visibility==Visibility.Visible){
-                Check(shell.Table.Columns[1].ActualWidth>=125&&shell.Table.Columns[4].ActualWidth>=137,"Readable status and IP");
-                Check(shell.Table.Columns[0].ActualWidth<=310,"Frozen column leaves space");
+            var chrome=System.Windows.Shell.WindowChrome.GetWindowChrome(shell);
+            Check(shell.NewNote.Visibility==shell.NotesView.Visibility&&shell.NotesStatus.Visibility==shell.NotesView.Visibility,
+                "Note actions and status only appear in Notes");
+            Check(!shell.Table.CanUserReorderColumns&&!shell.Records.CanUserReorderColumns&&shell.Table.CanUserSortColumns&&shell.Table.CanUserResizeColumns,"Fixed column order, sorting and sizing enabled");
+            Check(chrome!=null&&chrome.CaptionHeight>0&&shell.WindowHeader.TranslatePoint(new Point(),panel).Y==0,"Integrated caption");
+            Check(shell.Builder.TranslatePoint(new Point(shell.Builder.ActualWidth,0),panel).X<=shell.Theme.TranslatePoint(new Point(),panel).X,
+                "Navigation fits the title bar "+width);
+            foreach(var button in new[]{shell.Machines,shell.Builder,shell.Theme,shell.Prefs,shell.Extra,shell.CaptionButtons.MinimizeWindow,shell.CaptionButtons.MaximizeWindow,shell.CaptionButtons.CloseWindow})
+                Check(System.Windows.Shell.WindowChrome.GetIsHitTestVisibleInChrome(button)&&button.ActualWidth>0&&
+                    button.TranslatePoint(new Point(button.ActualWidth,0),panel).X<=width,"Interactive caption "+button.Name);
+            if(shell.BuilderHost.Visibility==Visibility.Visible){
+                var builder=(BuilderView)shell.BuilderHost.Content;
+                Check(shell.DirectoryAndNotes.Visibility==Visibility.Collapsed&&builder.List.ActualHeight>=90&&
+                    builder.Report.ActualHeight>=100&&builder.Create.ActualWidth>=110,"FixBuilder fits "+width);
+            }else{
+                double center=shell.SearchFrame.TranslatePoint(new Point(shell.SearchFrame.ActualWidth/2,0),panel).X;
+                Check(Math.Abs(center-width/2.0)<=2,"Centered search "+width);
+                Check(shell.Search.CaretBrush==Application.Current.Resources["Accent"],"Adaptive search caret");
+                Check(SystemParameters.HighContrast||shell.Search.ForceCursor&&shell.Search.Cursor!=null,"Search pointer");
+                if(shell.DirectoryView.Visibility==Visibility.Visible&&shell.Table.Visibility==Visibility.Visible&&shell.ResultTables.Visibility==Visibility.Visible){
+                    Check(shell.Table.Columns[1].ActualWidth>=125&&shell.Table.Columns[4].ActualWidth>=137,"Readable status and IP");
+                    Check(shell.Table.Columns[0].ActualWidth<=310,"Frozen column leaves space");
+                }
+                if(shell.DirectoryView.Visibility==Visibility.Visible)
+                    Check(shell.Office.ActualWidth<=144&&shell.Kind.ActualWidth<=212&&shell.Refresh.ActualWidth>=120,"Scope controls");
+                else Check(shell.NotesView.ActualWidth>900&&shell.NewNote.IsVisible==shell.Search.IsVisible&&shell.NewNote.ActualWidth>90,"Integrated notes toolbar");
             }
-            Check(shell.Office.ActualWidth<=144&&shell.Kind.ActualWidth<=212&&shell.Refresh.ActualWidth>=120,"Scope controls");
+        }
+        var printers=win as Printers;
+        if(printers!=null){
+            Check(System.Windows.Shell.WindowChrome.GetWindowChrome(printers)!=null&&
+                System.Windows.Shell.WindowChrome.GetIsHitTestVisibleInChrome(printers.Scan)&&
+                System.Windows.Shell.WindowChrome.GetIsHitTestVisibleInChrome(printers.CaptionButtons.CloseWindow),
+                "Printers integrated caption and interactive actions");
+            var scrollStyle=printers.List.TryFindResource(typeof(System.Windows.Controls.Primitives.ScrollBar)) as Style;
+            Check(scrollStyle!=null&&scrollStyle.BasedOn==Application.Current.FindResource("DeskScrollBar"),"Printer scrollbars use workspace theme");
+            Check(!printers.List.CanUserReorderColumns&&!printers.DetailsGrid.CanUserReorderColumns&&
+                !printers.History.CanUserReorderColumns,"Fixed printer column order");
+            Check(printers.List.SelectedItem==null
+                ?printers.PrinterDetails.Visibility==Visibility.Collapsed&&Grid.GetColumnSpan(printers.PrinterListPanel)==3
+                :printers.PrinterDetails.Visibility==Visibility.Visible&&Grid.GetColumnSpan(printers.PrinterListPanel)==1,
+                "Printer details follow selection");
         }
         var bitmap=new RenderTargetBitmap(width,height,96,96,PixelFormats.Pbgra32);
         bitmap.Render(panel);
@@ -120,6 +209,115 @@ internal class Smoke {
         png.Frames.Add(BitmapFrame.Create(bitmap));
         using(var stream=File.Create("obj/Smoke/"+name+".png"))png.Save(stream);
         Console.WriteLine("OK "+name);
+    }
+    static void Click(Button button){
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    }
+    static void Complete(Task task){
+        var timeout=System.Diagnostics.Stopwatch.StartNew();
+        while(!task.IsCompleted){
+            if(timeout.Elapsed.TotalSeconds>15)throw new TimeoutException("FixBuilder");
+            Dispatcher.CurrentDispatcher.Invoke(DispatcherPriority.ApplicationIdle,new Action(()=>{}));
+            Thread.Sleep(2);
+        }
+        task.GetAwaiter().GetResult();
+    }
+    static void TestBuilder(){
+        var previous=SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+        try{
+            var folder=Directory.CreateDirectory("obj/Smoke/"+Guid.NewGuid().ToString("N")).FullName;
+            foreach(string n in new[]{"10","2","3"}){
+                string client=Directory.CreateDirectory(Path.Combine(folder,n,"Client")).FullName;
+                File.WriteAllText(Path.Combine(client,"common.txt"),n);
+                File.WriteAllText(Path.Combine(client,"item"+n+".txt"),n);
+            }
+            var shell=new Shell();
+            shell.Identity.Text=@"DEMO\operator";
+            shell.Search.Text="WS-0123";
+            int windows=Application.Current.Windows.Count;
+            Click(shell.Builder);
+            var view=(BuilderView)shell.BuilderHost.Content;
+            Check(Application.Current.Windows.Count==windows&&(string)shell.Builder.Tag=="active","FixBuilder is a tab");
+            view.Folder.Text=folder;
+            view.Many.IsChecked=true;
+            view.VersionBox.Text="3.1.20";
+            view.Delay.Text="45";
+            view.Duration.Text="20";
+            Complete(view.DiscoverFolders());
+            var boxes=view.List.Items.Cast<CheckBox>().ToList();
+            Check(boxes.Select(b=>((KeyValuePair<int,string>)b.Tag).Key).SequenceEqual(new[]{2,3,10}),"Numeric fix order");
+            Click(view.All);
+            Check(boxes.All(b=>b.IsChecked==true),"Select fixes");
+            Click(view.None);
+            Check(boxes.All(b=>b.IsChecked==false),"Deselect fixes");
+            Click(view.All);
+            Complete(view.DiscoverFolders());
+            Check(view.List.Items.Cast<CheckBox>().All(b=>b.IsChecked==true),"Keep selection on rediscovery");
+            var job=view.Run(false);
+            Click(shell.NotesButton);
+            Check(shell.NotesView.Visibility==Visibility.Visible&&shell.BuilderHost.Visibility==Visibility.Collapsed,"Notes during validation");
+            Complete(job);
+            Click(shell.Builder);
+            Check(view==shell.BuilderHost.Content&&view.Delay.Text=="45"&&view.Duration.Text=="20"&&!view.Busy,"Reuse builder");
+            Check(view.Report.Text.Contains("Файлов • 4")&&view.Report.Text.Contains("Пропуск между 3 и 10")&&
+                view.Report.Text.Contains("Замена • common.txt"),"Validate and warn without 7-Zip");
+            Click(shell.Machines);
+            Check(shell.Search.Text=="WS-0123"&&shell.DirectoryView.Visibility==Visibility.Visible,"Directory restored from builder");
+            Click(shell.Builder);
+            var cancel=view.Run(false);
+            Click(view.Cancel);
+            Complete(cancel);
+            Check(!view.Busy&&view.Report.Text.Contains("Отменено")&&view.Inputs.IsEnabled,"Cancellation restores controls");
+            view.VersionBox.Text="bad";
+            Complete(view.Run(false));
+            Check(view.Report.Text.Contains("Проверьте версию"),"Invalid version");
+            view.VersionBox.Text="3.1.20";
+            view.Delay.Text="-1";
+            Complete(view.Run(false));
+            Check(view.Report.Text.Contains("интервалы"),"Invalid timing");
+            view.Delay.Text="45";
+            Directory.CreateDirectory(Path.Combine(folder,"02","Client"));
+            Complete(view.DiscoverFolders());
+            Check(view.List.Items.Count==0&&view.Report.Text.Contains("Повторяется номер 2"),"Duplicate fixes rejected");
+            view.Many.IsChecked=false;
+            view.Folder.Text=Path.Combine(folder,"2","Client");
+            Complete(view.Run(false));
+            Check(view.Report.Text.Contains("Файлов • 2"),"Single Client inspection");
+            view.Duration.Text="5";
+            Check(view.Activity.Text.Contains("изменены"),"Results marked stale on input changes");
+            var savedUtils=Desktop.Utils;
+            try{
+                Desktop.Utils=Path.Combine(folder,"empty-utils");
+                Complete(view.Run(true));
+                Check(view.Report.Text.Contains("7zS.sfx")&&!view.Busy,"Missing tools block packaging only");
+            }finally{Desktop.Utils=savedUtils;}
+            var standalone=new BuilderWindow();
+            Check(standalone.Content is BuilderView,"Standalone -fix host");
+            Render(standalone,"FixStandalone",730,580);
+            foreach(bool dark in new[]{true,false}){
+                Desktop.Palette(dark);
+                var screen=new Shell();
+                screen.Identity.Text=@"DEMO\operator";
+                Click(screen.Builder);
+                var pane=(BuilderView)screen.BuilderHost.Content;
+                var cwd=Environment.CurrentDirectory;
+                try{
+                    Environment.CurrentDirectory=folder;
+                    pane.Many.IsChecked=true;
+                    pane.Folder.Text=@"Updates\Fixes";
+                    foreach(var n in new[]{"12","13","14","15"}){
+                        var demo=Directory.CreateDirectory(Path.Combine(pane.Folder.Text,n,"Client")).FullName;
+                        File.WriteAllText(Path.Combine(demo,"demo"+n+".txt"),"test");
+                    }
+                    Complete(pane.DiscoverFolders());
+                    pane.VersionBox.Text="3.1.20";
+                    Click(pane.All);
+                    Complete(pane.Run(false));
+                }finally{Environment.CurrentDirectory=cwd;}
+                Render(screen,dark?"FixBuilder":"FixBuilderLight",dark?1260:990,dark?720:630);
+            }
+        }finally{SynchronizationContext.SetSynchronizationContext(previous);}
     }
     static void ZipTest(){
         var folder=Directory.CreateDirectory("obj/Smoke/"+Guid.NewGuid().ToString("N"));
@@ -169,6 +367,11 @@ internal class Smoke {
         var stock=new Printers(list,"6194   /   Workstations","OFFICE.EXAMPLE/TEST");
         stock.Supplies.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Render(stock,"Cartridges",1350,680);
+        Desktop.Palette(true);
+        var darkStock=new Printers(list,"6194   /   Workstations","OFFICE.EXAMPLE/TEST");
+        Click(darkStock.Supplies);
+        Render(darkStock,"CartridgesDark",1350,680);
+        Desktop.Palette(false);
         book.Store(new[]{new PrintReport{PC=list[0]}});
         Check(book.Load(list).Count==6,"Empty successful response removes old links");
         var empty=new PrinterBook("EMPTY");
@@ -182,10 +385,48 @@ internal class Smoke {
         found.Text+=". Проверить драйвер.";found.Save();
         Check(PCNote.All().Count==1,"Update note");
         new PCNote{Computer="PC-03",Domain="office.example",Text="Заменили картридж в кабинете 203."}.Save();
-        var notes=new Notes(null,"office.example","НЕАДЕКВАТНАЯ");
-        Check(notes.Table.Items.Count==1,"Offline search");
-        notes.Search.Clear();
-        Render(notes,"Notes",930,610);
+        var shell=new Shell();
+        shell.Identity.Text=@"DEMO\operator";
+        shell.Search.Text="НЕАДЕКВАТНАЯ";
+        var notes=shell.NotesView;
+        int windows=Application.Current.Windows.Count;
+        shell.NotesButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Check(notes.Table.Items.Count==1&&notes.Visibility==Visibility.Visible,"Offline search");
+        Check((string)shell.NotesButton.Tag=="active"&&Application.Current.Windows.Count==windows,"Notes in main window");
+        shell.Search.Clear();
+        Check(notes.Table.Items.Count==2,"Clear notes search");
+        shell.Machines.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Check(shell.Search.Text=="НЕАДЕКВАТНАЯ"&&notes.Visibility==Visibility.Collapsed,"Restore device query");
+        shell.Search.Clear();
+        shell.OpenNotes(new Station{Name="PC-01",Domain="office.example"});
+        Check(notes.Table.Items.Count==1&&notes.OnlyPC.IsChecked==true,"Scoped notes");
+        shell.NewNote.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Check(notes.Editing&&notes.Host.IsReadOnly&&notes.Host.Text=="PC-01","Inline editor for selected PC");
+        notes.Save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Check(notes.Editing&&notes.Error.Text.Length>0,"Empty note rejected inline");
+        notes.Draft.Text="Проверка редактора";
+        notes.Save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Check(!notes.Editing&&notes.Body.Text=="Проверка редактора","Created and selected");
+        notes.Edit.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        notes.Draft.Text="Изменённый текст";
+        notes.Save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Check(notes.Body.Text=="Изменённый текст"&&PCNote.All().Count==3,"Inline update");
+        ((PCNote)notes.Table.SelectedItem).Delete();
+        shell.NotesButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Render(shell,"Notes",1260,720);
+        Desktop.Palette(true);
+        var dark=new Shell();
+        dark.Identity.Text=@"DEMO\operator";
+        dark.OpenNotes(null);
+        Render(dark,"NotesDark",990,630);
+        var editor=new Shell();
+        editor.Identity.Text=@"DEMO\operator";
+        editor.OpenNotes(new Station{Name="PC-01",Domain="office.example"});
+        editor.NewNote.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        editor.NotesView.Draft.Text="Проверить подключение принтера.";
+        Render(editor,"NotesEditor",990,630);
+        Check(editor.NotesView.Draft.ActualHeight>=100&&editor.NotesView.Save.ActualWidth>80,"Note editor in compact window");
+        Desktop.Palette(false);
         PCNote.All().First(n=>n.Computer=="PC-03").Delete();
         Check(PCNote.All().Count==1,"Delete note");
     }
@@ -234,13 +475,9 @@ internal class Smoke {
             Check(Branch.Parse("Workstations|pc\nOther|all\nCN=Users|user")[2].Kind=="user","branch types");
             Check(Diagnostics.Match("Kaspersky Security Center Network Agent","15.1")<0,"network agent is not KES");
             TestInventory();
+            TestBuilder();
             var users=new Shell();
-            users.Identity.Text=@"DEMO\admin";
-            users.DomainName.Text="office.example";
-            users.Office.Text="6194";
-            users.Kind.SelectedIndex=2;
-            users.Records.ItemsSource=new[]{new DirectoryRow{Name="Анна Соколова",Login="asokolova",Description="Сектор поддержки",State="Активна"}};
-            users.Counts.Text="Показано 1 из 1";users.Empty.Visibility=Visibility.Collapsed;users.Status.Text="Демонстрационные данные";
+            users.DemoUser();
             Render(users,"Users",1030,630);
             var shell=new Shell();
             shell.Kind.SelectedIndex=2;
@@ -249,9 +486,23 @@ internal class Smoke {
             Render(shell,"Directory",1260,720);
             foreach(bool dark in new[]{false,true}){
                 Desktop.Palette(dark);
-                foreach(int width in new[]{1380,990}){
+                var first=new Shell();first.FirstRun(false);
+                Render(first,dark?"WelcomeDark":"WelcomeLight",1580,850);
+                var office=new Shell();office.FirstRun(true);
+                Render(office,dark?"OfficeDark":"OfficeLight",990,630);
+                foreach(string mode in new[]{"Favorites","Monitoring","NoMatch"}){
+                    var demo=new Shell();demo.DirectoryStates();
+                    if(mode=="NoMatch")demo.Search.Text="WS-9999";
+                    else{
+                        Click(mode=="Favorites"?demo.Favorites:demo.Monitor);
+                        demo.Table.SelectedIndex=0;
+                    }
+                    Render(demo,mode+(dark?"Dark":"Light"),1380,820);
+                }
+                foreach(int width in new[]{1580,1380,990}){
                     var screen=new Shell();
                     screen.LargeList(width==990);
+                    Check(screen.SidePanel.Visibility==Visibility.Visible&&screen.Export.IsEnabled,"Details and export available");
                     Render(screen,(dark?"Dark":"Light")+width,width,width==990?630:820);
                 }
             }
@@ -259,6 +510,12 @@ internal class Smoke {
             Render(edge,"LongValues",990,630);
             Desktop.Palette(false);
             var win=new Printers(samples,"6194   /   Workstations");win.Demo(reports);Render(win,"Printers",1080,610);
+            Desktop.Palette(true);
+            var darkPrinters=new Printers(samples,"6194   /   Workstations");
+            darkPrinters.Demo(reports);Render(darkPrinters,"PrintersDark",1080,610);
+            var emptyPrinters=new Printers(new List<Station>(),"6194   /   Workstations","EMPTY");
+            Render(emptyPrinters,"PrintersEmpty",1400,735);
+            Desktop.Palette(false);
             var card=new StationCard(samples[0]);
             card.SessionUser.Text=@"DEMO\ivanov";card.Uptime.Text="2 дн. 04 ч.";card.Memory.Text="7,2 ГБ";card.Free.Text="96 ГБ";
             card.MemoryHint.Text="Занято 45% из 16 ГБ";card.Volume.Text="C:   всего 256 ГБ";card.RamBar.Value=45;card.UsedBar.Value=38;

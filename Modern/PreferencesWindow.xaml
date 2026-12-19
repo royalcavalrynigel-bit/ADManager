@@ -1,5 +1,15 @@
 ﻿<Window x:Class="Modern.PreferencesWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  Title="Настройки AD Manager" Width="850" Height="682" MinWidth="710" MinHeight="490" WindowStartupLocation="CenterScreen" Background="{DynamicResource Canvas}" Foreground="{DynamicResource Ink}" FontFamily="Segoe UI" FontSize="14">
+ <Window.Resources>
+  <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+   <Setter Property="Background" Value="{DynamicResource DeskField}"/>
+   <Setter Property="BorderBrush" Value="{DynamicResource InputEdge}"/>
+  </Style>
+  <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+   <Setter Property="Background" Value="{DynamicResource DeskField}"/>
+   <Setter Property="BorderBrush" Value="{DynamicResource InputEdge}"/>
+  </Style>
+ </Window.Resources>
  <DockPanel Margin="22,18">
   <TextBlock DockPanel.Dock="Top" Text="Настройки" FontWeight="SemiBold" FontSize="25" Margin="0,0,0,16"/>
   <DockPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
@@ -20,14 +30,14 @@
      <StackPanel Name="DirectoryPage">
       <TextBlock Style="{StaticResource Heading}" Text="Структура каталога"/>
       <TextBlock Style="{StaticResource Caption}" Text="DNS-имя домена" Margin="2,14,0,0"/>
-      <TextBox Name="Domain"/>
+      <TextBox Name="Domain" AutomationProperties.Name="DNS-имя домена"/>
       <Grid Margin="0,8,0,0">
        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
-       <StackPanel Margin="0,0,6,0"><TextBlock Style="{StaticResource Caption}" Text="Корневая ветка"/><TextBox Name="Root"/></StackPanel>
-       <StackPanel Grid.Column="1"><TextBlock Style="{StaticResource Caption}" Text="Шаблон подразделения"/><TextBox Name="Pattern"/></StackPanel>
+       <StackPanel Margin="0,0,6,0"><TextBlock Style="{StaticResource Caption}" Text="Корневая ветка"/><TextBox Name="Root" AutomationProperties.Name="Корневая ветка"/></StackPanel>
+       <StackPanel Grid.Column="1"><TextBlock Style="{StaticResource Caption}" Text="Шаблон подразделения"/><TextBox Name="Pattern" AutomationProperties.Name="Шаблон подразделения"/></StackPanel>
       </Grid>
       <TextBlock Text="Например, IFNS{код} или {код}. Вложенные уровни разделяются через /. Пустой шаблон пропускает уровень подразделения." Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="2,4"/>
-      <CheckBox Name="Legacy" Content="Учитывать коды и исключения из старого справочника" Margin="2,9,0,12"/>
+      <CheckBox Name="Legacy" Template="{StaticResource DeskCheck}" Cursor="Hand" Content="Учитывать коды и исключения из старого справочника" Margin="2,9,0,12"/>
       <DockPanel>
        <Button DockPanel.Dock="Right" Name="AddBranch" Content="+ Добавить" Style="{StaticResource Quiet}" Foreground="{DynamicResource Accent}"/>
        <TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center" Text="Ветки • первая открывается по умолчанию"/>

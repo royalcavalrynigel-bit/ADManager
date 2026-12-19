@@ -24,7 +24,13 @@ namespace Modern {
             SystemName.Text=Value(pc.Os);
             RestartWindow.Configure(Restart,pc);
             Restart.Click+=(o,e)=>RestartWindow.Open(pc);
-            PCNotes.Click+=(o,e)=>new Notes(pc,pc.Domain){Owner=this}.ShowDialog();
+            PCNotes.Click+=(o,e)=>{
+                var shell=Application.Current.Windows.OfType<Shell>().FirstOrDefault();
+                if(shell==null){shell=new Shell();Application.Current.MainWindow=shell;shell.Show();}
+                if(shell.WindowState==WindowState.Minimized)shell.WindowState=WindowState.Normal;
+                shell.Activate();
+                shell.OpenNotes(pc);
+            };
             Files.Click+=(o,e)=>new Exchange(pc).Show();
             Connect.Click+=(o,e)=>Desktop.Connect(pc,false);
             Inspect.Click+=async(o,e)=>await InspectPC();

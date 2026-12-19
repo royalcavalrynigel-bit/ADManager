@@ -28,7 +28,7 @@
   </Setter>
  </Style>
  <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-  <Setter Property="Background" Value="#245ACB"/><Setter Property="Foreground" Value="White"/>
+  <Setter Property="Background" Value="#2464DD"/><Setter Property="Foreground" Value="White"/>
  </Style>
  <Style x:Key="Quiet" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
   <Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="{DynamicResource Muted}"/>
@@ -56,8 +56,26 @@
   <Setter Property="FontSize" Value="19"/><Setter Property="FontWeight" Value="SemiBold"/>
   <Setter Property="TextWrapping" Value="Wrap"/>
  </Style>
+ <ControlTemplate x:Key="DeskCheck" TargetType="CheckBox">
+  <StackPanel Orientation="Horizontal" Background="Transparent">
+   <Border Name="Mark" Width="17" Height="17" CornerRadius="4" BorderBrush="{DynamicResource InputEdge}" BorderThickness="1" Background="{DynamicResource DeskField}">
+    <Path Name="Tick" Data="M 0,4 L 4,8 10,0" Stroke="White" StrokeThickness="1.8" StrokeLineJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Hidden"/>
+   </Border>
+   <ContentPresenter VerticalAlignment="Center" Margin="8,0,0,0"/>
+  </StackPanel>
+  <ControlTemplate.Triggers>
+   <Trigger Property="IsChecked" Value="True">
+    <Setter TargetName="Tick" Property="Visibility" Value="Visible"/>
+    <Setter TargetName="Mark" Property="Background" Value="#245ACB"/>
+   </Trigger>
+   <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Mark" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+   <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Mark" Property="BorderBrush" Value="{DynamicResource DeskFocus}"/></Trigger>
+   <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".55"/><Setter Property="Cursor" Value="Arrow"/></Trigger>
+  </ControlTemplate.Triggers>
+ </ControlTemplate>
  <Style TargetType="CheckBox"><Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
  <Style TargetType="TextBox">
+  <Setter Property="CaretBrush" Value="{DynamicResource Accent}"/>
   <Setter Property="Background" Value="{DynamicResource Card}"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/>
   <Setter Property="BorderBrush" Value="{DynamicResource Line}"/><Setter Property="BorderThickness" Value="1"/>
   <Setter Property="Margin" Value="2,3"/><Setter Property="Padding" Value="9,8"/>
@@ -74,11 +92,12 @@
   <Style.Triggers>
    <Trigger Property="IsEditable" Value="False">
     <Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="Background" Value="{DynamicResource Card}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBox">
      <Grid>
       <ToggleButton x:Name="Toggle" ClickMode="Press" Focusable="False" IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
        <ToggleButton.Template><ControlTemplate TargetType="ToggleButton">
-        <Border Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8">
+        <Border Background="{Binding Background,RelativeSource={RelativeSource AncestorType=ComboBox}}" BorderBrush="{Binding BorderBrush,RelativeSource={RelativeSource AncestorType=ComboBox}}" BorderThickness="1" CornerRadius="8">
          <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE70D;" Foreground="{DynamicResource Muted}" Margin="0,0,11,0" FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Center"/>
         </Border>
        </ControlTemplate></ToggleButton.Template>
@@ -130,6 +149,7 @@
   <Setter Property="TextTrimming" Value="CharacterEllipsis"/><Setter Property="ToolTip" Value="{Binding Text,RelativeSource={RelativeSource Self}}"/>
  </Style>
  <Style x:Key="ReportGrid" TargetType="DataGrid">
+  <Setter Property="CanUserReorderColumns" Value="False"/>
   <Setter Property="AutoGenerateColumns" Value="False"/><Setter Property="IsReadOnly" Value="True"/>
   <Setter Property="SelectionMode" Value="Single"/><Setter Property="HeadersVisibility" Value="Column"/>
   <Setter Property="GridLinesVisibility" Value="Horizontal"/><Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource Line}"/>
@@ -137,4 +157,44 @@
   <Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="BorderThickness" Value="0"/>
   <Setter Property="RowHeight" Value="42"/><Setter Property="ColumnHeaderHeight" Value="36"/>
  </Style>
+  <Style x:Key="TrackPage" TargetType="RepeatButton">
+   <Setter Property="Focusable" Value="False"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style x:Key="DeskScrollBar" TargetType="ScrollBar">
+   <Setter Property="Width" Value="13"/>
+   <Setter Property="Template">
+    <Setter.Value><ControlTemplate TargetType="ScrollBar">
+     <Border Background="{DynamicResource DeskField}">
+      <Track Name="PART_Track" IsDirectionReversed="True" Orientation="{TemplateBinding Orientation}">
+       <Track.DecreaseRepeatButton><RepeatButton Name="Prev" Style="{StaticResource TrackPage}" Command="ScrollBar.PageUpCommand"/></Track.DecreaseRepeatButton>
+       <Track.Thumb><Thumb>
+        <Thumb.Template>
+         <ControlTemplate TargetType="Thumb">
+          <Border Name="Bar" Background="{DynamicResource InputEdge}" CornerRadius="4" Margin="3"/>
+          <ControlTemplate.Triggers>
+           <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bar" Property="Background" Value="{DynamicResource Accent}"/></Trigger>
+           <Trigger Property="IsDragging" Value="True"><Setter TargetName="Bar" Property="Background" Value="{DynamicResource DeskFocus}"/></Trigger>
+          </ControlTemplate.Triggers>
+         </ControlTemplate>
+        </Thumb.Template>
+       </Thumb></Track.Thumb>
+       <Track.IncreaseRepeatButton><RepeatButton Name="Next" Style="{StaticResource TrackPage}" Command="ScrollBar.PageDownCommand"/></Track.IncreaseRepeatButton>
+      </Track>
+     </Border>
+     <ControlTemplate.Triggers>
+      <Trigger Property="Orientation" Value="Horizontal">
+       <Setter TargetName="PART_Track" Property="IsDirectionReversed" Value="False"/>
+       <Setter TargetName="Prev" Property="Command" Value="ScrollBar.PageLeftCommand"/>
+       <Setter TargetName="Next" Property="Command" Value="ScrollBar.PageRightCommand"/>
+      </Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value>
+   </Setter>
+   <Style.Triggers>
+    <Trigger Property="Orientation" Value="Horizontal">
+     <Setter Property="Height" Value="13"/><Setter Property="Width" Value="Auto"/>
+    </Trigger>
+   </Style.Triggers>
+  </Style>
 </ResourceDictionary>

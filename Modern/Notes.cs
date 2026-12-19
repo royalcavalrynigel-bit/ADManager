@@ -33,58 +33,118 @@ public sealed class PCNote {
         Notify();
     }
 }
-public partial class Notes:Window {
-    readonly Station pc;
-    readonly string domain;
-    List<PCNote> notes;
+public partial class Notes:UserControl {
+    Station pc;
+    string domain,query="";
+    List<PCNote> items=new List<PCNote>();
+    PCNote original;
     PCNote Current {get{return Table.SelectedItem as PCNote;}}
-    internal Notes(Station target,string currentDomain,string text=""){
+    internal bool Editing {get{return EditorPanel.Visibility==Visibility.Visible;}}
+    internal event Action<bool> EditingChanged;
+    internal event Action ClearQuery;
+
+    public Notes(){
         InitializeComponent();
-        pc=target;domain=pc==null?currentDomain:pc.Domain;
-        Width=Math.Min(Width,SystemParameters.WorkArea.Width);Height=Math.Min(Height,SystemParameters.WorkArea.Height);
-        Subtitle.Text=pc==null?"Все подразделения   ·   На этом компьютере администратора":pc.Name+"   ·   "+domain;
-        OnlyPC.Visibility=pc==null?Visibility.Collapsed:Visibility.Visible;OnlyPC.IsChecked=pc!=null;
         OnlyPC.Click+=(o,e)=>Filter();
-        Search.Text=text;
-        Search.TextChanged+=(o,e)=>Filter();
         Table.SelectionChanged+=(o,e)=>ShowNote();
-        Table.MouseDoubleClick+=(o,e)=>{if(Current!=null&&ItemsControl.ContainerFromElement(Table,e.OriginalSource as DependencyObject) is DataGridRow)Editor(Current);};
-        Add.Click+=(o,e)=>Editor(null);
-        Edit.Click+=(o,e)=>Editor(Current);
-        CopyName.Click+=(o,e)=>Clipboard.SetText(Current.Computer);
+        Table.MouseDoubleClick+=(o,e)=>{
+            if(Current!=null&&ItemsControl.ContainerFromElement(Table,e.OriginalSource as DependencyObject) is DataGridRow)
+                BeginEdit(Current);
+        };
+        Edit.Click+=(o,e)=>{if(Current!=null)BeginEdit(Current);};
+        CopyName.Click+=(o,e)=>{if(Current!=null)Clipboard.SetText(Current.Computer);};
         Remove.Click+=(o,e)=>{
             var note=Current;
-            if(note!=null&&MessageBox.Show(this,"Удалить выбранную заметку для "+note.Computer+"?","Заметки",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes){
-                note.Delete();Reload();
+            if(note!=null&&MessageBox.Show(Window.GetWindow(this),"Удалить выбранную заметку для "+note.Computer+"?","Заметки",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes)
+                note.Delete();
+        };
+        Save.Click+=(o,e)=>SaveDraft();
+        Cancel.Click+=(o,e)=>EndEdit();
+        EditorPanel.PreviewKeyDown+=(o,e)=>{
+            if(e.Key==System.Windows.Input.Key.Enter&&System.Windows.Input.Keyboard.Modifiers==System.Windows.Input.ModifierKeys.Control){
+                e.Handled=true; SaveDraft();
             }
         };
-        Reload();
-        Loaded+=(o,e)=>{Search.Focus();Search.SelectAll();};
     }
-    void Reload(){notes=PCNote.All();Filter();}
-    void Filter(){
-        var list=notes.Where(n=>(OnlyPC.IsChecked!=true||String.Equals(n.Key,pc.NoteKey,StringComparison.OrdinalIgnoreCase))&&n.Matches(Search.Text.Trim())).ToList();
-        Table.ItemsSource=list;Table.SelectedItem=list.FirstOrDefault();
-        Count.Text="Найдено   "+list.Count+" из "+notes.Count+"    ·    Поиск без подключения к AD";
-        Empty.Text=list.Count>0?"":notes.Count==0?"Здесь появятся ваши заметки":"Нет подходящих заметок";
+    internal void Open(Station target,string currentDomain,string text){
+        pc=target;
+        domain=pc==null?currentDomain:pc.Domain;
+        OnlyPC.Visibility=pc==null?Visibility.Collapsed:Visibility.Visible;
+        OnlyPC.IsChecked=pc!=null;
+        query=text.Trim();
+        SetItems(PCNote.All());
+    }
+    internal void SetItems(List<PCNote> data){
+        items=data;
+        Filter();
+    }
+    internal void SearchFor(string text){
+        query=text.Trim();
+        Filter();
+    }
+    void Filter(string selectedId=null){
+        if(selectedId==null&&Current!=null)selectedId=Current.Id;
+        bool scoped=pc!=null&&OnlyPC.IsChecked==true;
+        Subtitle.Text=scoped?pc.Name+"   ·   "+domain:"Все подразделения";
+        var list=items.Where(n=>(!scoped||String.Equals(n.Key,pc.NoteKey,StringComparison.OrdinalIgnoreCase))&&n.Matches(query)).ToList();
+        Table.ItemsSource=list;
+        Table.SelectedItem=list.FirstOrDefault(n=>n.Id==selectedId)??list.FirstOrDefault();
+        if(Current!=null)Table.ScrollIntoView(Current);
+        Count.Text="Показано "+list.Count+" из "+items.Count;
+        Empty.Text=list.Count>0?"":query.Length>0?"Нет подходящих заметок":scoped?"У этого ПК пока нет заметок":"Здесь появятся ваши заметки";
         ShowNote();
     }
     void ShowNote(){
         var n=Current;
-        SelectedPC.Text=n==null?"Заметка":n.Computer;
+        Reader.Visibility=!Editing&&n!=null?Visibility.Visible:Visibility.Collapsed;
+        Placeholder.Visibility=!Editing&&n==null?Visibility.Visible:Visibility.Collapsed;
+        SelectedPC.Text=n==null?"":n.Computer;
+        SelectedDomain.Text=n==null?"":n.Domain;
+        Timestamp.Text=n==null?"":"Изменено  ·  "+n.Changed;
         Body.Text=n==null?"":n.Text;
-        Edit.IsEnabled=Remove.IsEnabled=CopyName.IsEnabled=n!=null;
+        Body.ScrollToHome();
     }
-    void Editor(PCNote note){
-        var dialog=new LedgerForm(this,note==null?"Новая заметка":"Редактирование заметки","Сохранить");
-        var host=dialog.Field("Имя ПК",note!=null?note.Computer:pc==null?"":pc.Name);
-        var dns=dialog.Field("Домен",note!=null?note.Domain:domain);
-        host.IsReadOnly=dns.IsReadOnly=note!=null||pc!=null;
-        var body=dialog.Field("Заметка",note==null?"":note.Text,155);
-        dialog.Hint("Текст хранится локально и не отправляется в Active Directory.");
-        if(dialog.Submit(()=>new PCNote{Id=note==null?null:note.Id,Domain=dns.Text.Trim(),Computer=host.Text.Trim(),Text=body.Text}.Save())){
-            Search.Clear();Reload();
-        }
+    internal void BeginEdit(PCNote note){
+        if(Editing)return;
+        original=note;
+        EditorTitle.Text=note==null?"Новая заметка":"Редактирование";
+        Host.Text=note!=null?note.Computer:pc==null?"":pc.Name;
+        Domain.Text=note!=null?note.Domain:domain;
+        Host.IsReadOnly=Domain.IsReadOnly=note!=null||pc!=null;
+        Draft.Text=note==null?"":note.Text;
+        Error.Text="";
+        EditorPanel.Visibility=Visibility.Visible;
+        Table.IsEnabled=OnlyPC.IsEnabled=false;
+        ShowNote();
+        if(EditingChanged!=null)EditingChanged(true);
+        if(Host.Text.Length==0)Host.Focus();else Draft.Focus();
+    }
+    void SaveDraft(){
+        if(!Editing)return;
+        var note=new PCNote{Id=original==null?Guid.NewGuid().ToString("N"):original.Id,
+            Domain=Domain.Text.Trim(),Computer=Host.Text.Trim(),Text=Draft.Text};
+        try{note.Save();}
+        catch(Exception ex){Error.Text=ex.Message;return;}
+        EndEdit();
+        if(!note.Matches(query)&&ClearQuery!=null)ClearQuery();
+        Filter(note.Id);
+    }
+    void EndEdit(){
+        EditorPanel.Visibility=Visibility.Collapsed;
+        Table.IsEnabled=OnlyPC.IsEnabled=true;
+        original=null;Draft.Clear();
+        ShowNote();
+        if(EditingChanged!=null)EditingChanged(false);
+        Table.Focus();
+    }
+    internal bool CanLeave(){
+        if(!Editing)return true;
+        bool dirty=Draft.Text!=(original==null?"":original.Text)||
+            (original==null&&pc==null&&(Host.Text.Length>0||Domain.Text!=domain));
+        if(dirty&&MessageBox.Show(Window.GetWindow(this),"Выйти без сохранения изменений?","Заметки",
+            MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return false;
+        EndEdit();
+        return true;
     }
 }
 }

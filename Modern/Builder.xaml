@@ -1,26 +1,96 @@
-<Window x:Class="Modern.BuilderWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="FixBuilder • АИС Налог-3" Width="890" Height="710" MinWidth="730" MinHeight="580" WindowStartupLocation="CenterScreen" Background="{DynamicResource Canvas}" FontSize="14">
-<DockPanel Margin="24" TextElement.Foreground="{DynamicResource Ink}">
-<DockPanel DockPanel.Dock="Top" Margin="0,0,0,12"><Button Name="History" DockPanel.Dock="Right" Content="История сборок"/><TextBlock Text="FixBuilder" FontSize="28" FontWeight="SemiBold"/></DockPanel>
-<StackPanel DockPanel.Dock="Bottom">
-<ProgressBar Name="Progress" Height="5" Margin="0,8,0,8" Foreground="#087E74"/>
-<TextBox Name="Report" Height="132" IsReadOnly="True" VerticalScrollBarVisibility="Auto" TextWrapping="Wrap" Text="Выберите папку Client или каталог с пронумерованными исправлениями."/>
-<WrapPanel HorizontalAlignment="Right"><Button Name="Cancel" Content="Отменить" IsEnabled="False"/><Button Name="Validate" Content="Проверить состав"/><Button Name="Create" Content="Создать EXE" Background="#087E74" Foreground="White" MinWidth="140"/></WrapPanel>
-</StackPanel>
-<DockPanel Name="Inputs">
-<StackPanel DockPanel.Dock="Top">
-<TextBlock Text="Исходная папка"/>
-<DockPanel><Button DockPanel.Dock="Right" Name="Browse" Content="Обзор…"/><TextBox Name="Folder"/></DockPanel>
-<WrapPanel Margin="0,8">
-<TextBlock Text="Версия АИС " VerticalAlignment="Center"/><TextBox Name="VersionBox" Width="130"/>
-<TextBlock Text="  Задержка, с " VerticalAlignment="Center"/><TextBox Name="Delay" Width="70" Text="60"/>
-<TextBlock Text="  Сообщение, с " VerticalAlignment="Center"/><TextBox Name="Duration" Width="70" Text="30"/>
-</WrapPanel>
-<WrapPanel>
-<CheckBox Name="Many" Content="Исправления по номерам" VerticalAlignment="Center"/>
-<Button Name="Discover" Content="Найти"/><Button Name="All" Content="Выбрать все"/><Button Name="None" Content="Снять выбор"/>
-</WrapPanel>
-<TextBlock Text="При совпадении путей используется файл из исправления с наибольшим номером." Margin="0,6" TextWrapping="Wrap"/>
-</StackPanel>
-<ListBox Name="List" Background="{DynamicResource Card}" Foreground="{DynamicResource Ink}" BorderThickness="0" Padding="8"/>
-</DockPanel>
-</DockPanel></Window>
+<UserControl x:Class="Modern.BuilderView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Foreground="{DynamicResource Ink}" FontSize="14" UseLayoutRounding="True">
+ <UserControl.Resources>
+  <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+   <Setter Property="Template" Value="{StaticResource DeskCheck}"/>
+   <Setter Property="Cursor" Value="Hand"/>
+  </Style>
+  <Style x:Key="BuildPanel" TargetType="Border" BasedOn="{StaticResource Panel}">
+   <Setter Property="Background" Value="{DynamicResource DeskPanel}"/>
+   <Setter Property="BorderBrush" Value="{DynamicResource DeskEdge}"/>
+   <Setter Property="CornerRadius" Value="10"/>
+   <Setter Property="Padding" Value="15"/>
+  </Style>
+  <Style x:Key="Field" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+   <Setter Property="Margin" Value="0,3,0,0"/>
+   <Setter Property="Background" Value="{DynamicResource DeskField}"/>
+   <Setter Property="BorderBrush" Value="{DynamicResource InputEdge}"/>
+  </Style>
+ </UserControl.Resources>
+ <DockPanel>
+  <DockPanel DockPanel.Dock="Top" Margin="0,0,0,11">
+   <Button Name="History" DockPanel.Dock="Right" Background="{DynamicResource DeskPanel}" BorderBrush="{DynamicResource DeskEdge}">
+    <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE81C;"/><TextBlock Text="История сборок"/></StackPanel>
+   </Button>
+   <Border Width="4" Height="21" Background="{DynamicResource DeskFocus}" CornerRadius="2" Margin="1,0,10,0"/>
+   <TextBlock Text="FixBuilder" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="23"/>
+  </DockPanel>
+  <Grid>
+   <Grid.ColumnDefinitions><ColumnDefinition Width="1.08*" MinWidth="345"/><ColumnDefinition Width="12"/><ColumnDefinition Width="*" MinWidth="328"/></Grid.ColumnDefinitions>
+   <Border Style="{StaticResource BuildPanel}">
+    <DockPanel Name="Inputs">
+     <StackPanel DockPanel.Dock="Top">
+      <TextBlock Text="Параметры пакета" Style="{StaticResource Heading}" Margin="0,0,0,12"/>
+      <TextBlock Text="Исходная папка" Style="{StaticResource Caption}"/>
+      <DockPanel>
+       <Button DockPanel.Dock="Right" Name="Browse" Margin="8,3,0,0" Content="Обзор…"/>
+       <TextBox Name="Folder" Style="{StaticResource Field}" AutomationProperties.Name="Исходная папка" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}"/>
+      </DockPanel>
+      <Grid Margin="0,12,0,10">
+       <Grid.ColumnDefinitions><ColumnDefinition Width="1.4*"/><ColumnDefinition Width="*" MinWidth="101"/><ColumnDefinition Width="*" MinWidth="102"/></Grid.ColumnDefinitions>
+       <StackPanel>
+        <TextBlock Text="Версия АИС" Style="{StaticResource Caption}"/>
+        <TextBox Name="VersionBox" Style="{StaticResource Field}" AutomationProperties.Name="Версия АИС"/>
+       </StackPanel>
+       <StackPanel Grid.Column="1" Margin="10,0,0,0">
+        <TextBlock Text="Задержка, с" Style="{StaticResource Caption}"/>
+        <TextBox Name="Delay" Style="{StaticResource Field}" Text="60" AutomationProperties.Name="Задержка до установки в секундах"/>
+       </StackPanel>
+       <StackPanel Grid.Column="2" Margin="10,0,0,0">
+        <TextBlock Text="Сообщение, с" Style="{StaticResource Caption}"/>
+        <TextBox Name="Duration" Style="{StaticResource Field}" Text="30" AutomationProperties.Name="Время показа сообщения в секундах"/>
+       </StackPanel>
+      </Grid>
+      <DockPanel Margin="0,0,0,8">
+       <Button Name="Discover" DockPanel.Dock="Right" Content="Найти"/>
+       <CheckBox Name="Many" Content="Исправления по номерам" VerticalAlignment="Center"/>
+      </DockPanel>
+      <Border Background="{DynamicResource DeskEdge}" Height="1"/>
+     </StackPanel>
+     <TextBlock Name="Hint" DockPanel.Dock="Bottom" Margin="0,10,0,0" Foreground="{DynamicResource Muted}" FontSize="13" TextWrapping="Wrap"/>
+     <DockPanel Name="SelectionBar" DockPanel.Dock="Top" Margin="0,5">
+      <Button Name="None" DockPanel.Dock="Right" Content="Снять выбор" Padding="6,6" Style="{StaticResource Quiet}"/>
+      <Button Name="All" DockPanel.Dock="Right" Content="Выбрать все" Padding="6,6" Style="{StaticResource Quiet}"/>
+      <TextBlock Name="Count" Foreground="{DynamicResource Accent}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+     </DockPanel>
+     <Grid>
+      <ListBox Name="List" AutomationProperties.Name="Исправления" Background="{DynamicResource DeskField}" Foreground="{DynamicResource Ink}" BorderThickness="0" Padding="6"/>
+      <StackPanel Name="Guide" VerticalAlignment="Center" Margin="12" IsHitTestVisible="False">
+       <TextBlock Text="&#xE8B7;" FontFamily="Segoe MDL2 Assets" FontSize="26" Foreground="{DynamicResource DeskSignal}" HorizontalAlignment="Center"/>
+       <TextBlock Name="GuideText" TextAlignment="Center" Margin="0,9,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
+      </StackPanel>
+     </Grid>
+    </DockPanel>
+   </Border>
+   <Border Grid.Column="2" Style="{StaticResource BuildPanel}">
+    <DockPanel>
+     <TextBlock DockPanel.Dock="Top" Text="Проверка и сборка" Style="{StaticResource Heading}"/>
+     <StackPanel DockPanel.Dock="Top" Margin="0,12,0,12">
+      <TextBlock Name="Activity" Text="Ожидание" Foreground="{DynamicResource DeskSignal}" FontWeight="SemiBold"/>
+      <ProgressBar Name="Progress" Height="4" Margin="0,10,0,0" Foreground="{DynamicResource DeskSignal}" Background="{DynamicResource DeskHeader}" BorderThickness="0"/>
+     </StackPanel>
+     <StackPanel DockPanel.Dock="Bottom">
+      <TextBlock Text="Для создания EXE требуется 7-Zip с модулем 7zS.sfx." Margin="0,12,0,8" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
+      <Grid>
+       <Grid.ColumnDefinitions><ColumnDefinition Width="1.25*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+       <Button Name="Validate" Margin="0" Padding="6,9" Content="Проверить состав"/>
+       <Button Name="Create" Grid.Column="2" Margin="0" Padding="6,9" Content="Создать EXE" Style="{StaticResource Primary}"/>
+       <Button Name="Cancel" Grid.ColumnSpan="3" Margin="0" Content="Отменить" Visibility="Collapsed" IsEnabled="False" Style="{StaticResource RestartButton}"/>
+      </Grid>
+     </StackPanel>
+     <TextBox Name="Report" AutomationProperties.Name="Результаты проверки и сборки" Margin="0" Padding="12" IsReadOnly="True" VerticalScrollBarVisibility="Auto" TextWrapping="Wrap" Background="{DynamicResource DeskField}" BorderThickness="0" Text="Выберите папку Client или каталог с пронумерованными исправлениями."/>
+    </DockPanel>
+   </Border>
+  </Grid>
+ </DockPanel>
+</UserControl>

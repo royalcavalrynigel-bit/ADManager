@@ -23,6 +23,7 @@
 <Reference Include="PresentationFramework"/>
 <Compile Include="*.cs"/>
 <Page Include="*.xaml"/>
+<Resource Include="SearchIBeam.cur"/>
 </ItemGroup>
 <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets"/>
 <!-- Seed a new output directory without overwriting local deployment settings. -->

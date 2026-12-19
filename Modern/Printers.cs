@@ -83,6 +83,7 @@ public partial class Printers:Window {
     PrinterGroup Current {get{return List.SelectedItem as PrinterGroup;}}
     internal Printers(List<Station> pcs,string scope,string id="DEMO"){
         InitializeComponent();
+        CaptionButtons.Attach(this,Workspace);
         Width=Math.Min(Width,SystemParameters.WorkArea.Width);
         Height=Math.Min(Height,SystemParameters.WorkArea.Height);
         ScopeId=id;label=scope;
@@ -179,6 +180,8 @@ public partial class Printers:Window {
     }
     void SelectPrinter(){
         var g=Current;
+        PrinterDetails.Visibility=g==null?Visibility.Collapsed:Visibility.Visible;
+        Grid.SetColumnSpan(PrinterListPanel,g==null?3:1);
         DetailsGrid.ItemsSource=g==null?null:g.Items;
         SelectedName.Text=g==null?"Выберите принтер":g.Name;
         SelectedAddress.Text=g==null?"Выберите строку слева":g.Endpoint+"    ·    ПК  "+g.Count+(g.Cached==0?"":"    ·    Из базы  "+g.Cached);
