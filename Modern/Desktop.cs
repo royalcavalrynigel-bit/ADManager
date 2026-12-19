@@ -69,28 +69,29 @@ internal static class Desktop {
     static SolidColorBrush Brush(string hex) {return new SolidColorBrush((Color)ColorConverter.ConvertFromString("#"+hex));}
     internal static void Palette(bool dark) {
         var r=Application.Current.Resources;
-        r["Canvas"]=Brush(dark?"10151F":"F3F6FA");
-        r["Card"]=Brush(dark?"1A2230":"FFFFFF");
-        r["Stripe"]=Brush(dark?"242E3F":"F1F4F9");
-        r["Line"]=Brush(dark?"323E51":"DFE5EE");
+        r["Canvas"]=Brush(dark?"0C111C":"F3F6FA");
+        r["Card"]=Brush(dark?"141D2C":"FFFFFF");
+        r["Stripe"]=Brush(dark?"1B273B":"F1F4F9");
+        r["Line"]=Brush(dark?"2A384D":"DFE5EE");
         r["Ink"]=Brush(dark?"EEF3FF":"14233B");
-        r["Muted"]=Brush(dark?"ACBCD2":"566780");
-        r["Accent"]=Brush(dark?"97BCFF":"2258C6");
-        r["Selected"]=Brush(dark?"233C60":"EAF2FF");
+        r["Muted"]=Brush(dark?"A5B6CE":"566780");
+        r["Accent"]=Brush(dark?"86B9FF":"2258C6");
+        r["Selected"]=Brush(dark?"1D395F":"EAF2FF");
         r["Good"]=Brush(dark?"66E1BC":"007B5A");
         r["GoodBg"]=Brush(dark?"133F3B":"E1F7F0");
         r["Danger"]=Brush(dark?"FFA198":"B53229");
         r["DangerBg"]=Brush(dark?"492931":"FFF0EC");
         // Main workspace only. Keep other windows on the shared application palette.
         r["ThemeIcon"]=dark?"\uE706":"\uE708";
-        r["InputEdge"]=Brush(dark?"536F99":"899DBD");
-        r["DeskBase"]=Brush(dark?"090F1B":"EDF2FA");
-        r["DeskPanel"]=Brush(dark?"111C2E":"FFFFFF");
-        r["DeskField"]=Brush(dark?"0B1526":"F8FAFE");
-        r["DeskEdge"]=Brush(dark?"293C56":"D6E0EE");
-        r["DeskHeader"]=Brush(dark?"1C2C44":"E8EFF9");
-        r["DeskSignal"]=Brush(dark?"52DAD8":"006C77");
-        r["DeskActive"]=Brush(dark?"153358":"E3EFFF");
+        r["InputEdge"]=Brush(dark?"3C506C":"899DBD");
+        r["DeskRule"]=Brush(dark?"202D41":"E7EDF5");
+        r["DeskBase"]=Brush(dark?"0A101B":"F2F5FA");
+        r["DeskPanel"]=Brush(dark?"121B2B":"FFFFFF");
+        r["DeskField"]=Brush(dark?"0D1523":"F8FAFE");
+        r["DeskEdge"]=Brush(dark?"263449":"D9E1EC");
+        r["DeskHeader"]=Brush(dark?"1B283B":"EDF2F9");
+        r["DeskSignal"]=Brush(dark?"55DFD0":"006C77");
+        r["DeskActive"]=Brush(dark?"1B3456":"E5EFFF");
         r["DeskFocus"]=Brush(dark?"529DFD":"3069D6");
         r["DeskKey"]=Brush(dark?"253C59":"DBE8FB");
         if(r.MergedDictionaries.Count==0)

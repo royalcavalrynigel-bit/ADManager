@@ -22,7 +22,7 @@
    <Button Name="History" DockPanel.Dock="Right" Background="{DynamicResource DeskPanel}" BorderBrush="{DynamicResource DeskEdge}">
     <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE81C;"/><TextBlock Text="История сборок"/></StackPanel>
    </Button>
-   <Border Width="4" Height="21" Background="{DynamicResource DeskSignal}" CornerRadius="2" Margin="1,0,10,0"/>
+   <Border Width="4" Height="21" Background="{DynamicResource DeskFocus}" CornerRadius="2" Margin="1,0,10,0"/>
    <TextBlock Text="FixBuilder" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="23"/>
   </DockPanel>
   <Grid>

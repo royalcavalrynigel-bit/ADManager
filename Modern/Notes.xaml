@@ -13,12 +13,12 @@
    <DockPanel>
     <DockPanel DockPanel.Dock="Top" Margin="14,13">
      <TextBlock Name="Count" DockPanel.Dock="Right" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" Margin="10,0,0,0"/>
-     <CheckBox Name="OnlyPC" DockPanel.Dock="Right" VerticalAlignment="Center" Content="Только этот ПК" Visibility="Collapsed"/>
+     <CheckBox Name="OnlyPC" Template="{StaticResource DeskCheck}" DockPanel.Dock="Right" VerticalAlignment="Center" Content="Только этот ПК" Visibility="Collapsed"/>
      <TextBlock Name="Subtitle" VerticalAlignment="Center" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}"/>
     </DockPanel>
     <Grid>
      <DataGrid Name="Table" Style="{StaticResource ReportGrid}" RowHeight="38" ColumnHeaderHeight="34" FrozenColumnCount="1"
-               Background="{DynamicResource DeskPanel}" RowBackground="{DynamicResource DeskPanel}" HorizontalGridLinesBrush="{DynamicResource DeskEdge}"
+               Background="{DynamicResource DeskPanel}" RowBackground="{DynamicResource DeskPanel}" HorizontalGridLinesBrush="{DynamicResource DeskRule}"
                AutomationProperties.Name="Список заметок">
       <DataGrid.Columns>
        <DataGridTextColumn Header="Компьютер" Binding="{Binding Computer}" Width="1.25*" MinWidth="115" MaxWidth="230" ElementStyle="{StaticResource ReportText}"/>
@@ -34,8 +34,11 @@
   <Border Grid.Column="2" Style="{StaticResource NotePanel}" Padding="16">
    <Grid>
     <StackPanel Name="Placeholder" VerticalAlignment="Center" HorizontalAlignment="Center">
-     <TextBlock Text="&#xE70B;" FontFamily="Segoe MDL2 Assets" FontSize="30" Foreground="{DynamicResource DeskSignal}" HorizontalAlignment="Center"/>
-     <TextBlock Text="Выберите заметку или создайте новую" TextWrapping="Wrap" Margin="0,12,0,0" TextAlignment="Center" Foreground="{DynamicResource Muted}"/>
+     <Border Width="54" Height="54" CornerRadius="16" Background="{DynamicResource DeskActive}">
+      <TextBlock Text="&#xE70B;" FontFamily="Segoe MDL2 Assets" FontSize="24" Foreground="{DynamicResource Accent}" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+     </Border>
+     <TextBlock Text="Текст заметки" Style="{StaticResource Heading}" TextAlignment="Center" Margin="0,14,0,6"/>
+     <TextBlock Text="Выберите заметку слева или создайте новую." TextWrapping="Wrap" TextAlignment="Center" Foreground="{DynamicResource Muted}"/>
     </StackPanel>
     <DockPanel Name="Reader" Visibility="Collapsed">
      <DockPanel DockPanel.Dock="Top">

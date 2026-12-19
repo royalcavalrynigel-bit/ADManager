@@ -62,7 +62,7 @@ public partial class Shell:Window {
         BuilderHost.Visibility=next==Page.Builder?Visibility.Visible:Visibility.Collapsed;
         DirectoryAndNotes.Visibility=next==Page.Builder?Visibility.Collapsed:Visibility.Visible;
         DirectoryView.Visibility=DirectoryActions.Visibility=Status.Visibility=inNotes?Visibility.Collapsed:Visibility.Visible;
-        NotesView.Visibility=inNotes?Visibility.Visible:Visibility.Collapsed;
+        NotesView.Visibility=NotesStatus.Visibility=NewNote.Visibility=inNotes?Visibility.Visible:Visibility.Collapsed;
         UpdateHeader();
     }
     void OpenBuilder(){
@@ -130,7 +130,7 @@ public partial class Shell:Window {
     void Configure(){
         scope=DirectoryScope.Current();
         QualifyFavorites(scope.Domain);
-        DomainName.Text=String.IsNullOrWhiteSpace(scope.Domain)?"Укажите в настройках":scope.Domain;
+        DomainName.Text=String.IsNullOrWhiteSpace(scope.Domain)?"Не настроен":scope.Domain;
         Office.IsReadOnly=!scope.Pattern.Contains("{код}");
         Office.ToolTip="Подразделение";
         if(Office.IsReadOnly)Office.Text=scope.Pattern.Length==0?"Корень":scope.Pattern;
@@ -144,9 +144,8 @@ public partial class Shell:Window {
         bool compact=Compact;
         if(compact)Mode(false,false);
         MachinesLabel.Text=compact?"Каталог AD":"Компьютеры";
-        SidePanel.Visibility=Filters.Visibility=Table.Visibility=PrintersButton.Visibility=compact?Visibility.Collapsed:Visibility.Visible;
+        Filters.Visibility=Table.Visibility=PrintersButton.Visibility=compact?Visibility.Collapsed:Visibility.Visible;
         Records.Visibility=compact?Visibility.Visible:Visibility.Collapsed;
-        Grid.SetColumnSpan(ResultPanel,compact?3:1);
         Favorites.IsEnabled=Monitor.IsEnabled=!compact;
         Disabled.IsEnabled=Current!=null&&Current.Kind!="all";
         if(!Disabled.IsEnabled)Disabled.IsChecked=false;
@@ -155,36 +154,11 @@ public partial class Shell:Window {
         Filter();
     }
     void HeaderSizeChanged(object sender,SizeChangedEventArgs e){
-        BrandName.Visibility=e.NewSize.Width<1110?Visibility.Collapsed:Visibility.Visible;
-    }
-    void MinimizeClick(object sender,RoutedEventArgs e){SystemCommands.MinimizeWindow(this);}
-    void MaximizeClick(object sender,RoutedEventArgs e){
-        if(WindowState==WindowState.Maximized)SystemCommands.RestoreWindow(this);
-        else SystemCommands.MaximizeWindow(this);
-    }
-    void CloseClick(object sender,RoutedEventArgs e){SystemCommands.CloseWindow(this);}
-    [DllImport("user32.dll")]
-    static extern int GetSystemMetrics(int index);
-    Thickness MaximizedFrame(){
-        // The native frame includes the padded border. Both metrics are in device pixels.
-        const int SM_CXSIZEFRAME=32, SM_CYSIZEFRAME=33, SM_CXPADDEDBORDER=92;
-        int padding=GetSystemMetrics(SM_CXPADDEDBORDER);
-        var scale=System.Windows.Media.VisualTreeHelper.GetDpi(this);
-        double x=(GetSystemMetrics(SM_CXSIZEFRAME)+padding)/scale.DpiScaleX;
-        double y=(GetSystemMetrics(SM_CYSIZEFRAME)+padding)/scale.DpiScaleY;
-        return new Thickness(x,y,x,y);
-    }
-    protected override void OnStateChanged(EventArgs e){
-        base.OnStateChanged(e);
-        if(Workspace==null || WindowState==WindowState.Minimized)return;
-        bool full=WindowState==WindowState.Maximized;
-        // Windows places the invisible resize frame outside the work area when maximized.
-        Workspace.Margin=full?MaximizedFrame():new Thickness(0);
-        MaximizeWindow.Content=full?"\uE923":"\uE922";
-        MaximizeWindow.ToolTip=full?"Восстановить":"Развернуть";
+        BrandName.Visibility=e.NewSize.Width<1130?Visibility.Collapsed:Visibility.Visible;
     }
     public Shell() {
         InitializeComponent();
+        CaptionButtons.Attach(this,Workspace);
         Identity.Text=System.Security.Principal.WindowsIdentity.GetCurrent().Name;
         double width;
         if(Double.TryParse(Desktop.Get("Width"),System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out width)&&width>=MinWidth)Width=width;
@@ -253,7 +227,8 @@ public partial class Shell:Window {
                 if(rows.Contains(s)){Filter();Describe();}
             }finally{
                 checking=false;
-                Refresh.IsEnabled=Check.IsEnabled=scan==null;
+                Check.IsEnabled=scan==null;
+                UpdateRefresh();
             }
         };
         Machines.Click+=(o,e)=>NavigateDirectory(false,false);
@@ -295,7 +270,6 @@ public partial class Shell:Window {
             int value; if(Int32.TryParse(widths[i],out value)&&value>=45&&value<=900) Table.Columns[i].Width=value;
         }
         Mode(false,false);Describe();
-        Status.Text="Введите подразделение и нажмите Enter. Двойной щелчок открывает карточку.";
         Office.ToolTipOpening+=(o,e)=>Office.ToolTip=Office.IsReadOnly?"Фиксированный путь · "+Office.Text:"Введите код и нажмите Enter. "+Office.Text;
         Office.TextChanged+=(o,e)=>InvalidateScope();
         Office.KeyDown+=async(o,e)=>{if(e.Key==Key.Enter&&scan==null){e.Handled=true;await Load();}};
@@ -321,7 +295,9 @@ public partial class Shell:Window {
         var next=DirectoryScope.Current();
         if(next.Domain==scope.Domain&&next.Root==scope.Root&&next.Pattern==scope.Pattern&&next.Branches==scope.Branches&&next.Legacy==scope.Legacy)return;
         if(scan!=null){scan.Cancel();return;}
+        string entered=Office.IsReadOnly?null:Office.Text;
         Configure();
+        if(entered!=null&&!Office.IsReadOnly)Office.Text=entered;
     }
     void Mode(bool ais,bool fav) {
         monitor=ais;favorite=fav;
@@ -341,7 +317,8 @@ public partial class Shell:Window {
         finished=0;ScanProgress.Value=0;
         Table.SelectedItem=null;
         Describe();Filter();
-        Status.Text="Область поиска изменилась. Нажмите «Обновить».";
+        Status.Text=String.IsNullOrWhiteSpace(scope.Domain)?"Домен не настроен":
+            !Office.IsReadOnly&&String.IsNullOrWhiteSpace(Office.Text)?"Ожидание ввода подразделения":"F5  ·  Загрузить список";
     }
     static string Present(string s){return String.IsNullOrWhiteSpace(s)?"—":s;}
     void Describe(){
@@ -350,7 +327,7 @@ public partial class Shell:Window {
         NoSelection.Visibility=s==null?Visibility.Visible:Visibility.Collapsed;
         if(s==null)return;
         List<PCNote> savedNotes;
-        PCNotes.Content=notes.TryGetValue(s.NoteKey,out savedNotes)?"Заметки о ПК   ·   "+savedNotes.Count:"+  Заметка о ПК";
+        PCNotesLabel.Text=notes.TryGetValue(s.NoteKey,out savedNotes)?"Заметки о ПК   ·   "+savedNotes.Count:"Добавить заметку";
         OwnerName.Text=Present(s.Owner);
         Computer.Text=s.Name;
         Network.Text=s.Online+(s.Latency.HasValue?"  ·  "+s.Latency+" мс":"");
@@ -372,15 +349,76 @@ public partial class Shell:Window {
             (text.Length==0||String.Join(" ",s.Name,s.Owner,s.Ip,s.Location,s.Phone,s.Os,s.Version).IndexOf(text,StringComparison.CurrentCultureIgnoreCase)>=0||notes.TryGetValue(s.NoteKey,out memo)&&memo.Any(n=>n.Matches(text)));
     }
     bool NoAnswer(Station s){return s.Online=="Нет ICMP"||s.Online=="Ошибка DNS";}
+    enum NextStep { None, Settings, Office, Refresh, ClearSearch, Machines }
+    NextStep nextStep;
+
+    async void EmptyActionClick(object sender,RoutedEventArgs e){
+        switch(nextStep){
+            case NextStep.Settings: Desktop.Preferences();break;
+            case NextStep.Office: Office.Focus();Office.SelectAll();break;
+            case NextStep.Refresh: await Load();break;
+            case NextStep.ClearSearch: Search.Clear();Search.Focus();break;
+            case NextStep.Machines: NavigateDirectory(false,false);break;
+        }
+    }
+
+    void EmptyMessage(string title,string hint,string icon,NextStep step=NextStep.None,string action=null){
+        EmptyTitle.Text=title;
+        EmptyHint.Text=hint;
+        EmptyIcon.Text=icon;
+        DirectoryArt.Visibility=icon==null?Visibility.Visible:Visibility.Collapsed;
+        EmptyIcon.Visibility=icon==null?Visibility.Collapsed:Visibility.Visible;
+        nextStep=step;
+        EmptyAction.Content=action;
+        EmptyAction.Visibility=step==NextStep.None?Visibility.Collapsed:Visibility.Visible;
+    }
+
+    void UpdateRefresh(){
+        Refresh.IsEnabled=scan==null&&!checking&&scope!=null&&!String.IsNullOrWhiteSpace(scope.Domain)
+            &&(Office.IsReadOnly||!String.IsNullOrWhiteSpace(Office.Text));
+    }
+
+    void UpdateResults(int visible){
+        int total=Compact?records.Count:rows.Count;
+        bool hasList=loaded||total>0;
+        bool showDetails=!Compact&&visible>0;
+        SidePanel.Visibility=showDetails?Visibility.Visible:Visibility.Collapsed;
+        Grid.SetColumnSpan(ResultPanel,showDetails?1:3);
+        ResultTables.Visibility=ResultsBar.Visibility=hasList?Visibility.Visible:Visibility.Collapsed;
+        ScanProgress.Visibility=scan!=null?Visibility.Visible:Visibility.Collapsed;
+        OfficeHint.Visibility=Office.Text.Length==0&&!Office.IsReadOnly?Visibility.Visible:Visibility.Collapsed;
+        Export.IsEnabled=visible>0;
+        UpdateRefresh();
+        Empty.Visibility=visible==0?Visibility.Visible:Visibility.Collapsed;
+        if(visible>0)return;
+        Empty.Margin=new Thickness(18,hasList?34:0,18,0);
+        if(scan!=null)
+            EmptyMessage("Чтение Active Directory","Результаты появятся по мере загрузки.","\uE895");
+        else if(loadError!=null)
+            EmptyMessage(loadError,"Проверьте подразделение и путь к ветке в настройках.","\uE7BA",NextStep.Settings,"Открыть настройки");
+        else if(!loaded){
+            if(scope==null||String.IsNullOrWhiteSpace(scope.Domain))
+                EmptyMessage("Настройте подключение к домену","Укажите DNS-имя домена, чтобы загрузить объекты из Active Directory.",null,NextStep.Settings,"Настроить домен");
+            else if(!Office.IsReadOnly&&String.IsNullOrWhiteSpace(Office.Text))
+                EmptyMessage("Введите подразделение","Укажите код или название подразделения и нажмите Enter.",null,NextStep.Office,"Перейти к вводу");
+            else
+                EmptyMessage("Загрузите список из Active Directory","Проверьте выбранную ветку и нажмите F5.",null,NextStep.Refresh,"Загрузить список");
+        }else if(total==0)
+            EmptyMessage(Compact?"Ветка пуста":"Нет устройств в AD","Проверьте подразделение, ветку и фильтр отключённых записей.","\uE8B7");
+        else if(!Compact&&favorite&&!rows.Any(s=>stars.Contains(s.NoteKey)))
+            EmptyMessage("Нет избранных ПК","Нажмите звезду рядом с именем компьютера в его карточке.","\uE734",NextStep.Machines,"К компьютерам");
+        else if(!String.IsNullOrWhiteSpace(directoryQuery))
+            EmptyMessage("Нет совпадений","Измените запрос или проверьте фильтры.","\uE721",NextStep.ClearSearch,"Очистить поиск");
+        else
+            EmptyMessage("Нет совпадений","Проверьте активные фильтры списка.","\uE71C");
+    }
     void Filter(){
         string text=directoryQuery.Trim();
         if(Compact){
             var visible=records.Where(r=>String.Join(" ",r.Name,r.Login,r.Description,r.Type,r.State).IndexOf(text,StringComparison.CurrentCultureIgnoreCase)>=0).ToList();
             Records.ItemsSource=visible;
             Counts.Text="Показано "+visible.Count+" из "+records.Count;
-            Empty.Visibility=visible.Count==0?Visibility.Visible:Visibility.Collapsed;
-            EmptyTitle.Text=loadError??(scan!=null?"Чтение AD…":loaded?(records.Count==0?"Ветка пуста":"Нет совпадений"):Office.IsReadOnly?"Загрузите ветку":"Введите подразделение");
-            EmptyHint.Text=loadError!=null?"Проверьте код подразделения и путь в настройках.":loaded?(records.Count==0?"В этой области AD нет объектов по заданным условиям.":"Проверьте фильтры и выбранную ветку."):"Enter или F5 для загрузки.";
+            UpdateResults(visible.Count);
             return;
         }
         int total=0,online=0,offline=0,match=0;
@@ -401,14 +439,10 @@ public partial class Shell:Window {
         var view=CollectionViewSource.GetDefaultView(rows);
         view.Filter=item=>allowed.Contains((Station)item);
         if(saved!=null&&allowed.Contains(saved)&&Selected!=saved)Table.SelectedItem=saved;
-        ShowAll.Content="Все   "+total; ShowOnline.Content="В сети   "+online;ShowOffline.Content="Без ответа   "+offline;
+        ShowAll.Content="Все   "+total; OnlineCount.Text="В сети   "+online; OfflineCount.Text="Без ответа   "+offline;
         ShowAll.Tag=connectivity==0?"active":""; ShowOnline.Tag=connectivity==1?"active":""; ShowOffline.Tag=connectivity==2?"active":"";
         Counts.Text=monitor?"Совпадает "+match:"Показано "+allowed.Count+" из "+rows.Count;
-        Empty.Visibility=allowed.Count==0?Visibility.Visible:Visibility.Collapsed;
-        bool noStars=favorite&&!rows.Any(s=>stars.Contains(s.NoteKey));
-        EmptyTitle.Text=scan!=null?"Идёт проверка":!loaded?Office.IsReadOnly?"Загрузите ветку":"Введите подразделение":rows.Count==0?"Нет устройств в AD":noStars?"Нет избранных ПК":"Нет совпадений";
-        EmptyHint.Text=scan!=null?"Подходящие компьютеры появятся здесь.":!loaded?"Нажмите «Обновить» или F5, чтобы загрузить список из AD.":rows.Count==0?"Проверьте подразделение, ветку и флажок отключённых записей.":noStars?"Нажмите звезду рядом с именем ПК в разделе «Компьютеры».":"Проверьте строку поиска, подразделение и фильтры.";
-        if(loadError!=null){EmptyTitle.Text=loadError;EmptyHint.Text="Проверьте код подразделения и путь в настройках.";}
+        UpdateResults(allowed.Count);
     }
     async Task Load() {
         if(scan!=null||checking||Current==null)return;
@@ -451,7 +485,7 @@ public partial class Shell:Window {
           catch(Exception ex){loadError="Ошибка загрузки";Status.Text="Ошибка • "+ex.Message;}
         finally {
             scan.Dispose();scan=null;
-            Refresh.IsEnabled=Prefs.IsEnabled=Office.IsEnabled=Kind.IsEnabled=Disabled.IsEnabled=Check.IsEnabled=true;
+            Prefs.IsEnabled=Office.IsEnabled=Kind.IsEnabled=Disabled.IsEnabled=Check.IsEnabled=true;
             Disabled.IsEnabled=branch.Kind!="all";
 
             OnPreferences();

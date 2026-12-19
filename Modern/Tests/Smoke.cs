@@ -23,6 +23,47 @@ public partial class Printers {
     }
 }
 public partial class Shell {
+    internal void DemoUser(){
+        Identity.Text=@"DEMO\admin";
+        DomainName.Text="office.example";
+        Office.Text="6194";
+        Kind.SelectedIndex=2;
+        records.Add(new DirectoryRow{Name="Анна Соколова",Login="asokolova",Description="Сектор поддержки",State="Активна"});
+        loaded=true;Filter();
+        Status.Text="Демонстрационные данные";
+        Smoke.Check(ResultTables.Visibility==Visibility.Visible&&Records.Items.Count==1&&Export.IsEnabled,"Directory rows and actions");
+    }
+    internal void FirstRun(bool withDomain){
+        Identity.Text=@"DEMO\operator";
+        scope.Domain=withDomain?"office.example":"";
+        DomainName.Text=withDomain?scope.Domain:"Не настроен";
+        Office.Text="";
+        InvalidateScope();
+        Smoke.Check(nextStep==(withDomain?NextStep.Office:NextStep.Settings)&&
+            EmptyAction.Visibility==Visibility.Visible&&SidePanel.Visibility==Visibility.Collapsed&&
+            Grid.GetColumnSpan(ResultPanel)==3&&!Export.IsEnabled&&!Refresh.IsEnabled,"First step matches directory configuration");
+    }
+    internal void DirectoryStates(){
+        FirstRun(true);
+        Office.Text="6194";
+        Smoke.Check(nextStep==NextStep.Refresh&&Refresh.IsEnabled,"Scope ready");
+        loadError="Ветка не найдена";Filter();
+        Smoke.Check(nextStep==NextStep.Settings&&Office.Text=="6194","Error preserves scope");
+        loadError=null;loaded=true;
+        rows=Enumerable.Range(1,18).Select(i=>new Station{
+            Domain="office.example",Name="WS-"+i.ToString("0000"),Location=(200+i).ToString(),
+            Owner=i%2==0?"Регистрация документов":"Отдел кадров",Ip="192.0.2."+i,
+            Os="Windows 11 Pro",Phone="21-"+(20+i),Online=i%5==0?"Нет ICMP":"В сети",
+            Version=i%4==0?"3.1.19":"3.1.20",Patches="12, 13, 14"
+        }).ToList();
+        Filter();
+        ShowOffline.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Smoke.Check(Table.Items.Count==3,"Filter unreachable devices");
+        ShowAll.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        stars.Add(rows[0].NoteKey);stars.Add(rows[2].NoteKey);
+        Target.Text="3.1.20";Fixes.Text="12, 13, 14";
+        Status.Text="Демонстрационные данные";
+    }
     internal void EdgeCases(){
         Identity.Text=@"DEMO\operator";
         DomainName.Text="north.administration.department.long.example";
@@ -64,7 +105,9 @@ public partial class Shell {
         Smoke.Check(Table.Items.Count==0,"Favorite domain isolation");
         rows[1].Domain=chosenDomain;
         Search.Text="no-match";
-        Smoke.Check(EmptyTitle.Text=="Нет совпадений","Favorite search miss");
+        Smoke.Check(EmptyTitle.Text=="Нет совпадений"&&nextStep==NextStep.ClearSearch&&SidePanel.Visibility==Visibility.Collapsed,"Favorite search miss");
+        EmptyAction.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Smoke.Check(Search.Text==""&&Table.Items.Count==1,"Recover from empty search");
         stars.Clear(); Search.Clear();Mode(false,false);
         Smoke.Check(Table.Items.Count==200&&Table.EnableRowVirtualization,"200 devices");
         Table.SelectedIndex=1;
@@ -109,17 +152,22 @@ internal class Smoke {
         var panel=new Border{Child=root,Background=win.Background};
         panel.SetValue(TextBlock.ForegroundProperty,win.Foreground);
         panel.SetValue(TextBlock.FontSizeProperty,14.0);
-        panel.SetValue(TextBlock.FontFamilyProperty,new FontFamily("Segoe UI"));
+        panel.SetValue(TextBlock.FontFamilyProperty,win.FontFamily);
+        TextOptions.SetTextFormattingMode(panel,TextOptions.GetTextFormattingMode(win));
+        panel.UseLayoutRounding=win.UseLayoutRounding;
         panel.Measure(new Size(width,height));panel.Arrange(new Rect(0,0,width,height));panel.UpdateLayout();
         System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle,new Action(()=>{}));
         panel.UpdateLayout();
         var shell=win as Shell;
         if(shell!=null){
             var chrome=System.Windows.Shell.WindowChrome.GetWindowChrome(shell);
+            Check(shell.NewNote.Visibility==shell.NotesView.Visibility&&shell.NotesStatus.Visibility==shell.NotesView.Visibility,
+                "Note actions and status only appear in Notes");
+            Check(!shell.Table.CanUserReorderColumns&&!shell.Records.CanUserReorderColumns&&shell.Table.CanUserSortColumns&&shell.Table.CanUserResizeColumns,"Fixed column order, sorting and sizing enabled");
             Check(chrome!=null&&chrome.CaptionHeight>0&&shell.WindowHeader.TranslatePoint(new Point(),panel).Y==0,"Integrated caption");
             Check(shell.Builder.TranslatePoint(new Point(shell.Builder.ActualWidth,0),panel).X<=shell.Theme.TranslatePoint(new Point(),panel).X,
                 "Navigation fits the title bar "+width);
-            foreach(var button in new[]{shell.Machines,shell.Builder,shell.Theme,shell.Prefs,shell.Extra,shell.MinimizeWindow,shell.MaximizeWindow,shell.CloseWindow})
+            foreach(var button in new[]{shell.Machines,shell.Builder,shell.Theme,shell.Prefs,shell.Extra,shell.CaptionButtons.MinimizeWindow,shell.CaptionButtons.MaximizeWindow,shell.CaptionButtons.CloseWindow})
                 Check(System.Windows.Shell.WindowChrome.GetIsHitTestVisibleInChrome(button)&&button.ActualWidth>0&&
                     button.TranslatePoint(new Point(button.ActualWidth,0),panel).X<=width,"Interactive caption "+button.Name);
             if(shell.BuilderHost.Visibility==Visibility.Visible){
@@ -131,7 +179,7 @@ internal class Smoke {
                 Check(Math.Abs(center-width/2.0)<=2,"Centered search "+width);
                 Check(shell.Search.CaretBrush==Application.Current.Resources["Accent"],"Adaptive search caret");
                 Check(SystemParameters.HighContrast||shell.Search.ForceCursor&&shell.Search.Cursor!=null,"Search pointer");
-                if(shell.DirectoryView.Visibility==Visibility.Visible&&shell.Table.Visibility==Visibility.Visible){
+                if(shell.DirectoryView.Visibility==Visibility.Visible&&shell.Table.Visibility==Visibility.Visible&&shell.ResultTables.Visibility==Visibility.Visible){
                     Check(shell.Table.Columns[1].ActualWidth>=125&&shell.Table.Columns[4].ActualWidth>=137,"Readable status and IP");
                     Check(shell.Table.Columns[0].ActualWidth<=310,"Frozen column leaves space");
                 }
@@ -139,6 +187,21 @@ internal class Smoke {
                     Check(shell.Office.ActualWidth<=144&&shell.Kind.ActualWidth<=212&&shell.Refresh.ActualWidth>=120,"Scope controls");
                 else Check(shell.NotesView.ActualWidth>900&&shell.NewNote.IsVisible==shell.Search.IsVisible&&shell.NewNote.ActualWidth>90,"Integrated notes toolbar");
             }
+        }
+        var printers=win as Printers;
+        if(printers!=null){
+            Check(System.Windows.Shell.WindowChrome.GetWindowChrome(printers)!=null&&
+                System.Windows.Shell.WindowChrome.GetIsHitTestVisibleInChrome(printers.Scan)&&
+                System.Windows.Shell.WindowChrome.GetIsHitTestVisibleInChrome(printers.CaptionButtons.CloseWindow),
+                "Printers integrated caption and interactive actions");
+            var scrollStyle=printers.List.TryFindResource(typeof(System.Windows.Controls.Primitives.ScrollBar)) as Style;
+            Check(scrollStyle!=null&&scrollStyle.BasedOn==Application.Current.FindResource("DeskScrollBar"),"Printer scrollbars use workspace theme");
+            Check(!printers.List.CanUserReorderColumns&&!printers.DetailsGrid.CanUserReorderColumns&&
+                !printers.History.CanUserReorderColumns,"Fixed printer column order");
+            Check(printers.List.SelectedItem==null
+                ?printers.PrinterDetails.Visibility==Visibility.Collapsed&&Grid.GetColumnSpan(printers.PrinterListPanel)==3
+                :printers.PrinterDetails.Visibility==Visibility.Visible&&Grid.GetColumnSpan(printers.PrinterListPanel)==1,
+                "Printer details follow selection");
         }
         var bitmap=new RenderTargetBitmap(width,height,96,96,PixelFormats.Pbgra32);
         bitmap.Render(panel);
@@ -304,6 +367,11 @@ internal class Smoke {
         var stock=new Printers(list,"6194   /   Workstations","OFFICE.EXAMPLE/TEST");
         stock.Supplies.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Render(stock,"Cartridges",1350,680);
+        Desktop.Palette(true);
+        var darkStock=new Printers(list,"6194   /   Workstations","OFFICE.EXAMPLE/TEST");
+        Click(darkStock.Supplies);
+        Render(darkStock,"CartridgesDark",1350,680);
+        Desktop.Palette(false);
         book.Store(new[]{new PrintReport{PC=list[0]}});
         Check(book.Load(list).Count==6,"Empty successful response removes old links");
         var empty=new PrinterBook("EMPTY");
@@ -409,12 +477,7 @@ internal class Smoke {
             TestInventory();
             TestBuilder();
             var users=new Shell();
-            users.Identity.Text=@"DEMO\admin";
-            users.DomainName.Text="office.example";
-            users.Office.Text="6194";
-            users.Kind.SelectedIndex=2;
-            users.Records.ItemsSource=new[]{new DirectoryRow{Name="Анна Соколова",Login="asokolova",Description="Сектор поддержки",State="Активна"}};
-            users.Counts.Text="Показано 1 из 1";users.Empty.Visibility=Visibility.Collapsed;users.Status.Text="Демонстрационные данные";
+            users.DemoUser();
             Render(users,"Users",1030,630);
             var shell=new Shell();
             shell.Kind.SelectedIndex=2;
@@ -423,9 +486,23 @@ internal class Smoke {
             Render(shell,"Directory",1260,720);
             foreach(bool dark in new[]{false,true}){
                 Desktop.Palette(dark);
-                foreach(int width in new[]{1380,990}){
+                var first=new Shell();first.FirstRun(false);
+                Render(first,dark?"WelcomeDark":"WelcomeLight",1580,850);
+                var office=new Shell();office.FirstRun(true);
+                Render(office,dark?"OfficeDark":"OfficeLight",990,630);
+                foreach(string mode in new[]{"Favorites","Monitoring","NoMatch"}){
+                    var demo=new Shell();demo.DirectoryStates();
+                    if(mode=="NoMatch")demo.Search.Text="WS-9999";
+                    else{
+                        Click(mode=="Favorites"?demo.Favorites:demo.Monitor);
+                        demo.Table.SelectedIndex=0;
+                    }
+                    Render(demo,mode+(dark?"Dark":"Light"),1380,820);
+                }
+                foreach(int width in new[]{1580,1380,990}){
                     var screen=new Shell();
                     screen.LargeList(width==990);
+                    Check(screen.SidePanel.Visibility==Visibility.Visible&&screen.Export.IsEnabled,"Details and export available");
                     Render(screen,(dark?"Dark":"Light")+width,width,width==990?630:820);
                 }
             }
@@ -433,6 +510,12 @@ internal class Smoke {
             Render(edge,"LongValues",990,630);
             Desktop.Palette(false);
             var win=new Printers(samples,"6194   /   Workstations");win.Demo(reports);Render(win,"Printers",1080,610);
+            Desktop.Palette(true);
+            var darkPrinters=new Printers(samples,"6194   /   Workstations");
+            darkPrinters.Demo(reports);Render(darkPrinters,"PrintersDark",1080,610);
+            var emptyPrinters=new Printers(new List<Station>(),"6194   /   Workstations","EMPTY");
+            Render(emptyPrinters,"PrintersEmpty",1400,735);
+            Desktop.Palette(false);
             var card=new StationCard(samples[0]);
             card.SessionUser.Text=@"DEMO\ivanov";card.Uptime.Text="2 дн. 04 ч.";card.Memory.Text="7,2 ГБ";card.Free.Text="96 ГБ";
             card.MemoryHint.Text="Занято 45% из 16 ГБ";card.Volume.Text="C:   всего 256 ГБ";card.RamBar.Value=45;card.UsedBar.Value=38;
