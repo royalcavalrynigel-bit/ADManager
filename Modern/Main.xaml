@@ -304,6 +304,7 @@
           <DataGridTextColumn Header="АИС" Binding="{Binding Version}" ElementStyle="{StaticResource GridText}" Width="123" MinWidth="90"/>
           <DataGridTextColumn Header="Фиксы" Binding="{Binding Patches}" ElementStyle="{StaticResource GridText}" Width="112" MinWidth="80"/>
           <DataGridTextColumn Header="Проверка" Binding="{Binding State}" ElementStyle="{StaticResource GridText}" Width="160" MinWidth="112"/>
+          <DataGridTextColumn Header="Оценка" Visibility="Collapsed" SortMemberPath="Rating" Binding="{Binding RatingLabel}" ElementStyle="{StaticResource GridText}" Width="90"/>
          </DataGrid.Columns>
         </DataGrid>
         <DataGrid Name="Records" Background="{DynamicResource DeskPanel}" RowBackground="{DynamicResource DeskPanel}" HorizontalGridLinesBrush="{DynamicResource DeskRule}" RowHeight="32" FrozenColumnCount="1" Style="{StaticResource ReportGrid}" Visibility="Collapsed">
@@ -313,6 +314,9 @@
           <DataGridTextColumn Header="Описание" Width="2*" Binding="{Binding Description}" ElementStyle="{StaticResource ReportText}"/>
           <DataGridTextColumn Header="Состояние" Width="140" Binding="{Binding State}"/>
           <DataGridTextColumn Header="Тип" Width="140" Binding="{Binding Type}"/>
+          <DataGridTextColumn Header="Компьютер" Width="125" Binding="{Binding Machine}" ElementStyle="{StaticResource ReportText}"/>
+          <DataGridTextColumn Header="Домен" Width="120" Binding="{Binding Domain}" ElementStyle="{StaticResource ReportText}"/>
+          <DataGridTextColumn Header="Заметка" Width="2*" Binding="{Binding Memo}" ElementStyle="{StaticResource ReportText}"/>
          </DataGrid.Columns>
         </DataGrid>
        </Grid>

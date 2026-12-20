@@ -28,6 +28,10 @@ public class Station : System.ComponentModel.INotifyPropertyChanged {
     public string Version {get;set;}
     public string Patches {get;set;}
     public string State {get;set;}
+    public int? Rating {get;set;}
+    public string RatingLabel {get{return Rating.HasValue?Rating+"  "+Ratings.Faces[Rating.Value]:"";}}
+    public string RatingColor {get{return Ratings.Colors[Rating??0];}}
+    internal string Person,Login;
     internal string Users, FixVersion, Error, DnsName, Domain;
     internal string NoteKey {get{return Domain+"\\"+Name;}}
     internal bool Workstation;
@@ -43,7 +47,7 @@ public class Station : System.ComponentModel.INotifyPropertyChanged {
         return snapshot;
     }
     internal void Apply(Station s) {
-        Ip=s.Ip; Online=s.Online; Latency=s.Latency; Version=s.Version; Patches=s.Patches;
+        Login=s.Login;Person=s.Person;Ip=s.Ip; Online=s.Online; Latency=s.Latency; Version=s.Version; Patches=s.Patches;
         Error=s.Error; FixVersion=s.FixVersion; Phone=s.Phone; Location=s.Location; Notify();
     }
     internal string Compare(string version,string fixes) {
@@ -99,13 +103,14 @@ internal static class DirectoryReader {
             "msDS-User-Account-Control-Computed","msDS-UserPasswordExpiryTimeComputed","accountExpires"};
         using(var root=new DirectoryEntry("LDAP://"+s.Users))
         using(var search=new DirectorySearcher(root,"(&(objectCategory=person)(objectClass=user)(displayName="+Escape(s.Owner)+"*)(!(userAccountControl:1.2.840.113556.1.4.803:=2)))",
-            full?fields:new[]{"telephoneNumber","physicalDeliveryOfficeName"})) {
+            full?fields:new[]{"telephoneNumber","physicalDeliveryOfficeName","displayName","sAMAccountName"})) {
             search.SizeLimit=2;
             search.ClientTimeout=TimeSpan.FromSeconds(8);
             using(var matches=search.FindAll()) {
                 if(matches.Count!=1) return full?(matches.Count==0?"Нет совпадения в AD.":"Найдено несколько пользователей. Уточните ФИО."):"";
                 var r=matches[0];
                 if(!full){
+                    s.Person=Value(r,"displayName");s.Login=Value(r,"sAMAccountName");
                     if(String.IsNullOrWhiteSpace(s.Location))s.Location=Value(r,"physicalDeliveryOfficeName");
                     return Value(r,"telephoneNumber");
                 }

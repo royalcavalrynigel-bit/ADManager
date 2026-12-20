@@ -60,7 +60,7 @@ public partial class Shell {
         ShowOffline.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Smoke.Check(Table.Items.Count==3,"Filter unreachable devices");
         ShowAll.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        stars.Add(rows[0].NoteKey);stars.Add(rows[2].NoteKey);
+        foreach(int i in new[]{0,2})favorites[rows[i].NoteKey]=PCNote.From(rows[i]);
         Target.Text="3.1.20";Fixes.Text="12, 13, 14";
         Status.Text="Демонстрационные данные";
     }
@@ -97,18 +97,19 @@ public partial class Shell {
         }).ToList();
         loaded=true;Filter();
         var chosenDomain=rows[1].Domain;
-        stars.Add(rows[1].Name);
-        QualifyFavorites(chosenDomain);
+        var entry=PCNote.From(rows[1]);
+        entry.Starred(true);
         Mode(false,true);
-        Smoke.Check(Table.Items.Count==1,"Migrate unqualified favorite");
+        Search.Text=entry.Computer;
+        Smoke.Check(Records.Items.Count==1&&CsvSnapshot().Count==2,"Favorite CSV snapshot");
         rows[1].Domain="different.example";Filter();
-        Smoke.Check(Table.Items.Count==0,"Favorite domain isolation");
+        Smoke.Check(((DirectoryRow)Records.Items[0]).PC!=rows[1],"Favorite domain isolation");
         rows[1].Domain=chosenDomain;
         Search.Text="no-match";
         Smoke.Check(EmptyTitle.Text=="Нет совпадений"&&nextStep==NextStep.ClearSearch&&SidePanel.Visibility==Visibility.Collapsed,"Favorite search miss");
         EmptyAction.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Smoke.Check(Search.Text==""&&Table.Items.Count==1,"Recover from empty search");
-        stars.Clear(); Search.Clear();Mode(false,false);
+        Smoke.Check(Search.Text==""&&Records.Items.Count==favorites.Count,"Recover from empty search");
+        entry.Starred(false); Search.Clear();Mode(false,false);
         Smoke.Check(Table.Items.Count==200&&Table.EnableRowVirtualization,"200 devices");
         Table.SelectedIndex=1;
         var chosen=Selected;
@@ -130,6 +131,45 @@ public partial class Shell {
         Table.SelectedIndex=filtered?0:1;
         Status.Text="Демонстрационные данные";
     }
+    internal void PreviewMonitor(){Mode(true,false);}
+    internal void TestUserNote(){
+        EditEntry(Active);
+        Smoke.Check(NotesView.Editing&&NotesView.Host.Text=="asokolova","Inline user editor");
+        NotesView.Draft.Text="Проверка пользователя";
+        NotesView.Save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Smoke.Check(PCNote.All().Single(n=>n.User).Text=="Проверка пользователя","User note saved");
+        NavigateDirectory(false,true);
+        Search.Text="asokolova";
+        Smoke.Check(Records.Items.Count==1&&CsvSnapshot()[1].Contains("Проверка пользователя"),"Offline user favorite");
+        PCNote.All().Single(n=>n.User).Delete();
+        PCNote.Favorites().Single(n=>n.User).Starred(false);
+    }
+    internal void ToggleUser(){
+        var menu=QuickMenu(Active);
+        Smoke.Check(((MenuItem)menu.Items[0]).IsEnabled,"User network action");
+        ((MenuItem)((MenuItem)menu.Items[2]).Items[1]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+    }
+    internal void DemoUsers(List<DirectoryRow> people){
+        records=people;loaded=true;Filter();Records.SelectedIndex=0;
+    }
+    internal void TestSwitch(){
+        var network=new List<Station>();var aisReads=new List<Station>();
+        scan=new System.Threading.CancellationTokenSource();
+        aisRequested=false;
+        var active=scan;
+        Poll(scan.Token,(station,ais,token,onlyAis)=>{
+            if(!onlyAis)network.Add(station);
+            if(ais)aisReads.Add(station);
+            if(network.Count==1&&!onlyAis){
+                Monitor.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Machines.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Monitor.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            }
+            return System.Threading.Tasks.Task.FromResult(true);
+        }).GetAwaiter().GetResult();
+        Smoke.Check(active==scan&&monitor&&network.SequenceEqual(rows)&&aisReads.Count==rows.Count&&aisReads.Distinct().Count()==rows.Count,"Single scan on repeated AIS switch");
+        scan.Dispose();scan=null;Mode(false,false);
+    }
     internal void Demo(List<Station> samples){
         Identity.Text=@"DEMO\admin";DomainName.Text="office.example";
         Office.Text="6194";
@@ -138,6 +178,14 @@ public partial class Shell {
         Search.Text="НеАдЕкВаТнАя";
         Smoke.Check(Table.Items.Count==1,"Поиск по заметке в главной таблице");
         Search.Clear();Filter();Table.SelectedIndex=0;
+        TestSwitch();
+        var menu=QuickMenu(PCNote.From(samples[1]));
+        var rating=(MenuItem)menu.Items[3];
+        ((MenuItem)rating.Items[4]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Smoke.Check(samples[1].Rating==5&&Selected==samples[0]&&Ratings.Load()[samples[1].NoteKey]==5,"Rating menu targets clicked row");
+        ((MenuItem)rating.Items[6]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Smoke.Check(samples[1].Rating==null&&Ratings.Load().Count==0,"Reset rating");
+        Smoke.Check(Table.Columns.Last().Visibility==Visibility.Collapsed,"Rating hidden after reset");
         Status.Text="Демонстрационные данные";
     }
 }
@@ -331,6 +379,26 @@ internal class Smoke {
         Check(Rsat.Extract(valid,folder.FullName)==Path.Combine(folder.FullName,"FoD"),"FoD source");
         folder.Delete(true);
     }
+    static void TestMergedData(){
+        var path=LocalDb.FilePath;
+        LocalDb.FilePath=Path.ChangeExtension(path,"merge.sqlite3");
+        try{
+            using(var db=new LocalDb()){
+                db.Query("INSERT INTO notes VALUES('a','office.example','PC','Первая','2020')");
+                db.Query("INSERT INTO notes VALUES('b','office.example','PC','Вторая','2021')");
+                db.Query("INSERT INTO favorites VALUES(?,?,?,?,?,?,?,?,?)",@"OFFICE.EXAMPLE\PC","office.example","PC","","","","2021\nВторая\n\n2020\nПервая","0","2022");
+                db.Query("INSERT INTO favorites VALUES(?,?,?,?,?,?,?,?,?)",@"OFFICE.EXAMPLE\PC2","office.example","PC2","","","","Из прошлой версии","0","2023");
+            }
+            PCNote.Migrate("",@"Later,other.example\PC");
+            Check(!PCNote.Favorites().Any(n=>n.Computer=="Later"),"Defer stars without domain");
+            PCNote.Migrate("office.example",@"Later,other.example\PC");
+            Check(PCNote.Favorites().Count==4&&PCNote.Favorites().Any(n=>n.Domain=="other.example"&&n.Computer=="PC"),"Mixed star formats");
+            Check(PCNote.All().Count==3&&PCNote.All().Any(n=>n.Text=="Из прошлой версии"),"Import old favorite without duplicating separate notes");
+            PCNote.Favorites().Single(n=>n.Computer=="Later").Starred(false);
+            PCNote.Migrate("office.example",@"Later,other.example\PC");
+            Check(PCNote.Favorites().Count==3&&PCNote.All().Count==3,"One-time migration");
+        }finally{File.Delete(LocalDb.FilePath);LocalDb.FilePath=path;}
+    }
     static void TestInventory(){
         var list=Enumerable.Range(1,7).Select(i=>new Station{Name="61001-W0010040"+i,Owner="Сотрудник "+i,
             Domain="office.example",Location=i==7?"61001, 204":i%2==0?"61001,203":"61001, 203"}).ToList();
@@ -474,8 +542,27 @@ internal class Smoke {
             Check(scope.Suffix("")=="DC=office,DC=example","no subdivision");
             Check(Branch.Parse("Workstations|pc\nOther|all\nCN=Users|user")[2].Kind=="user","branch types");
             Check(Diagnostics.Match("Kaspersky Security Center Network Agent","15.1")<0,"network agent is not KES");
+            TestMergedData();
             TestInventory();
             TestBuilder();
+            {
+            var testUsers=new Shell();
+            testUsers.Identity.Text=@"DEMO\admin";
+            testUsers.DomainName.Text="office.example";
+            testUsers.Office.Text="6194";
+            testUsers.Kind.SelectedIndex=2;
+            var user=new DirectoryRow{Name="Анна Соколова",Type="user",Domain="office.example",Login="asokolova",Description="Сектор поддержки",State="Активна"};
+            var people=new List<DirectoryRow>{user};
+            var linkedPC=new Station{Domain=user.Domain,Name="PC-05",Owner="Анна Соколова",Online="В сети",Ip="192.0.2.5",Latency=4};
+            DirectoryRow.Link(people,new[]{linkedPC});
+            Check(user.PC==linkedPC,"Linked PC");
+            testUsers.DemoUsers(people);
+            testUsers.ToggleUser();
+            Check(PCNote.Favorites().Single(n=>n.User).Text=="","Star without note");
+            testUsers.ToggleUser();
+            Check(testUsers.Records.SelectedItem==user&&testUsers.Records.Items.Count==1,"User selection after star toggle");
+            testUsers.TestUserNote();
+            }
             var users=new Shell();
             users.DemoUser();
             Render(users,"Users",1030,630);
@@ -494,7 +581,7 @@ internal class Smoke {
                     var demo=new Shell();demo.DirectoryStates();
                     if(mode=="NoMatch")demo.Search.Text="WS-9999";
                     else{
-                        Click(mode=="Favorites"?demo.Favorites:demo.Monitor);
+                        if(mode=="Favorites")Click(demo.Favorites);else demo.PreviewMonitor();
                         demo.Table.SelectedIndex=0;
                     }
                     Render(demo,mode+(dark?"Dark":"Light"),1380,820);

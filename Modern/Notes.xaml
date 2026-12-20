@@ -21,7 +21,7 @@
                Background="{DynamicResource DeskPanel}" RowBackground="{DynamicResource DeskPanel}" HorizontalGridLinesBrush="{DynamicResource DeskRule}"
                AutomationProperties.Name="Список заметок">
       <DataGrid.Columns>
-       <DataGridTextColumn Header="Компьютер" Binding="{Binding Computer}" Width="1.25*" MinWidth="115" MaxWidth="230" ElementStyle="{StaticResource ReportText}"/>
+       <DataGridTextColumn Header="Компьютер" Binding="{Binding Label}" Width="1.25*" MinWidth="115" MaxWidth="230" ElementStyle="{StaticResource ReportText}"/>
        <DataGridTextColumn Header="Заметка" Binding="{Binding Preview}" Width="2.4*" MinWidth="145" ElementStyle="{StaticResource ReportText}"/>
        <DataGridTextColumn Header="Домен" Binding="{Binding Domain}" Width="1.2*" MinWidth="110" ElementStyle="{StaticResource ReportText}"/>
        <DataGridTextColumn Header="Изменено" Binding="{Binding Changed}" Width="165" ElementStyle="{StaticResource ReportText}"/>
@@ -56,7 +56,7 @@
     <DockPanel Name="EditorPanel" Visibility="Collapsed">
      <TextBlock Name="EditorTitle" DockPanel.Dock="Top" Style="{StaticResource Heading}" Margin="0,0,0,12"/>
      <StackPanel DockPanel.Dock="Top">
-      <TextBlock Text="Имя ПК" Style="{StaticResource Caption}"/>
+      <TextBlock Name="HostCaption" Text="Имя ПК" Style="{StaticResource Caption}"/>
       <TextBox Name="Host" AutomationProperties.Name="Имя ПК" MaxLength="150" Margin="0,0,0,10"/>
       <TextBlock Text="Домен" Style="{StaticResource Caption}"/>
       <TextBox Name="Domain" AutomationProperties.Name="Домен" MaxLength="150" Margin="0,0,0,10"/>
