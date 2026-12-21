@@ -15,12 +15,22 @@ internal static class Desktop {
     internal static string Home=AppDomain.CurrentDomain.BaseDirectory;
     internal static string Config, Utils;
     internal static string Store=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"ADManager.Modern");
+    static XElement defaults=new XElement("settings");
     static XElement settings=new XElement("settings");
-    internal static string Get(string key,string fallback="") { return (string)settings.Element(key)??fallback; }
+    internal static string Get(string key,string fallback="") { return (string)settings.Element(key)??(string)defaults.Element(key)??fallback; }
     internal static void Save(string key,string value) {
         settings.SetElementValue(key,value);
         try { Directory.CreateDirectory(Store); settings.Save(Path.Combine(Store,"settings.xml")); }
-        catch(Exception ex) { MessageBox.Show(ex.Message,"Не удалось сохранить настройки"); }
+        catch(Exception ex) { Dialog.Show(ex.Message,"Не удалось сохранить настройки"); }
+    }
+    internal static void LoadSettings(string file,string local){
+        settings=File.Exists(file)?XElement.Load(file):new XElement("settings");
+        defaults=File.Exists(local)?XElement.Load(local):new XElement("settings");
+        var retired=settings.Elements().Where(x=>x.Name=="Remote"||x.Name=="VncPath").ToArray();
+        if(retired.Length>0){
+            foreach(var element in retired)element.Remove();
+            settings.Save(file);
+        }
     }
     static readonly object fileLock=new object();
     internal static void WriteLog(string action) {
@@ -30,13 +40,21 @@ internal static class Desktop {
         }
     }
     internal static void Log(string action) {
-        try { WriteLog(action); } catch(Exception ex) { MessageBox.Show(ex.Message,"Журнал недоступен"); }
+        try { WriteLog(action); } catch(Exception ex) { Dialog.Show(ex.Message,"Журнал недоступен"); }
     }
-    internal static void Journal(bool builds=false) {
-        var history=WindowFor("Журнал действий",790,510);
-        string path=Path.Combine(Store,"actions.log");
-        lock(fileLock) history.Content=new TextBox{IsReadOnly=true,Text=File.Exists(path)?String.Join("\n",File.ReadLines(path).Where(line=>!builds||line.Contains("FixBuilder •")).Reverse().Take(500)):"Пока нет записей",TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+    internal static void Journal(bool builds=false,bool archive=false,bool ping=false) {
+        var history=WindowFor(ping?"Журнал пинга":archive?"Архив действий":"Журнал действий",790,510);
+        string path=Path.Combine(Store,ping?"ping.log":"actions.log");
+        lock(fileLock) history.Content=new TextBox{IsReadOnly=true,Text=File.Exists(path)?String.Join("\n",File.ReadLines(path).Where(line=>!builds||line.Contains("FixBuilder •")).Reverse().Skip(archive?500:0).Take(archive?Int32.MaxValue:500)):"Пока нет записей",TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         history.Show();
+    }
+    internal static void PingLog(Station pc){
+        try{
+            lock(fileLock){
+                Directory.CreateDirectory(Store);
+                File.AppendAllText(Path.Combine(Store,"ping.log"),DateTime.Now.ToString("s")+"   "+pc.Target+"   "+pc.Ip+"   "+pc.Online+(pc.Latency.HasValue?"   "+pc.Latency+" мс":"")+Environment.NewLine);
+            }
+        }catch(IOException){}catch(UnauthorizedAccessException){}
     }
     internal static void ConfigurePaths(string directory) {
         Home=Path.GetFullPath(directory);
@@ -54,17 +72,20 @@ internal static class Desktop {
     internal static bool HasClassic {get{return File.Exists(Path.Combine(Home,"AD_manager.exe"));}}
     [STAThread] static void Main(string[] args) {
         var app=new Application();
-        app.DispatcherUnhandledException+=(o,e)=>{ MessageBox.Show(e.Exception.Message,"AD Manager"); e.Handled=true; };
+        app.DispatcherUnhandledException+=(o,e)=>{ Dialog.Show(e.Exception.Message,"AD Manager"); e.Handled=true; };
         try {
             var file=Path.Combine(Store,"settings.xml");
-            if(File.Exists(file)) settings=XElement.Load(file);
+            LoadSettings(file,Path.Combine(Home,"directory.local.xml"));
             ConfigurePaths(Home);
             Palette(Get("Theme")=="dark");
             string mode=args.Length==0?"":args[0].TrimStart('-').ToLowerInvariant();
-            if(mode=="ip"||mode=="telbook"||mode=="init") { Legacy(mode); return; }
-            UseVnc=mode=="vnc"||Get("Remote")=="VNC";
-            app.Run(mode=="fix"?(Window)new BuilderWindow():new Shell());
-        } catch(Exception e) { MessageBox.Show(e.Message,"Ошибка запуска AD Manager"); }
+            if(mode=="ip"||mode=="init") { Legacy(mode); return; }
+            if(mode=="fix")app.Run(new BuilderWindow());
+            else {
+                app.ShutdownMode=ShutdownMode.OnMainWindowClose;
+                app.Run(new LaunchScreen());
+            }
+        } catch(Exception e) { Dialog.Show(e.Message,"Ошибка запуска AD Manager"); }
     }
     static SolidColorBrush Brush(string hex) {return new SolidColorBrush((Color)ColorConverter.ConvertFromString("#"+hex));}
     internal static void Palette(bool dark) {
@@ -82,7 +103,6 @@ internal static class Desktop {
         r["Danger"]=Brush(dark?"FFA198":"B53229");
         r["DangerBg"]=Brush(dark?"492931":"FFF0EC");
         // Main workspace only. Keep other windows on the shared application palette.
-        r["ThemeIcon"]=dark?"\uE706":"\uE708";
         r["InputEdge"]=Brush(dark?"3C506C":"899DBD");
         r["DeskRule"]=Brush(dark?"202D41":"E7EDF5");
         r["DeskBase"]=Brush(dark?"0A101B":"F2F5FA");
@@ -96,16 +116,18 @@ internal static class Desktop {
         r["DeskKey"]=Brush(dark?"253C59":"DBE8FB");
         if(r.MergedDictionaries.Count==0)
             r.MergedDictionaries.Add(new ResourceDictionary{Source=new Uri("/ADManager.Modern;component/Styles.xaml",UriKind.Relative)});
+        r["ThemeGlyph"]=r[dark?"Glyph.Sun":"Glyph.Moon"];
     }
     internal static Window WindowFor(string title,int width,int height) {
         var w=new Window{Title=title,Width=Math.Min(width,SystemParameters.WorkArea.Width),Height=Math.Min(height,SystemParameters.WorkArea.Height),FontSize=14,WindowStartupLocation=WindowStartupLocation.CenterScreen};
         w.SetResourceReference(Control.ForegroundProperty,"Ink");
         w.SetResourceReference(Control.BackgroundProperty,"Canvas");
+        w.SourceInitialized+=(o,e)=>WindowButtons.Frame(w);
         return w;
     }
     internal static Button ActionButton(string caption,Action click) {
         var button=new Button{Content=caption,MinHeight=34};
-        button.Click+=(o,e)=>{try { click(); }catch(Exception ex){MessageBox.Show(ex.Message,caption);} };
+        button.Click+=(o,e)=>{try { click(); }catch(Exception ex){Dialog.Show(ex.Message,caption);} };
         return button;
     }
     static void Start(string file,string args,string action) {
@@ -114,35 +136,48 @@ internal static class Desktop {
         Log(action);
     }
     internal static void Legacy(string mode) {
-        if(!HasClassic){MessageBox.Show("Этот режим требует отдельной установки AD_manager.exe рядом с программой.","AD Manager");return;}
+        if(!HasClassic){Dialog.Show("Этот режим требует отдельной установки AD_manager.exe рядом с программой.","AD Manager");return;}
         Start(Path.Combine(Home,"AD_manager.exe"),mode,"Классический AD Manager "+mode); }
-    internal static bool UseVnc;
     internal static event Action SettingsChanged;
-    internal static string Viewer(){
-        string selected=Get("VncPath");
-        if(selected.Length>0)return selected;
-        return new[]{Path.Combine(Utils,@"vnc\Bin\TightVNC\vncviewer.exe"),Path.Combine(Utils,@"vnc\X-vncviewer.exe"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),@"TightVNC\tvnviewer.exe"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),@"TightVNC\tvnviewer.exe")}.FirstOrDefault(File.Exists)??"";
-    }
-    internal static void Connect(Station s,bool? vnc=null) {
+    internal static void Connect(Station s){
         if(s==null)return;
         try{
-            string name=s.Target;
-            if(vnc??UseVnc){
-                string file=Viewer();
-                if(String.IsNullOrWhiteSpace(file)||!File.Exists(file))throw new FileNotFoundException("Укажите VNC Viewer в настройках подключения. На выбранном компьютере должен работать VNC-сервер.");
-                Start(file,name,"VNC • "+name);
-            }else Start(Path.Combine(Utils,@"rct\CmRcViewer.exe"),name,"Configuration Manager • "+name);
-        }catch(Exception ex){MessageBox.Show(ex.Message,"Подключение • "+s.Name);}
+            string name=DirectoryReader.Host(s.Target);
+            Start(Path.Combine(Utils,@"rct\CmRcViewer.exe"),name,"Configuration Manager • "+name);
+        }catch(Exception ex){Dialog.Show(ex.Message,"Подключение • "+s.Name);}
     }
     internal static string[] Paths() {
         return new[]{@"C:\",@"D:\",@"C:\Install",@"C:\Users","Профиль владельца","Рабочий стол","Документы","Загрузки",@"C:\Program Files (x86)\Ais3Prom",@"C:\Program Files (x86)\Ais3Prom\Client",@"C:\Windows\Temp"}
             .Concat(Get("Quick").Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries)).Distinct().ToArray();
     }
-    internal static void Preferences(){
-        if(new PreferencesWindow().ShowDialog()==true){
-            UseVnc=Get("Remote")=="VNC";
+    internal static bool ValidUrl(string value){
+        Uri url;
+        return Uri.TryCreate(value,UriKind.Absolute,out url)&&(url.Scheme=="http"||url.Scheme=="https")&&url.Host!=""&&url.UserInfo=="";
+    }
+    internal static void PhoneBook(Window owner){
+        string url=Get("PhoneUrl");
+        if(!ValidUrl(url)){
+            if(Dialog.Show(owner,"Указать ссылку на телефонный справочник в настройках?","Телефонный справочник",
+                MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes)Preferences("book");
+            return;
+        }
+        try{Process.Start(new ProcessStartInfo(url){UseShellExecute=true});}
+        catch(Exception ex){Dialog.Show(owner,ex.Message,"Телефонный справочник");}
+    }
+    internal static void DirectoryConsole(Window owner){
+        string file=Path.Combine(Environment.SystemDirectory,"dsa.msc");
+        if(!File.Exists(file)){
+            if(Dialog.Show(owner,"Оснастка dsa.msc не найдена. Открыть раздел установки RSAT?","Active Directory",
+                MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes)Preferences("rsat");
+            return;
+        }
+        try{Start(Path.Combine(Environment.SystemDirectory,"mmc.exe"),"\""+file+"\"","Active Directory");}
+        catch(Exception ex){Dialog.Show(owner,ex.Message,"Active Directory");}
+    }
+    internal static void Preferences(string section=""){
+        var window=new PreferencesWindow();
+        if(section!="")window.SelectSection(section);
+        if(window.ShowDialog()==true){
             if(SettingsChanged!=null)SettingsChanged();
         }
     }

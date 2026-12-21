@@ -25,7 +25,7 @@
     <local:WindowButtons x:Name="CaptionButtons" DockPanel.Dock="Right" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True"/>
     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0" WindowChrome.IsHitTestVisibleInChrome="True">
      <Button Name="Add" Style="{StaticResource Quiet}" Foreground="{DynamicResource Accent}" Content="+  Добавить принтер" Margin="0,0,10,0"/>
-     <Button Name="Scan" Style="{StaticResource Primary}" MinWidth="132" Content="Обновить"/>
+     <Button Name="Scan" ContentTemplate="{StaticResource Action.Refresh}" Style="{StaticResource Primary}" MinWidth="132" Content="Обновить"/>
     </StackPanel>
     <Border Background="{DynamicResource DeskActive}" Width="34" Height="34" CornerRadius="9" Margin="0,0,10,0">
      <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE749;" FontSize="19" Foreground="{DynamicResource Accent}" VerticalAlignment="Center" HorizontalAlignment="Center"/>
@@ -92,8 +92,8 @@
     <Border Name="PrinterDetails" Grid.Column="2" Style="{StaticResource PrinterPanel}" Padding="0,0,0,10">
      <DockPanel>
       <DockPanel DockPanel.Dock="Top" Margin="16,12,14,12" MinHeight="68">
-       <Button Name="Edit" DockPanel.Dock="Right" VerticalAlignment="Center" Style="{StaticResource Quiet}" Foreground="{DynamicResource Accent}" Content="Изменить"/>
-       <Button Name="Copy" DockPanel.Dock="Right" VerticalAlignment="Center" Style="{StaticResource Quiet}" Content="Копировать"/>
+       <Button Name="Edit" ContentTemplate="{StaticResource Action.Edit}" DockPanel.Dock="Right" VerticalAlignment="Center" Style="{StaticResource Quiet}" Foreground="{DynamicResource Accent}" Content="Изменить"/>
+       <Button Name="Copy" ContentTemplate="{StaticResource Action.Copy}" DockPanel.Dock="Right" VerticalAlignment="Center" Style="{StaticResource Quiet}" Content="Копировать"/>
        <StackPanel VerticalAlignment="Center">
         <TextBlock Name="SelectedName" TextWrapping="NoWrap" Style="{StaticResource Heading}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}"/>
         <TextBlock Name="SelectedAddress" Foreground="{DynamicResource Accent}" FontWeight="SemiBold" Margin="0,6,0,0" TextTrimming="CharacterEllipsis"/>
@@ -106,7 +106,7 @@
        </StackPanel>
       </Border>
       <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="12,0,0,8">
-       <Button Name="Computers" Style="{StaticResource Nav}" Content="Компьютеры"/>
+       <Button Name="Computers" ContentTemplate="{StaticResource Action.Monitor}" Style="{StaticResource Nav}" Content="Компьютеры"/>
        <Button Name="Supplies" Style="{StaticResource Nav}" Content="Картриджи"/>
       </StackPanel>
       <TextBlock Name="Help" DockPanel.Dock="Bottom" Margin="16,10,12,4" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>

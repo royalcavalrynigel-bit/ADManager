@@ -13,7 +13,7 @@
  <DockPanel Margin="22,18">
   <TextBlock DockPanel.Dock="Top" Text="Настройки" FontWeight="SemiBold" FontSize="25" Margin="0,0,0,16"/>
   <DockPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
-   <Button Name="Save" Content="Сохранить" DockPanel.Dock="Right" Style="{StaticResource Primary}" MinWidth="118"/>
+   <Button Name="Save" ContentTemplate="{StaticResource Action.Save}" Content="Сохранить" DockPanel.Dock="Right" Style="{StaticResource Primary}" MinWidth="118"/>
    <Button Content="Отмена" IsCancel="True" Style="{StaticResource Quiet}" DockPanel.Dock="Right"/>
    <TextBlock Name="Error" Foreground="{DynamicResource Danger}" TextWrapping="Wrap" VerticalAlignment="Center"/>
   </DockPanel>
@@ -37,6 +37,7 @@
        <StackPanel Grid.Column="1"><TextBlock Style="{StaticResource Caption}" Text="Шаблон подразделения"/><TextBox Name="Pattern" AutomationProperties.Name="Шаблон подразделения"/></StackPanel>
       </Grid>
       <TextBlock Text="Например, IFNS{код} или {код}. Вложенные уровни разделяются через /. Пустой шаблон пропускает уровень подразделения." Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="2,4"/>
+      <DockPanel Margin="0,6"><TextBlock Style="{StaticResource Caption}" Text="Подразделение по умолчанию" VerticalAlignment="Center" Margin="2,0,14,0"/><TextBox Name="DefaultOffice"/></DockPanel>
       <CheckBox Name="Legacy" Template="{StaticResource DeskCheck}" Cursor="Hand" Content="Учитывать коды и исключения из старого справочника" Margin="2,9,0,12"/>
       <DockPanel>
        <Button DockPanel.Dock="Right" Name="AddBranch" Content="+ Добавить" Style="{StaticResource Quiet}" Foreground="{DynamicResource Accent}"/>
@@ -48,10 +49,9 @@
      <StackPanel Name="ConnectionPage" Visibility="Collapsed">
       <TextBlock Style="{StaticResource Heading}" Text="Удалённое подключение"/>
       <TextBlock Style="{StaticResource Caption}" Text="Кнопка подключения и F8" Margin="2,16,0,0"/>
-      <ComboBox Name="Remote"/>
-      <TextBlock Style="{StaticResource Caption}" Text="Программа VNC Viewer" Margin="2,16,0,0"/>
-      <DockPanel><Button Name="PickViewer" DockPanel.Dock="Right" Content="Обзор…"/><TextBox Name="Viewer"/></DockPanel>
-      <TextBlock Text="Клиент получит DNS-имя выбранного ПК. На нём должен работать VNC-сервер. Учётные данные запрашивает клиент." TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="2,10"/>
+      <TextBlock Text="Configuration Manager" FontWeight="SemiBold" Margin="2,6,0,16"/>
+      <TextBlock Style="{StaticResource Caption}" Text="Телефонный справочник · ссылка HTTP или HTTPS"/>
+      <TextBox Name="PhoneUrl" AutomationProperties.Name="Ссылка телефонного справочника"/>
      </StackPanel>
      <StackPanel Name="SoftwarePage" Visibility="Collapsed">
       <TextBlock Style="{StaticResource Heading}" Text="Проверка программ"/>
@@ -63,7 +63,7 @@
      <StackPanel Name="FilesPage" Visibility="Collapsed">
       <TextBlock Style="{StaticResource Heading}" Text="Файлообменник"/>
       <TextBlock Style="{StaticResource Caption}" Text="Мой компьютер • начальная папка слева" Margin="2,16,0,0"/>
-      <DockPanel><Button Name="PickLeft" DockPanel.Dock="Right" Content="Обзор…"/><TextBox Name="LocalPath"/></DockPanel>
+      <DockPanel><Button Name="PickLeft" ContentTemplate="{StaticResource Action.Folder}" DockPanel.Dock="Right" Content="Обзор…"/><TextBox Name="LocalPath"/></DockPanel>
       <TextBlock Style="{StaticResource Caption}" Text="Удалённый компьютер • начальная папка справа" Margin="2,14,0,0"/>
       <ComboBox Name="RightPath" IsEditable="True"/>
       <TextBlock Style="{StaticResource Caption}" Text="Быстрый доступ справа • один путь на строку" Margin="2,14,0,0"/>
@@ -77,9 +77,12 @@
         <TextBlock Name="RsatState" Margin="0,5,0,0" Foreground="{DynamicResource Accent}" TextWrapping="Wrap"/>
        </StackPanel>
       </Border>
-      <TextBlock Text="Установка средств AD DS и AD LDS только на этом компьютере. Выберите доверенный локальный ZIP с репозиторием Microsoft Features on Demand для вашей сборки, языка и архитектуры Windows." TextWrapping="Wrap" Margin="2,10" LineHeight="21"/>
-      <DockPanel><Button Name="PickZip" DockPanel.Dock="Right" Content="Выбрать ZIP…"/><TextBox Name="Archive" IsReadOnly="True"/></DockPanel>
-      <TextBlock Text="Потребуются права администратора. Установка выполняется без Windows Update и автоматической перезагрузки." Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="2,8,0,16"/>
+      <TextBlock Style="{StaticResource Caption}" Text="Целевой ПК · пустое поле для локальной установки"/>
+      <TextBox Name="TargetPC" AutomationProperties.Name="Целевой компьютер"/>
+      <TextBlock Text="Для удалённой установки нужны настроенный WinRM и права администратора. Политики и службы не изменяются." TextWrapping="Wrap" Margin="2,6"/>
+      <CheckBox Name="Offline" Template="{StaticResource DeskCheck}" Content="Использовать официальный офлайн-репозиторий Microsoft FoD" Margin="2,10"/>
+      <DockPanel IsEnabled="{Binding IsChecked,ElementName=Offline}"><Button Name="PickZip" ContentTemplate="{StaticResource Action.Folder}" DockPanel.Dock="Right" Content="Выбрать ZIP…"/><TextBox Name="Archive" IsReadOnly="True"/></DockPanel>
+      <TextBlock Text="Без ZIP используется настроенный в Windows источник компонентов. Выбирайте пакеты для сборки, архитектуры и языка целевой ОС. Автоматической перезагрузки нет." Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="2,8,0,16"/>
       <Button Name="Install" Content="Установить RSAT" Style="{StaticResource Primary}" HorizontalAlignment="Left"/>
       <TextBlock Name="InstallStatus" TextWrapping="Wrap" Margin="2,12"/>
      </StackPanel>

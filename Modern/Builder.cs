@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Text;
 using System.Collections.Generic;
@@ -22,6 +22,7 @@ public sealed class BuilderWindow:Window {
         SetResourceReference(BackgroundProperty,"DeskBase");
         var view=new BuilderView{Margin=new Thickness(16)};
         Content=view;
+        WindowButtons.Frame(this);
         Closing+=(o,e)=>{if(!view.CanClose())e.Cancel=true;};
     }
 }
@@ -126,7 +127,7 @@ public partial class BuilderView:UserControl {
     }
     internal bool CanClose(){
         if(!Busy)return true;
-        if(!closeAfterCancel&&MessageBox.Show(Window.GetWindow(this),"FixBuilder ещё работает. Отменить операцию и закрыть окно?",
+        if(!closeAfterCancel&&Dialog.Show(Window.GetWindow(this),"FixBuilder ещё работает. Отменить операцию и закрыть окно?",
             "FixBuilder",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes){
             closeAfterCancel=true;
             RequestCancel();
@@ -212,7 +213,7 @@ public partial class BuilderView:UserControl {
             await WaitForTab(token);
             var owner=Window.GetWindow(this);
             SetActivity("Выбор файла");
-            if(warnings.Count>0&&MessageBox.Show(owner,"Предупреждений • "+warnings.Count+". Продолжить сборку?","FixBuilder",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes){
+            if(warnings.Count>0&&Dialog.Show(owner,"Предупреждений • "+warnings.Count+". Продолжить сборку?","FixBuilder",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes){
                 SetActivity("Сборка отменена");return;
             }
             var dialog=new Microsoft.Win32.SaveFileDialog{Filter="Программа установки|*.exe",FileName="AIS3_"+job.Version+(job.Numbers.Count==0?"":"_FIX_"+String.Join("-",job.Numbers.Take(12)))+".exe"};

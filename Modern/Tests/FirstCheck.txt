@@ -1,6 +1,6 @@
 ﻿AD Manager Modern   •   17.12.2026
 
-Распакуйте весь ZIP в отдельную папку. Запустите ADManager.Modern.exe. Папка data и файл path.xml должны остаться рядом с ним. В комплекте Configuration Manager, настройки каталога и инструменты FixBuilder. Классическая программа, VNC Viewer и пакеты RSAT отдельно.
+Распакуйте весь ZIP в отдельную папку. Запустите ADManager.Modern.exe. Папка data и файл path.xml должны остаться рядом с ним. Configuration Manager, 7-Zip и пакеты Microsoft RSAT поставляются отдельно.
 
 Заметки о компьютерах
 

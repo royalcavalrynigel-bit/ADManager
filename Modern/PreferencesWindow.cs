@@ -32,8 +32,13 @@ public partial class PreferencesWindow:Window {
     string BranchText(){
         return String.Join("\n",BranchRows.Children.Cast<DockPanel>().Select(row=>((Func<string>)row.Tag)()));
     }
+    internal void SelectSection(string section){
+        var button=section=="rsat"?ToolsTab:ConnectionTab;
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        if(section=="book")PhoneUrl.Focus();
+    }
     public PreferencesWindow(){
-        InitializeComponent();
+        InitializeComponent();WindowButtons.Frame(this);
         Width=Math.Min(Width,SystemParameters.WorkArea.Width);
         Height=Math.Min(Height,SystemParameters.WorkArea.Height);
         var tabs=new[]{DirectoryTab,ConnectionTab,SoftwareTab,FilesTab,ToolsTab};
@@ -51,13 +56,8 @@ public partial class PreferencesWindow:Window {
         foreach(var branch in Branch.Parse(scope.Branches))AddRow(branch.Path,branch.Kind);
         AddBranch.Click+=(o,e)=>AddRow("","all");
         Legacy.IsChecked=scope.Legacy;
-        Remote.ItemsSource=new[]{"Configuration Manager","VNC"};
-        Remote.SelectedIndex=Desktop.UseVnc?1:0;
-        Viewer.Text=Desktop.Viewer();
-        PickViewer.Click+=(o,e)=>{
-            var dlg=new OpenFileDialog{Filter="VNC Viewer|*.exe"};
-            if(dlg.ShowDialog(this)==true)Viewer.Text=dlg.FileName;
-        };
+        PhoneUrl.Text=Desktop.Get("PhoneUrl");
+        DefaultOffice.Text=Desktop.Get("DefaultOffice",DirectoryScope.LastCode());
         Abbyy.Text=Desktop.Get("AbbyyPaths",Diagnostics.DefaultPaths);
         LocalPath.Text=Desktop.Get("Left",@"C:\");Quick.Text=Desktop.Get("Quick");
         RightPath.ItemsSource=Desktop.Paths();RightPath.Text=Desktop.Get("Right",@"C:\");
@@ -70,18 +70,17 @@ public partial class PreferencesWindow:Window {
         Save.Click+=(o,e)=>{
             try{
                 var next=new DirectoryScope{Domain=Domain.Text.Trim(),Root=Root.Text.Trim(),Pattern=Pattern.Text.Trim()};
-                next.Suffix("0000");
+                if(next.Domain.Length>0)next.Suffix(DefaultOffice.Text.Trim()==""?"0000":DefaultOffice.Text.Trim());
                 string branches=BranchText();Branch.Parse(branches);
                 Diagnostics.Paths(Abbyy.Text).ToArray();
                 var local=BrowserPane.Resolve(LocalPath.Text,null);
                 foreach(var p in Quick.Text.Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries))BrowserPane.Resolve(p,null);
                 if(!Desktop.Paths().Contains(RightPath.Text))BrowserPane.Resolve(RightPath.Text,null);
-                string file=Viewer.Text.Trim();
-                if(file!=""&&(!Path.IsPathRooted(file)||!file.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)||!File.Exists(file)))
-                    throw new InvalidDataException("Проверьте путь к VNC Viewer.");
+                string url=PhoneUrl.Text.Trim();
+                if(url!=""&&!Desktop.ValidUrl(url))throw new InvalidDataException("Укажите корректную ссылку HTTP или HTTPS.");
                 Desktop.Save("Domain",next.Domain);Desktop.Save("RootOU",next.Root);Desktop.Save("OfficeOU",next.Pattern);
                 Desktop.Save("Branches",branches);Desktop.Save("UseCodes",Legacy.IsChecked==true?"1":"0");
-                Desktop.Save("VncPath",file);Desktop.Save("Remote",Remote.Text);
+                Desktop.Save("PhoneUrl",url);Desktop.Save("DefaultOffice",DefaultOffice.Text.Trim());
                 Desktop.Save("Left",local);Desktop.Save("Right",RightPath.Text);Desktop.Save("Quick",Quick.Text);
                 Desktop.Save("AbbyyPaths",Abbyy.Text);
                 DialogResult=true;
@@ -91,6 +90,9 @@ public partial class PreferencesWindow:Window {
         string folder=Path.Combine(Desktop.Home,@"data\RSAT");
         string zip=Path.Combine(folder,Rsat.Build+"-x64.zip");
         if(File.Exists(zip))Archive.Text=zip;
+        TargetPC.TextChanged+=(o,e)=>CheckInstall();
+        Offline.Checked+= (o,e)=>CheckInstall();
+        Offline.Unchecked+=(o,e)=>CheckInstall();
         PickZip.Click+=(o,e)=>{
             var dlg=new OpenFileDialog{Filter="Репозиторий FoD|*.zip"};
             if(Directory.Exists(folder))dlg.InitialDirectory=folder;
@@ -99,20 +101,31 @@ public partial class PreferencesWindow:Window {
         CheckInstall();
         Closing+=(o,e)=>{if(installing)e.Cancel=true;};
         Install.Click+=async(o,e)=>{
-            if(MessageBox.Show(this,"Установить средства Active Directory на "+Environment.MachineName+" из архива "+Archive.Text+"?","Локальная установка RSAT",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
-            installing=true;Save.IsEnabled=Install.IsEnabled=PickZip.IsEnabled=false;
+            if(installing)return;
             try{
-                string source=Archive.Text;
-                InstallStatus.Text="Подготовка локального источника и установка DISM…";
-                InstallStatus.Text=await Task.Run(()=>Rsat.Install(source));
+                var name=TargetPC.Text.Trim();
+                string target=name==""?Environment.MachineName:DirectoryReader.Host(name);
+                var source=Offline.IsChecked==true?Archive.Text:"";
+                if(Dialog.Show(this,"Установить средства AD DS и AD LDS на "+target+"?\nИсточник: "+(source==""?"Windows":source),
+                    "Подтверждение установки RSAT",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+                installing=true;Save.IsEnabled=Install.IsEnabled=PickZip.IsEnabled=TargetPC.IsEnabled=Offline.IsEnabled=false;
+                var progress=new Progress<string>(line=>InstallStatus.Text=line);
+                InstallStatus.Text="Проверка источника и прав…";
+                Desktop.Log("RSAT • "+target+" • запуск");
+                InstallStatus.Text=await Task.Run(()=>Rsat.Install(target,source,progress));
             }catch(Exception ex){InstallStatus.Text=ex.Message;}
-            finally{installing=false;Save.IsEnabled=PickZip.IsEnabled=true;CheckInstall();}
+            finally{
+                if(installing)Desktop.Log("RSAT • "+TargetPC.Text+" • "+InstallStatus.Text);
+                installing=false;Save.IsEnabled=PickZip.IsEnabled=TargetPC.IsEnabled=Offline.IsEnabled=true;CheckInstall();
+            }
         };
     }
     void CheckInstall(){
         bool installed=File.Exists(Path.Combine(Environment.SystemDirectory,"dsa.msc"));
         RsatState.Text=installed?"Консоль «Пользователи и компьютеры AD» установлена":"Консоль dsa.msc не найдена";
-        Install.IsEnabled=!installed&&File.Exists(Archive.Text);
+        bool remote=TargetPC.Text.Trim()!=""&&!String.Equals(TargetPC.Text.Trim(),Environment.MachineName,StringComparison.OrdinalIgnoreCase);
+        if(remote)RsatState.Text="Целевой ПК будет проверен после подтверждения";
+        Install.IsEnabled=!installing&&(remote||!installed)&&(!Offline.IsChecked.GetValueOrDefault()||File.Exists(Archive.Text));
     }
 }
 }

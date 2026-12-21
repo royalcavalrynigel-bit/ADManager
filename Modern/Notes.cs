@@ -144,7 +144,7 @@ public partial class Notes:UserControl {
         CopyName.Click+=(o,e)=>{if(Current!=null)Clipboard.SetText(Current.Label);};
         Remove.Click+=(o,e)=>{
             var note=Current;
-            if(note!=null&&MessageBox.Show(Window.GetWindow(this),"Удалить выбранную заметку для "+note.Label+"?","Заметки",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes)
+            if(note!=null&&Dialog.Show(Window.GetWindow(this),"Удалить выбранную заметку для "+note.Label+"?","Заметки",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes)
                 note.Delete();
         };
         Save.Click+=(o,e)=>SaveDraft();
@@ -235,7 +235,7 @@ public partial class Notes:UserControl {
         if(!Editing)return true;
         bool dirty=Draft.Text!=(original==null?"":original.Text??"")||
             (original==null&&pc==null&&(Host.Text.Length>0||Domain.Text!=domain));
-        if(dirty&&MessageBox.Show(Window.GetWindow(this),"Выйти без сохранения изменений?","Заметки",
+        if(dirty&&Dialog.Show(Window.GetWindow(this),"Выйти без сохранения изменений?","Заметки",
             MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return false;
         EndEdit();
         return true;

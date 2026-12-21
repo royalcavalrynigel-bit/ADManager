@@ -6,6 +6,32 @@ namespace Modern {
 public partial class WindowButtons:UserControl {
     public WindowButtons(){InitializeComponent();}
 
+    internal static void Frame(Window window){
+        var body=window.Content as UIElement;
+        if(body==null||System.Windows.Shell.WindowChrome.GetWindowChrome(window)!=null)return;
+        window.Content=null;
+        var root=new DockPanel();
+        var bar=new DockPanel{Height=38};
+        bar.SetResourceReference(BackgroundProperty,"DeskPanel");
+        var buttons=new WindowButtons();
+        System.Windows.Shell.WindowChrome.SetIsHitTestVisibleInChrome(buttons,true);
+        DockPanel.SetDock(buttons,Dock.Right);
+        bar.Children.Add(buttons);
+        var title=new TextBlock{Margin=new Thickness(15,0,8,0),VerticalAlignment=VerticalAlignment.Center,
+            FontWeight=FontWeights.SemiBold,TextTrimming=TextTrimming.CharacterEllipsis};
+        title.SetBinding(TextBlock.TextProperty,new System.Windows.Data.Binding("Title"){Source=window});
+        title.SetResourceReference(ForegroundProperty,"Ink");
+        bar.Children.Add(title);
+        DockPanel.SetDock(bar,Dock.Top);
+        root.Children.Add(bar);root.Children.Add(body);
+        window.Content=root;
+        System.Windows.Shell.WindowChrome.SetWindowChrome(window,new System.Windows.Shell.WindowChrome{
+            CaptionHeight=33,GlassFrameThickness=new Thickness(0),ResizeBorderThickness=new Thickness(5),
+            UseAeroCaptionButtons=false,CornerRadius=new CornerRadius(0)});
+        buttons.Attach(window,root);
+        if(window.ResizeMode!=ResizeMode.CanResize&&window.ResizeMode!=ResizeMode.CanResizeWithGrip)
+            buttons.MaximizeWindow.Visibility=Visibility.Collapsed;
+    }
     internal void Attach(Window window, FrameworkElement workspace){
         MinimizeWindow.Click+=(o,e)=>SystemCommands.MinimizeWindow(window);
         MaximizeWindow.Click+=(o,e)=>{

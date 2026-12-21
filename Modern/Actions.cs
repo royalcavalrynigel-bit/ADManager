@@ -27,38 +27,39 @@ public partial class Shell {
         if(item==null)return;
         PCNote saved;
         bool remove=favorites.TryGetValue(item.Key,out saved);
-        if(remove&&saved.User&&!String.IsNullOrEmpty(saved.Text)&&MessageBox.Show(this,
+        if(remove&&saved.User&&!String.IsNullOrEmpty(saved.Text)&&Dialog.Show(this,
             "Убрать "+saved.Login+" из избранного и удалить заметку пользователя?","Избранное",
             MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
         try{item.Starred(!remove);}
-        catch(Exception ex){ReloadNotes();MessageBox.Show(this,ex.Message,"Избранное");}
+        catch(Exception ex){ReloadNotes();Dialog.Show(this,ex.Message,"Избранное");}
     }
     static string NetworkText(Station pc){
         return pc.Online+(pc.Latency.HasValue?"  ·  "+pc.Latency+" мс":"");
     }
     async Task CheckNetwork(Station pc){
         if(pc==null||checking||scan!=null)return;
-        checking=true;
-        Refresh.IsEnabled=Check.IsEnabled=false;
+        var state=ActiveScan;
+        state.Checking=true;
+        Refresh.IsEnabled=Ping.IsEnabled=Check.IsEnabled=false;
         Describe();
         try{
-            var copy=pc.Copy();
-            await Task.Run(()=>DirectoryReader.Network(copy));
-            pc.Online=copy.Online;pc.Latency=copy.Latency;pc.Ip=copy.Ip;pc.Notify();
-            Status.Text=pc.Name+"   ·   "+NetworkText(pc)+"   "+pc.Ip;
-            if(!Listing)Filter();
+            await DirectoryReader.BoundedProbe(pc,false,System.Threading.CancellationToken.None,null,3200,true);
+            if(ActiveScan==state){
+                Status.Text=pc.Name+"   ·   "+NetworkText(pc)+"   "+pc.Ip;
+                if(!Listing)Filter();
+            }
         }catch(Exception ex){Status.Text=pc.Name+"   ·   "+ex.Message;}
-        finally{checking=false;Check.IsEnabled=true;UpdateRefresh();Describe();}
+        finally{state.Checking=false;Ping.IsEnabled=Check.IsEnabled=scan==null&&!checking;UpdateRefresh();Describe();}
     }
     void Rate(Station pc,int score){
         try{
             Ratings.Save(pc.NoteKey,score);
             if(score==0)scores.Remove(pc.NoteKey);else scores[pc.NoteKey]=score;
             ApplyRating(pc);
-            foreach(var row in rows.Where(x=>String.Equals(x.NoteKey,pc.NoteKey,StringComparison.OrdinalIgnoreCase)))ApplyRating(row);
+            foreach(var row in computers.Rows.Concat(aisScan.Rows).Where(x=>String.Equals(x.NoteKey,pc.NoteKey,StringComparison.OrdinalIgnoreCase)))ApplyRating(row);
             UpdateRatingColumn();
             Table.Items.Refresh();
-        }catch(Exception ex){MessageBox.Show(this,ex.Message,"Оценка");}
+        }catch(Exception ex){Dialog.Show(this,ex.Message,"Оценка");}
     }
     void UpdateRatingColumn(){
         Table.Columns.Last().Visibility=rows.Any(pc=>pc.Rating.HasValue)?Visibility.Visible:Visibility.Collapsed;
@@ -68,21 +69,25 @@ public partial class Shell {
         pc.Rating=scores.TryGetValue(pc.NoteKey,out score)?(int?)score:null;
         pc.Notify();
     }
-    static MenuItem Command(string label,Action action,bool enabled=true){
+    static Image MenuIcon(string glyph){
+        return new Image{Width=18,Height=18,Source=(ImageSource)Application.Current.FindResource("Glyph."+glyph)};
+    }
+    static MenuItem Command(string label,Action action,bool enabled=true,string glyph=null){
         var item=new MenuItem{Header=label,IsEnabled=enabled};
+        if(glyph!=null)item.Icon=MenuIcon(glyph);
         item.Click+=(o,e)=>action();
         return item;
     }
     ContextMenu QuickMenu(PCNote item){
         var pc=item.PC;
         var menu=new ContextMenu();
-        menu.Items.Add(Command("Проверить доступность",async()=>await CheckNetwork(pc),pc!=null&&!checking&&scan==null));
-        menu.Items.Add(Command("Подключиться",()=>Desktop.Connect(pc),pc!=null));
-        var memo=new MenuItem{Header="Заметки + Избранное"};
+        menu.Items.Add(Command("Проверить доступность",async()=>await CheckNetwork(pc),pc!=null&&!checking&&scan==null,"Ping"));
+        menu.Items.Add(Command("Подключиться",()=>Desktop.Connect(pc),pc!=null,"Monitor"));
+        var memo=new MenuItem{Header="Заметки + Избранное",Icon=MenuIcon("Note")};
         PCNote saved;
         favorites.TryGetValue(item.Key,out saved);
-        memo.Items.Add(Command(!notes.ContainsKey(item.Key)?"Добавить заметку":"Изменить заметку",()=>EditEntry(item)));
-        memo.Items.Add(Command(saved==null?"☆  В избранное":"★  Убрать из избранного",()=>Toggle(item)));
+        memo.Items.Add(Command(!notes.ContainsKey(item.Key)?"Добавить заметку":"Изменить заметку",()=>EditEntry(item),true,notes.ContainsKey(item.Key)?"Edit":"NewNote"));
+        memo.Items.Add(Command(saved==null?"В избранное":"Убрать из избранного",()=>Toggle(item),true,saved==null?"StarOutline":"Star"));
         menu.Items.Add(memo);
         var rating=new MenuItem{Header="Оценка",IsEnabled=pc!=null};
         for(int i=1;i<=5;i++){

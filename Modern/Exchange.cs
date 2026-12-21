@@ -14,6 +14,7 @@ public partial class Exchange:Window {
     string host;
     internal Exchange(Station station){
         InitializeComponent();
+        WindowButtons.Frame(this);
         host=station.Target;
         Title="Файлообменник • "+host;
         Subtitle.Text=Environment.MachineName+"   ⇄   "+host+"      "+station.Owner;
@@ -45,7 +46,7 @@ public partial class Exchange:Window {
         var to=send?RightPane:LeftPane;
         var selected=from.Selection;
         string destination=to.Current;
-        if(MessageBox.Show(this,"Выбрано объектов • "+selected.Length+"\n\nОткуда\n"+from.Current+"\n\nКуда\n"+destination+"\n\nСуществующие файлы будут пропущены. Начать копирование?",
+        if(Dialog.Show(this,"Выбрано объектов • "+selected.Length+"\n\nОткуда\n"+from.Current+"\n\nКуда\n"+destination+"\n\nСуществующие файлы будут пропущены. Начать копирование?",
             "Копирование",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
         transfer=new CancellationTokenSource();
         var current=transfer;

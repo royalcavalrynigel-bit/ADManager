@@ -1,0 +1,409 @@
+﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+<LinearGradientBrush x:Key="Paint.Blue" StartPoint="0.3,0" EndPoint="0.7,1"><GradientStop Offset="0" Color="#83DDFF"/><GradientStop Offset="1" Color="#2542CE"/></LinearGradientBrush>
+<LinearGradientBrush x:Key="Paint.Azure" StartPoint="0.3,0" EndPoint="0.7,1"><GradientStop Offset="0" Color="#C2F1FF"/><GradientStop Offset="1" Color="#4889FF"/></LinearGradientBrush>
+<LinearGradientBrush x:Key="Paint.Turquoise" StartPoint="0.3,0" EndPoint="0.7,1"><GradientStop Offset="0" Color="#4BF5D1"/><GradientStop Offset="1" Color="#008481"/></LinearGradientBrush>
+<LinearGradientBrush x:Key="Paint.Green" StartPoint="0.3,0" EndPoint="0.7,1"><GradientStop Offset="0" Color="#52E7A4"/><GradientStop Offset="1" Color="#05875E"/></LinearGradientBrush>
+<LinearGradientBrush x:Key="Paint.Red" StartPoint="0.3,0" EndPoint="0.7,1"><GradientStop Offset="0" Color="#FF9286"/><GradientStop Offset="1" Color="#E3094B"/></LinearGradientBrush>
+<LinearGradientBrush x:Key="Paint.Pink" StartPoint="0.3,0" EndPoint="0.7,1"><GradientStop Offset="0" Color="#FF86B1"/><GradientStop Offset="1" Color="#D90040"/></LinearGradientBrush>
+<LinearGradientBrush x:Key="Paint.Violet" StartPoint="0.3,0" EndPoint="0.7,1"><GradientStop Offset="0" Color="#D5A7FF"/><GradientStop Offset="1" Color="#613AD8"/></LinearGradientBrush>
+<LinearGradientBrush x:Key="Paint.Orange" StartPoint="0.3,0" EndPoint="0.7,1"><GradientStop Offset="0" Color="#FFD16A"/><GradientStop Offset="1" Color="#FB531A"/></LinearGradientBrush>
+<LinearGradientBrush x:Key="Paint.Gold" StartPoint="0.3,0" EndPoint="0.7,1"><GradientStop Offset="0" Color="#FFF282"/><GradientStop Offset="1" Color="#FF9510"/></LinearGradientBrush>
+<LinearGradientBrush x:Key="Paint.Ice" StartPoint="0.3,0" EndPoint="0.7,1"><GradientStop Offset="0" Color="#F6FFFF"/><GradientStop Offset="1" Color="#94C1FC"/></LinearGradientBrush>
+<LinearGradientBrush x:Key="Paint.Metal" StartPoint="0.3,0" EndPoint="0.7,1"><GradientStop Offset="0" Color="#EAF2FF"/><GradientStop Offset="1" Color="#617FAB"/></LinearGradientBrush>
+<LinearGradientBrush x:Key="Paint.Indigo" StartPoint="0.3,0" EndPoint="0.7,1"><GradientStop Offset="0" Color="#ACBCFF"/><GradientStop Offset="1" Color="#3544AB"/></LinearGradientBrush>
+
+ <DrawingImage x:Key="Glyph.Monitor">
+  <DrawingImage.Drawing><DrawingGroup>
+   <GeometryDrawing Brush="Transparent" Geometry="M0,0 H24 V24 H0 Z"/>
+   <GeometryDrawing Brush="{StaticResource Paint.Indigo}"><GeometryDrawing.Geometry><RectangleGeometry Rect="1,3,22,15" RadiusX="3" RadiusY="3"/></GeometryDrawing.Geometry></GeometryDrawing>
+   <GeometryDrawing Brush="{StaticResource Paint.Blue}"><GeometryDrawing.Geometry><RectangleGeometry Rect="2,4,20,13" RadiusX="2" RadiusY="2"/></GeometryDrawing.Geometry></GeometryDrawing>
+   <GeometryDrawing Brush="#A4E9FF" Geometry="M3,14 L15,4 H21 L8,15Z"/>
+   <GeometryDrawing Geometry="M12,18 V21 M6,21 H18"><GeometryDrawing.Pen><Pen Brush="{StaticResource Paint.Metal}" Thickness="2.4" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+  </DrawingGroup></DrawingImage.Drawing>
+ </DrawingImage>
+
+ <DrawingImage x:Key="Glyph.Connect">
+  <DrawingImage.Drawing><DrawingGroup>
+   <GeometryDrawing Brush="Transparent" Geometry="M0,0 H24 V24 H0 Z"/>
+   <GeometryDrawing Geometry="M4,3 H20 Q22,3 22,5 V16 Q22,18 20,18 H4 Q2,18 2,16 V5 Q2,3 4,3 M8,21 H16"><GeometryDrawing.Pen><Pen Brush="{StaticResource Paint.Ice}" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+   <GeometryDrawing Geometry="M6,8 H17 L14,5 M18,13 H7 L10,16"><GeometryDrawing.Pen><Pen Brush="#FFFFFF" Thickness="1.6" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+  </DrawingGroup></DrawingImage.Drawing>
+ </DrawingImage>
+
+ <DrawingImage x:Key="Glyph.Pulse">
+  <DrawingImage.Drawing><DrawingGroup>
+   <GeometryDrawing Brush="Transparent" Geometry="M0,0 H24 V24 H0 Z"/>
+   <GeometryDrawing Brush="{StaticResource Paint.Turquoise}"><GeometryDrawing.Geometry><RectangleGeometry Rect="1,3,22,18" RadiusX="5" RadiusY="5"/></GeometryDrawing.Geometry></GeometryDrawing>
+   <GeometryDrawing Geometry="M3,12 H7 L9,8 13,16 15,12 H21"><GeometryDrawing.Pen><Pen Brush="#FFFFFF" Thickness="1.75" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+  </DrawingGroup></DrawingImage.Drawing>
+ </DrawingImage>
+
+ <DrawingImage x:Key="Glyph.Heart">
+  <DrawingImage.Drawing><DrawingGroup>
+   <GeometryDrawing Brush="Transparent" Geometry="M0,0 H24 V24 H0 Z"/>
+   <GeometryDrawing Brush="{StaticResource Paint.Pink}" Geometry="M12,22 C9,19 1,14 1,8 C1,1 9,0 12,5 C15,0 23,1 23,8 C23,14 15,19 12,22Z"/>
+   <GeometryDrawing Geometry="M3,12 H7 L9,8 13,16 15,12 H21"><GeometryDrawing.Pen><Pen Brush="#FFFFFF" Thickness="1.75" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+  </DrawingGroup></DrawingImage.Drawing>
+ </DrawingImage>
+
+ <DrawingImage x:Key="Glyph.Star">
+  <DrawingImage.Drawing><DrawingGroup>
+   <GeometryDrawing Brush="Transparent" Geometry="M0,0 H24 V24 H0 Z"/>
+   <GeometryDrawing Brush="{StaticResource Paint.Gold}" Geometry="M12,1 L15.5,8 23.5,9 17.5,14.5 19,23 12,19 5,23 6.5,14.5 .5,9 8.5,8Z"/>
+  </DrawingGroup></DrawingImage.Drawing>
+ </DrawingImage>
+
+ <DrawingImage x:Key="Glyph.Note">
+  <DrawingImage.Drawing><DrawingGroup>
+   <GeometryDrawing Brush="Transparent" Geometry="M0,0 H24 V24 H0 Z"/>
+   <GeometryDrawing Brush="{StaticResource Paint.Violet}" Geometry="M3,4 Q3,1 6,1 H14 L21,8 V20 Q21,23 18,23 H6 Q3,23 3,20Z"/><GeometryDrawing Brush="{StaticResource Paint.Ice}" Geometry="M14,1 V6 Q14,8 16,8 H21Z"/><GeometryDrawing Geometry="M7,11 H17 M7,15 H13"><GeometryDrawing.Pen><Pen Brush="#FFFFFF" Thickness="1.7" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+  </DrawingGroup></DrawingImage.Drawing>
+ </DrawingImage>
+
+ <DrawingImage x:Key="Glyph.NewNote">
+  <DrawingImage.Drawing><DrawingGroup>
+   <GeometryDrawing Brush="Transparent" Geometry="M0,0 H24 V24 H0 Z"/>
+   <GeometryDrawing Brush="{StaticResource Paint.Violet}" Geometry="M3,4 Q3,1 6,1 H14 L21,8 V20 Q21,23 18,23 H6 Q3,23 3,20Z"/><GeometryDrawing Brush="{StaticResource Paint.Ice}" Geometry="M14,1 V6 Q14,8 16,8 H21Z"/><GeometryDrawing Geometry="M7,11 H17 M7,15 H13"><GeometryDrawing.Pen><Pen Brush="#FFFFFF" Thickness="1.7" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+   <GeometryDrawing Brush="{StaticResource Paint.Turquoise}"><GeometryDrawing.Geometry><EllipseGeometry Center="18,18" RadiusX="6" RadiusY="6"/></GeometryDrawing.Geometry></GeometryDrawing><GeometryDrawing Geometry="M18,15 V21 M15,18 H21"><GeometryDrawing.Pen><Pen Brush="#FFFFFF" Thickness="1.8" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+  </DrawingGroup></DrawingImage.Drawing>
+ </DrawingImage>
+
+ <DrawingImage x:Key="Glyph.Box">
+  <DrawingImage.Drawing><DrawingGroup>
+   <GeometryDrawing Brush="Transparent" Geometry="M0,0 H24 V24 H0 Z"/>
+   <GeometryDrawing Brush="{StaticResource Paint.Orange}" Geometry="M12,1 L22,6 V18 L12,23 2,18 V6Z"/>
+   <GeometryDrawing Brush="#FFBE5C" Geometry="M12,1 L22,6 12,11 2,6Z"/>
+   <GeometryDrawing Brush="#DBFF5521" Geometry="M12,11 L22,6 V18 L12,23Z"/>
+   <GeometryDrawing Brush="#FFF7CE" Geometry="M6,4 L9,2.5 19,7.5 V13 L16,14.5 V9Z"/>
+  </DrawingGroup></DrawingImage.Drawing>
+ </DrawingImage>
+
+ <DrawingImage x:Key="Glyph.Grid">
+  <DrawingImage.Drawing><DrawingGroup>
+   <GeometryDrawing Brush="Transparent" Geometry="M0,0 H24 V24 H0 Z"/>
+   <GeometryDrawing Brush="{StaticResource Paint.Blue}"><GeometryDrawing.Geometry><RectangleGeometry Rect="1,1,10,10" RadiusX="2.5" RadiusY="2.5"/></GeometryDrawing.Geometry></GeometryDrawing>
+   <GeometryDrawing Brush="{StaticResource Paint.Indigo}"><GeometryDrawing.Geometry><RectangleGeometry Rect="13,1,10,10" RadiusX="2.5" RadiusY="2.5"/></GeometryDrawing.Geometry></GeometryDrawing>
+   <GeometryDrawing Brush="{StaticResource Paint.Indigo}"><GeometryDrawing.Geometry><RectangleGeometry Rect="1,13,10,10" RadiusX="2.5" RadiusY="2.5"/></GeometryDrawing.Geometry></GeometryDrawing>
+   <GeometryDrawing Brush="{StaticResource Paint.Turquoise}"><GeometryDrawing.Geometry><RectangleGeometry Rect="13,13,10,10" RadiusX="2.5" RadiusY="2.5"/></GeometryDrawing.Geometry></GeometryDrawing>
+  </DrawingGroup></DrawingImage.Drawing>
+ </DrawingImage>
+
+ <DrawingImage x:Key="Glyph.Refresh">
+  <DrawingImage.Drawing><DrawingGroup>
+   <GeometryDrawing Brush="Transparent" Geometry="M0,0 H24 V24 H0 Z"/>
+   <GeometryDrawing Geometry="M3,11 A9,9 0 0 1 19,6"><GeometryDrawing.Pen><Pen Brush="{StaticResource Paint.Turquoise}" Thickness="3" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+   <GeometryDrawing Brush="{StaticResource Paint.Turquoise}" Geometry="M21,1 V10 H12Z"/>
+   <GeometryDrawing Geometry="M21,13 A9,9 0 0 1 5,18"><GeometryDrawing.Pen><Pen Brush="{StaticResource Paint.Azure}" Thickness="3" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+   <GeometryDrawing Brush="{StaticResource Paint.Azure}" Geometry="M3,23 V14 H12Z"/>
+  </DrawingGroup></DrawingImage.Drawing>
+ </DrawingImage>
+
+ <DrawingImage x:Key="Glyph.Copy">
+  <DrawingImage.Drawing><DrawingGroup>
+   <GeometryDrawing Brush="Transparent" Geometry="M0,0 H24 V24 H0 Z"/>
+   <GeometryDrawing Brush="{StaticResource Paint.Blue}"><GeometryDrawing.Geometry><RectangleGeometry Rect="2,6,15,17" RadiusX="3" RadiusY="3"/></GeometryDrawing.Geometry></GeometryDrawing>
+   <GeometryDrawing Brush="{StaticResource Paint.Ice}"><GeometryDrawing.Geometry><RectangleGeometry Rect="7,1,15,17" RadiusX="3" RadiusY="3"/></GeometryDrawing.Geometry></GeometryDrawing>
+   <GeometryDrawing Geometry="M11,6 H18 M11,10 H17"><GeometryDrawing.Pen><Pen Brush="#447EC1" Thickness="1.6" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+  </DrawingGroup></DrawingImage.Drawing>
+ </DrawingImage>
+
+ <DrawingImage x:Key="Glyph.Printer">
+  <DrawingImage.Drawing><DrawingGroup>
+   <GeometryDrawing Brush="Transparent" Geometry="M0,0 H24 V24 H0 Z"/>
+   <GeometryDrawing Brush="{StaticResource Paint.Ice}"><GeometryDrawing.Geometry><RectangleGeometry Rect="5,1,14,9" RadiusX="2" RadiusY="2"/></GeometryDrawing.Geometry></GeometryDrawing>
+   <GeometryDrawing Brush="{StaticResource Paint.Indigo}"><GeometryDrawing.Geometry><RectangleGeometry Rect="1,6,22,13" RadiusX="3" RadiusY="3"/></GeometryDrawing.Geometry></GeometryDrawing>
+   <GeometryDrawing Brush="#344674"><GeometryDrawing.Geometry><RectangleGeometry Rect="4,12,16,6" RadiusX="2" RadiusY="2"/></GeometryDrawing.Geometry></GeometryDrawing>
+   <GeometryDrawing Brush="{StaticResource Paint.Ice}"><GeometryDrawing.Geometry><RectangleGeometry Rect="6,14,12,9" RadiusX="1" RadiusY="1"/></GeometryDrawing.Geometry></GeometryDrawing>
+   <GeometryDrawing Geometry="M8,17 H16 M8,20 H14"><GeometryDrawing.Pen><Pen Brush="#7294C4" Thickness="1.1" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+   <GeometryDrawing Brush="#60FFF3"><GeometryDrawing.Geometry><EllipseGeometry Center="19,9" RadiusX="1.4" RadiusY="1.4"/></GeometryDrawing.Geometry></GeometryDrawing>
+  </DrawingGroup></DrawingImage.Drawing>
+ </DrawingImage>
+
+ <DrawingImage x:Key="Glyph.Csv">
+  <DrawingImage.Drawing><DrawingGroup>
+   <GeometryDrawing Brush="Transparent" Geometry="M0,0 H24 V24 H0 Z"/>
+   <GeometryDrawing Brush="{StaticResource Paint.Green}"><GeometryDrawing.Geometry><RectangleGeometry Rect="2,1,17,22" RadiusX="3" RadiusY="3"/></GeometryDrawing.Geometry></GeometryDrawing>
+   <GeometryDrawing Brush="#FFFFFF"><GeometryDrawing.Geometry><RectangleGeometry Rect="5,5,11,3" RadiusX="1" RadiusY="1"/></GeometryDrawing.Geometry></GeometryDrawing>
+   <GeometryDrawing Geometry="M5,11 H16 M5,14 H16 M5,17 H16 M9,10 V18"><GeometryDrawing.Pen><Pen Brush="#BDFFE8" Thickness="1.4" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+   <GeometryDrawing Brush="{StaticResource Paint.Turquoise}"><GeometryDrawing.Geometry><EllipseGeometry Center="17,17" RadiusX="6.7" RadiusY="6.7"/></GeometryDrawing.Geometry></GeometryDrawing>
+   <GeometryDrawing Geometry="M13,17 H21 M18,14 L21,17 18,20"><GeometryDrawing.Pen><Pen Brush="#FFFFFF" Thickness="1.8" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+  </DrawingGroup></DrawingImage.Drawing>
+ </DrawingImage>
+
+ <DrawingImage x:Key="Glyph.Power">
+  <DrawingImage.Drawing><DrawingGroup>
+   <GeometryDrawing Brush="Transparent" Geometry="M0,0 H24 V24 H0 Z"/>
+   <GeometryDrawing Geometry="M7,5 A9,9 0 1 0 17,5"><GeometryDrawing.Pen><Pen Brush="{StaticResource Paint.Red}" Thickness="3.3" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+   <GeometryDrawing Geometry="M12,2 V11"><GeometryDrawing.Pen><Pen Brush="{StaticResource Paint.Orange}" Thickness="3.2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+  </DrawingGroup></DrawingImage.Drawing>
+ </DrawingImage>
+
+ <DrawingImage x:Key="Glyph.Ping">
+  <DrawingImage.Drawing><DrawingGroup>
+   <GeometryDrawing Brush="Transparent" Geometry="M0,0 H24 V24 H0 Z"/>
+   <GeometryDrawing Brush="{StaticResource Paint.Turquoise}"><GeometryDrawing.Geometry><EllipseGeometry Center="12,12" RadiusX="11" RadiusY="11"/></GeometryDrawing.Geometry></GeometryDrawing>
+   <GeometryDrawing Brush="#088099"><GeometryDrawing.Geometry><EllipseGeometry Center="12,12" RadiusX="7" RadiusY="7"/></GeometryDrawing.Geometry></GeometryDrawing>
+   <GeometryDrawing Geometry="M12,12 L21,6"><GeometryDrawing.Pen><Pen Brush="{StaticResource Paint.Ice}" Thickness="2.3" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+   <GeometryDrawing Brush="#FFFFFF"><GeometryDrawing.Geometry><EllipseGeometry Center="12,12" RadiusX="2.5" RadiusY="2.5"/></GeometryDrawing.Geometry></GeometryDrawing>
+   <GeometryDrawing Brush="#8DFFF4"><GeometryDrawing.Geometry><EllipseGeometry Center="6,16" RadiusX="1.3" RadiusY="1.3"/></GeometryDrawing.Geometry></GeometryDrawing>
+  </DrawingGroup></DrawingImage.Drawing>
+ </DrawingImage>
+
+ <DrawingImage x:Key="Glyph.Folder">
+  <DrawingImage.Drawing><DrawingGroup>
+   <GeometryDrawing Brush="Transparent" Geometry="M0,0 H24 V24 H0 Z"/>
+   <GeometryDrawing Brush="{StaticResource Paint.Orange}" Geometry="M1,6 Q1,3 4,3 H9 L12,6 H20 Q22,6 22,8 V18 Q22,21 19,21 H4 Q1,21 1,18Z"/><GeometryDrawing Brush="{StaticResource Paint.Ice}"><GeometryDrawing.Geometry><RectangleGeometry Rect="3,7,17,6" RadiusX="1" RadiusY="1"/></GeometryDrawing.Geometry></GeometryDrawing><GeometryDrawing Brush="{StaticResource Paint.Gold}" Geometry="M2,11 Q2,9 5,9 H21 Q23,9 23,11 L21,19 Q21,21 18,21 H4 Q2,21 2,18Z"/>
+  </DrawingGroup></DrawingImage.Drawing>
+ </DrawingImage>
+
+ <DrawingImage x:Key="Glyph.NewFolder">
+  <DrawingImage.Drawing><DrawingGroup>
+   <GeometryDrawing Brush="Transparent" Geometry="M0,0 H24 V24 H0 Z"/>
+   <GeometryDrawing Brush="{StaticResource Paint.Orange}" Geometry="M1,6 Q1,3 4,3 H9 L12,6 H20 Q22,6 22,8 V18 Q22,21 19,21 H4 Q1,21 1,18Z"/><GeometryDrawing Brush="{StaticResource Paint.Ice}"><GeometryDrawing.Geometry><RectangleGeometry Rect="3,7,17,6" RadiusX="1" RadiusY="1"/></GeometryDrawing.Geometry></GeometryDrawing><GeometryDrawing Brush="{StaticResource Paint.Gold}" Geometry="M2,11 Q2,9 5,9 H21 Q23,9 23,11 L21,19 Q21,21 18,21 H4 Q2,21 2,18Z"/>
+   <GeometryDrawing Brush="{StaticResource Paint.Turquoise}"><GeometryDrawing.Geometry><EllipseGeometry Center="18,18" RadiusX="6" RadiusY="6"/></GeometryDrawing.Geometry></GeometryDrawing><GeometryDrawing Geometry="M18,15 V21 M15,18 H21"><GeometryDrawing.Pen><Pen Brush="#FFFFFF" Thickness="1.8" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+  </DrawingGroup></DrawingImage.Drawing>
+ </DrawingImage>
+
+ <DrawingImage x:Key="Glyph.Files">
+  <DrawingImage.Drawing><DrawingGroup>
+   <GeometryDrawing Brush="Transparent" Geometry="M0,0 H24 V24 H0 Z"/>
+   <GeometryDrawing Brush="{StaticResource Paint.Orange}" Geometry="M1,6 Q1,3 4,3 H9 L12,6 H20 Q22,6 22,8 V18 Q22,21 19,21 H4 Q1,21 1,18Z"/><GeometryDrawing Brush="{StaticResource Paint.Ice}"><GeometryDrawing.Geometry><RectangleGeometry Rect="3,7,17,6" RadiusX="1" RadiusY="1"/></GeometryDrawing.Geometry></GeometryDrawing><GeometryDrawing Brush="{StaticResource Paint.Gold}" Geometry="M2,11 Q2,9 5,9 H21 Q23,9 23,11 L21,19 Q21,21 18,21 H4 Q2,21 2,18Z"/>
+   <GeometryDrawing Brush="{StaticResource Paint.Blue}"><GeometryDrawing.Geometry><EllipseGeometry Center="17,17" RadiusX="7" RadiusY="7"/></GeometryDrawing.Geometry></GeometryDrawing>
+   <GeometryDrawing Geometry="M13,15 H21 L19,13 M21,19 H13 L15,21"><GeometryDrawing.Pen><Pen Brush="#FFFFFF" Thickness="1.35" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+  </DrawingGroup></DrawingImage.Drawing>
+ </DrawingImage>
+
+ <DrawingImage x:Key="Glyph.Move">
+  <DrawingImage.Drawing><DrawingGroup>
+   <GeometryDrawing Brush="Transparent" Geometry="M0,0 H24 V24 H0 Z"/>
+   <GeometryDrawing Geometry="M2,9 H21 L16,4"><GeometryDrawing.Pen><Pen Brush="{StaticResource Paint.Turquoise}" Thickness="3" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing><GeometryDrawing Geometry="M22,15 H3 L8,20"><GeometryDrawing.Pen><Pen Brush="{StaticResource Paint.Azure}" Thickness="3" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+  </DrawingGroup></DrawingImage.Drawing>
+ </DrawingImage>
+
+ <DrawingImage x:Key="Glyph.Drive">
+  <DrawingImage.Drawing><DrawingGroup>
+   <GeometryDrawing Brush="Transparent" Geometry="M0,0 H24 V24 H0 Z"/>
+   <GeometryDrawing Brush="{StaticResource Paint.Metal}"><GeometryDrawing.Geometry><RectangleGeometry Rect="1,3,22,18" RadiusX="3" RadiusY="3"/></GeometryDrawing.Geometry></GeometryDrawing>
+   <GeometryDrawing Brush="{StaticResource Paint.Blue}"><GeometryDrawing.Geometry><RectangleGeometry Rect="1,11,22,10" RadiusX="3" RadiusY="3"/></GeometryDrawing.Geometry></GeometryDrawing>
+   <GeometryDrawing Geometry="M5,16 H11"><GeometryDrawing.Pen><Pen Brush="#FFFFFF" Thickness="1.8" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+   <GeometryDrawing Brush="#5EFFBF"><GeometryDrawing.Geometry><EllipseGeometry Center="19,16" RadiusX="1.6" RadiusY="1.6"/></GeometryDrawing.Geometry></GeometryDrawing>
+  </DrawingGroup></DrawingImage.Drawing>
+ </DrawingImage>
+
+ <DrawingImage x:Key="Glyph.Ok">
+  <DrawingImage.Drawing><DrawingGroup>
+   <GeometryDrawing Brush="Transparent" Geometry="M0,0 H24 V24 H0 Z"/>
+   <GeometryDrawing Brush="{StaticResource Paint.Green}"><GeometryDrawing.Geometry><EllipseGeometry Center="12,12" RadiusX="11" RadiusY="11"/></GeometryDrawing.Geometry></GeometryDrawing>
+   <GeometryDrawing Geometry="M6,12 L10,16 18,8"><GeometryDrawing.Pen><Pen Brush="#FFFFFF" Thickness="2.5" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+  </DrawingGroup></DrawingImage.Drawing>
+ </DrawingImage>
+
+ <DrawingImage x:Key="Glyph.Offline">
+  <DrawingImage.Drawing><DrawingGroup>
+   <GeometryDrawing Brush="Transparent" Geometry="M0,0 H24 V24 H0 Z"/>
+   <GeometryDrawing Brush="{StaticResource Paint.Red}"><GeometryDrawing.Geometry><EllipseGeometry Center="12,12" RadiusX="11" RadiusY="11"/></GeometryDrawing.Geometry></GeometryDrawing>
+   <GeometryDrawing Geometry="M6,12 H18"><GeometryDrawing.Pen><Pen Brush="#FFFFFF" Thickness="2.5" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+  </DrawingGroup></DrawingImage.Drawing>
+ </DrawingImage>
+
+ <DrawingImage x:Key="Glyph.All">
+  <DrawingImage.Drawing><DrawingGroup>
+   <GeometryDrawing Brush="Transparent" Geometry="M0,0 H24 V24 H0 Z"/>
+   <GeometryDrawing Brush="{StaticResource Paint.Turquoise}"><GeometryDrawing.Geometry><RectangleGeometry Rect="1,1,22,22" RadiusX="4" RadiusY="4"/></GeometryDrawing.Geometry></GeometryDrawing>
+   <GeometryDrawing Geometry="M6,12 L10,16 18,8"><GeometryDrawing.Pen><Pen Brush="#FFFFFF" Thickness="2.5" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+  </DrawingGroup></DrawingImage.Drawing>
+ </DrawingImage>
+
+ <DrawingImage x:Key="Glyph.None">
+  <DrawingImage.Drawing><DrawingGroup>
+   <GeometryDrawing Brush="Transparent" Geometry="M0,0 H24 V24 H0 Z"/>
+   <GeometryDrawing Geometry="M6,2 H18 Q22,2 22,6 V18 Q22,22 18,22 H6 Q2,22 2,18 V6 Q2,2 6,2"><GeometryDrawing.Pen><Pen Brush="{StaticResource Paint.Metal}" Thickness="2.5" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+  </DrawingGroup></DrawingImage.Drawing>
+ </DrawingImage>
+
+ <DrawingImage x:Key="Glyph.User">
+  <DrawingImage.Drawing><DrawingGroup>
+   <GeometryDrawing Brush="Transparent" Geometry="M0,0 H24 V24 H0 Z"/>
+   <GeometryDrawing Brush="{StaticResource Paint.Blue}"><GeometryDrawing.Geometry><EllipseGeometry Center="12,6" RadiusX="5.6" RadiusY="5.6"/></GeometryDrawing.Geometry></GeometryDrawing>
+   <GeometryDrawing Brush="{StaticResource Paint.Blue}"><GeometryDrawing.Geometry><RectangleGeometry Rect="2,13,20,10" RadiusX="5" RadiusY="5"/></GeometryDrawing.Geometry></GeometryDrawing>
+  </DrawingGroup></DrawingImage.Drawing>
+ </DrawingImage>
+
+ <DrawingImage x:Key="Glyph.Chip">
+  <DrawingImage.Drawing><DrawingGroup>
+   <GeometryDrawing Brush="Transparent" Geometry="M0,0 H24 V24 H0 Z"/>
+   <GeometryDrawing Geometry="M6,1 V23 M12,1 V23 M18,1 V23 M1,6 H23 M1,12 H23 M1,18 H23"><GeometryDrawing.Pen><Pen Brush="{StaticResource Paint.Metal}" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+   <GeometryDrawing Brush="{StaticResource Paint.Turquoise}"><GeometryDrawing.Geometry><RectangleGeometry Rect="3,3,18,18" RadiusX="3" RadiusY="3"/></GeometryDrawing.Geometry></GeometryDrawing>
+   <GeometryDrawing Brush="{StaticResource Paint.Blue}"><GeometryDrawing.Geometry><RectangleGeometry Rect="6,6,12,12" RadiusX="2" RadiusY="2"/></GeometryDrawing.Geometry></GeometryDrawing>
+  </DrawingGroup></DrawingImage.Drawing>
+ </DrawingImage>
+
+ <DrawingImage x:Key="Glyph.Info">
+  <DrawingImage.Drawing><DrawingGroup>
+   <GeometryDrawing Brush="Transparent" Geometry="M0,0 H24 V24 H0 Z"/>
+   <GeometryDrawing Brush="{StaticResource Paint.Blue}"><GeometryDrawing.Geometry><EllipseGeometry Center="12,12" RadiusX="11" RadiusY="11"/></GeometryDrawing.Geometry></GeometryDrawing>
+   <GeometryDrawing Brush="#FFFFFF"><GeometryDrawing.Geometry><EllipseGeometry Center="12,6" RadiusX="1.8" RadiusY="1.8"/></GeometryDrawing.Geometry></GeometryDrawing>
+   <GeometryDrawing Geometry="M10,11 H12 V18 M10,18 H14"><GeometryDrawing.Pen><Pen Brush="#FFFFFF" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+  </DrawingGroup></DrawingImage.Drawing>
+ </DrawingImage>
+
+ <DrawingImage x:Key="Glyph.Clock">
+  <DrawingImage.Drawing><DrawingGroup>
+   <GeometryDrawing Brush="Transparent" Geometry="M0,0 H24 V24 H0 Z"/>
+   <GeometryDrawing Brush="{StaticResource Paint.Violet}"><GeometryDrawing.Geometry><EllipseGeometry Center="12,12" RadiusX="11" RadiusY="11"/></GeometryDrawing.Geometry></GeometryDrawing>
+   <GeometryDrawing Brush="{StaticResource Paint.Ice}"><GeometryDrawing.Geometry><EllipseGeometry Center="12,12" RadiusX="8.4" RadiusY="8.4"/></GeometryDrawing.Geometry></GeometryDrawing>
+   <GeometryDrawing Geometry="M12,6 V12 L17,15"><GeometryDrawing.Pen><Pen Brush="#384BB7" Thickness="2.2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+  </DrawingGroup></DrawingImage.Drawing>
+ </DrawingImage>
+
+ <DrawingImage x:Key="Glyph.Find">
+  <DrawingImage.Drawing><DrawingGroup>
+   <GeometryDrawing Brush="Transparent" Geometry="M0,0 H24 V24 H0 Z"/>
+   <GeometryDrawing Geometry="M14,14 L22,22"><GeometryDrawing.Pen><Pen Brush="{StaticResource Paint.Blue}" Thickness="4" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+   <GeometryDrawing Brush="{StaticResource Paint.Blue}"><GeometryDrawing.Geometry><EllipseGeometry Center="10,10" RadiusX="9" RadiusY="9"/></GeometryDrawing.Geometry></GeometryDrawing>
+   <GeometryDrawing Brush="{StaticResource Paint.Azure}"><GeometryDrawing.Geometry><EllipseGeometry Center="10,10" RadiusX="6" RadiusY="6"/></GeometryDrawing.Geometry></GeometryDrawing>
+   <GeometryDrawing Geometry="M6,10 Q6,7 9,6"><GeometryDrawing.Pen><Pen Brush="#FFFFFF" Thickness="1.6" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+  </DrawingGroup></DrawingImage.Drawing>
+ </DrawingImage>
+
+ <DrawingImage x:Key="Glyph.Edit">
+  <DrawingImage.Drawing><DrawingGroup>
+   <GeometryDrawing Brush="Transparent" Geometry="M0,0 H24 V24 H0 Z"/>
+   <GeometryDrawing Brush="{StaticResource Paint.Orange}" Geometry="M2,16 L16,2 Q18,0 20,2 L22,4 Q24,6 22,8 L8,22 1,23Z"/>
+   <GeometryDrawing Brush="#FFE4B2" Geometry="M2,16 L8,22 1,23Z"/>
+   <GeometryDrawing Geometry="M14,4 L20,10"><GeometryDrawing.Pen><Pen Brush="#FFE8C6" Thickness="1.7" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+  </DrawingGroup></DrawingImage.Drawing>
+ </DrawingImage>
+
+ <DrawingImage x:Key="Glyph.Delete">
+  <DrawingImage.Drawing><DrawingGroup>
+   <GeometryDrawing Brush="Transparent" Geometry="M0,0 H24 V24 H0 Z"/>
+   <GeometryDrawing Brush="{StaticResource Paint.Red}" Geometry="M3,6 H21 L19,21 Q19,23 16,23 H8 Q5,23 5,21Z"/>
+   <GeometryDrawing Brush="{StaticResource Paint.Red}"><GeometryDrawing.Geometry><RectangleGeometry Rect="8,1,8,5" RadiusX="2" RadiusY="2"/></GeometryDrawing.Geometry></GeometryDrawing>
+   <GeometryDrawing Brush="{StaticResource Paint.Red}"><GeometryDrawing.Geometry><RectangleGeometry Rect="1,4,22,3" RadiusX="1" RadiusY="1"/></GeometryDrawing.Geometry></GeometryDrawing>
+   <GeometryDrawing Geometry="M9,10 L10,19 M15,10 L14,19"><GeometryDrawing.Pen><Pen Brush="#FFE1DB" Thickness="1.8" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+  </DrawingGroup></DrawingImage.Drawing>
+ </DrawingImage>
+
+ <DrawingImage x:Key="Glyph.Save">
+  <DrawingImage.Drawing><DrawingGroup>
+   <GeometryDrawing Brush="Transparent" Geometry="M0,0 H24 V24 H0 Z"/>
+   <GeometryDrawing Brush="{StaticResource Paint.Indigo}" Geometry="M2,4 Q2,1 5,1 H17 L22,6 V20 Q22,23 19,23 H5 Q2,23 2,20Z"/>
+   <GeometryDrawing Brush="{StaticResource Paint.Ice}"><GeometryDrawing.Geometry><RectangleGeometry Rect="6,1,11,7" RadiusX="1" RadiusY="1"/></GeometryDrawing.Geometry></GeometryDrawing>
+   <GeometryDrawing Brush="{StaticResource Paint.Azure}"><GeometryDrawing.Geometry><RectangleGeometry Rect="5,11,14,12" RadiusX="2" RadiusY="2"/></GeometryDrawing.Geometry></GeometryDrawing>
+   <GeometryDrawing Geometry="M8,17 L11,20 17,14"><GeometryDrawing.Pen><Pen Brush="#FFFFFF" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+  </DrawingGroup></DrawingImage.Drawing>
+ </DrawingImage>
+
+ <DrawingImage x:Key="Glyph.Sun">
+  <DrawingImage.Drawing><DrawingGroup>
+   <GeometryDrawing Brush="Transparent" Geometry="M0,0 H24 V24 H0 Z"/>
+   <GeometryDrawing Brush="{StaticResource Paint.Gold}"><GeometryDrawing.Geometry><EllipseGeometry Center="12,12" RadiusX="6" RadiusY="6"/></GeometryDrawing.Geometry></GeometryDrawing>
+   <GeometryDrawing Geometry="M12,1 V3 M12,21 V23 M1,12 H3 M21,12 H23 M4,4 L6,6 M18,18 L20,20 M4,20 L6,18 M18,6 L20,4"><GeometryDrawing.Pen><Pen Brush="#FFBA34" Thickness="2" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+  </DrawingGroup></DrawingImage.Drawing>
+ </DrawingImage>
+
+ <DrawingImage x:Key="Glyph.Moon">
+  <DrawingImage.Drawing><DrawingGroup>
+   <GeometryDrawing Brush="Transparent" Geometry="M0,0 H24 V24 H0 Z"/>
+   <GeometryDrawing Brush="{StaticResource Paint.Blue}" Geometry="M11,1 A11,11 0 1 0 23,14 A10,10 0 0 1 11,1Z"/>
+  </DrawingGroup></DrawingImage.Drawing>
+ </DrawingImage>
+
+ <DrawingImage x:Key="Glyph.Gear">
+  <DrawingImage.Drawing><DrawingGroup>
+   <GeometryDrawing Brush="Transparent" Geometry="M0,0 H24 V24 H0 Z"/>
+   <GeometryDrawing Geometry="M12,2 V22 M2,12 H22 M5,5 L19,19 M5,19 L19,5"><GeometryDrawing.Pen><Pen Brush="{StaticResource Paint.Metal}" Thickness="4" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+   <GeometryDrawing Brush="{StaticResource Paint.Metal}"><GeometryDrawing.Geometry><EllipseGeometry Center="12,12" RadiusX="9" RadiusY="9"/></GeometryDrawing.Geometry></GeometryDrawing>
+   <GeometryDrawing Brush="{StaticResource Paint.Blue}"><GeometryDrawing.Geometry><EllipseGeometry Center="12,12" RadiusX="5" RadiusY="5"/></GeometryDrawing.Geometry></GeometryDrawing>
+  </DrawingGroup></DrawingImage.Drawing>
+ </DrawingImage>
+
+ <DrawingImage x:Key="Glyph.NewLog">
+  <DrawingImage.Drawing><DrawingGroup>
+   <GeometryDrawing Brush="Transparent" Geometry="M0,0 H24 V24 H0 Z"/>
+   <GeometryDrawing Brush="{StaticResource Paint.Blue}"><GeometryDrawing.Geometry><RectangleGeometry Rect="1,3,20,18" RadiusX="3" RadiusY="3"/></GeometryDrawing.Geometry></GeometryDrawing>
+   <GeometryDrawing Geometry="M5,8 H17 M5,12 H13 M5,16 H9"><GeometryDrawing.Pen><Pen Brush="#FFFFFF" Thickness="1.7" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+   <GeometryDrawing Brush="{StaticResource Paint.Turquoise}"><GeometryDrawing.Geometry><EllipseGeometry Center="18,18" RadiusX="6" RadiusY="6"/></GeometryDrawing.Geometry></GeometryDrawing><GeometryDrawing Geometry="M18,15 V21 M15,18 H21"><GeometryDrawing.Pen><Pen Brush="#FFFFFF" Thickness="1.8" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
+  </DrawingGroup></DrawingImage.Drawing>
+ </DrawingImage>
+ <DataTemplate x:Key="Action.Refresh">
+  <StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Refresh}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="{Binding}" VerticalAlignment="Center"/></StackPanel>
+ </DataTemplate>
+ <DataTemplate x:Key="Action.Note">
+  <StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Note}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="{Binding}" VerticalAlignment="Center"/></StackPanel>
+ </DataTemplate>
+ <DataTemplate x:Key="Action.Copy">
+  <StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Copy}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="{Binding}" VerticalAlignment="Center"/></StackPanel>
+ </DataTemplate>
+ <DataTemplate x:Key="Action.Power">
+  <StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Power}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="{Binding}" VerticalAlignment="Center"/></StackPanel>
+ </DataTemplate>
+ <DataTemplate x:Key="Action.Connect">
+  <StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Connect}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="{Binding}" VerticalAlignment="Center"/></StackPanel>
+ </DataTemplate>
+ <DataTemplate x:Key="Action.Files">
+  <StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Files}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="{Binding}" VerticalAlignment="Center"/></StackPanel>
+ </DataTemplate>
+ <DataTemplate x:Key="Action.Grid">
+  <StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Grid}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="{Binding}" VerticalAlignment="Center"/></StackPanel>
+ </DataTemplate>
+ <DataTemplate x:Key="Action.User">
+  <StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.User}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="{Binding}" VerticalAlignment="Center"/></StackPanel>
+ </DataTemplate>
+ <DataTemplate x:Key="Action.Chip">
+  <StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Chip}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="{Binding}" VerticalAlignment="Center"/></StackPanel>
+ </DataTemplate>
+ <DataTemplate x:Key="Action.Box">
+  <StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Box}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="{Binding}" VerticalAlignment="Center"/></StackPanel>
+ </DataTemplate>
+ <DataTemplate x:Key="Action.Info">
+  <StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Info}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="{Binding}" VerticalAlignment="Center"/></StackPanel>
+ </DataTemplate>
+ <DataTemplate x:Key="Action.All">
+  <StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.All}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="{Binding}" VerticalAlignment="Center"/></StackPanel>
+ </DataTemplate>
+ <DataTemplate x:Key="Action.Edit">
+  <StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Edit}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="{Binding}" VerticalAlignment="Center"/></StackPanel>
+ </DataTemplate>
+ <DataTemplate x:Key="Action.Delete">
+  <StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Delete}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="{Binding}" VerticalAlignment="Center"/></StackPanel>
+ </DataTemplate>
+ <DataTemplate x:Key="Action.Save">
+  <StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Save}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="{Binding}" VerticalAlignment="Center"/></StackPanel>
+ </DataTemplate>
+ <DataTemplate x:Key="Action.Folder">
+  <StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Folder}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="{Binding}" VerticalAlignment="Center"/></StackPanel>
+ </DataTemplate>
+ <DataTemplate x:Key="Action.Find">
+  <StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Find}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="{Binding}" VerticalAlignment="Center"/></StackPanel>
+ </DataTemplate>
+ <DataTemplate x:Key="Action.None">
+  <StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.None}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="{Binding}" VerticalAlignment="Center"/></StackPanel>
+ </DataTemplate>
+ <DataTemplate x:Key="Action.Drive">
+  <StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Drive}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="{Binding}" VerticalAlignment="Center"/></StackPanel>
+ </DataTemplate>
+ <DataTemplate x:Key="Action.Star">
+  <StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Star}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="{Binding}" VerticalAlignment="Center"/></StackPanel>
+ </DataTemplate>
+ <DataTemplate x:Key="Action.Gear">
+  <StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Gear}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="{Binding}" VerticalAlignment="Center"/></StackPanel>
+ </DataTemplate>
+ <DataTemplate x:Key="Action.Move">
+  <StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Move}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="{Binding}" VerticalAlignment="Center"/></StackPanel>
+ </DataTemplate>
+ <DataTemplate x:Key="Action.Monitor">
+  <StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Monitor}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="{Binding}" VerticalAlignment="Center"/></StackPanel>
+ </DataTemplate>
+ <DataTemplate x:Key="Action.Ping">
+  <StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Ping}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="{Binding}" VerticalAlignment="Center"/></StackPanel>
+ </DataTemplate>
+ <DataTemplate x:Key="Only.Copy"><Image Source="{StaticResource Glyph.Copy}" Width="16" Height="16" Margin="0" VerticalAlignment="Center" IsHitTestVisible="False"/></DataTemplate>
+ <DataTemplate x:Key="Only.Refresh"><Image Source="{StaticResource Glyph.Refresh}" Width="16" Height="16" Margin="0" VerticalAlignment="Center" IsHitTestVisible="False"/></DataTemplate>
+ <DrawingImage x:Key="Glyph.StarOutline">
+  <DrawingImage.Drawing><GeometryDrawing Geometry="M12,1 L15.5,8 23,9 17.5,14.5 19,22 12,19 5,22 6.5,14.5 1,9 8.5,8Z">
+   <GeometryDrawing.Pen><Pen Brush="#EFAD31" Thickness="2.3" LineJoin="Round"/></GeometryDrawing.Pen>
+  </GeometryDrawing></DrawingImage.Drawing>
+ </DrawingImage>
+</ResourceDictionary>

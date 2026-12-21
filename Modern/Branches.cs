@@ -72,7 +72,7 @@ internal sealed class DirectoryScope {
         return File.Exists(path)?XDocument.Load(path).Descendants("AD"):Enumerable.Empty<XElement>();
     }
     static string Attr(XElement node,string attr){return node==null?"":((string)node.Attribute(attr)??"").Trim();}
-    internal static string LastCode(){return Desktop.Get("Office",Attr(Read("last.xml").FirstOrDefault(),"desc"));}
+    internal static string LastCode(){var code=Desktop.Get("DefaultOffice");return code!=""?code:Desktop.Get("Office",Attr(Read("last.xml").FirstOrDefault(),"desc"));}
     internal static DirectoryScope Current(){
         var last=Read("last.xml").FirstOrDefault();
         var region=Desktop.Get("Region",Attr(last,"reg"));

@@ -131,7 +131,7 @@ public partial class Shell {
         Table.SelectedIndex=filtered?0:1;
         Status.Text="Демонстрационные данные";
     }
-    internal void PreviewMonitor(){Mode(true,false);}
+    internal void PreviewMonitor(){aisScan.Rows=rows.Select(pc=>pc.Copy()).ToList();aisScan.Loaded=true;Mode(true,false);}
     internal void TestUserNote(){
         EditEntry(Active);
         Smoke.Check(NotesView.Editing&&NotesView.Host.Text=="asokolova","Inline user editor");
@@ -153,22 +153,32 @@ public partial class Shell {
         records=people;loaded=true;Filter();Records.SelectedIndex=0;
     }
     internal void TestSwitch(){
-        var network=new List<Station>();var aisReads=new List<Station>();
-        scan=new System.Threading.CancellationTokenSource();
-        aisRequested=false;
+        var initial=Selected;
+        var original=rows;
+        computers.Source=new System.Threading.CancellationTokenSource();
+        computers.Finished=1;
+        Monitor.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Smoke.Check(monitor&&scan==null&&rows.Count==0&&RefreshLabel.Text=="Проверка","AIS opens idle");
+        aisScan.Source=new System.Threading.CancellationTokenSource();
+        aisScan.Rows=original.Select(pc=>pc.Copy()).ToList();aisScan.Loaded=true;
         var active=scan;
-        Poll(scan.Token,(station,ais,token,onlyAis)=>{
-            if(!onlyAis)network.Add(station);
-            if(ais)aisReads.Add(station);
-            if(network.Count==1&&!onlyAis){
-                Monitor.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                Machines.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                Monitor.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            }
+        Smoke.Check(Load().IsCompleted&&active==scan,"Repeated refresh ignored");
+        var reads=new List<Station>();
+        Poll(aisScan,true,scan.Token,(pc,ais,token)=>{
+            if(ais)reads.Add(pc);
+            pc.Version="test";
+            if(reads.Count==1)Machines.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             return System.Threading.Tasks.Task.FromResult(true);
         }).GetAwaiter().GetResult();
-        Smoke.Check(active==scan&&monitor&&network.SequenceEqual(rows)&&aisReads.Count==rows.Count&&aisReads.Distinct().Count()==rows.Count,"Single scan on repeated AIS switch");
-        scan.Dispose();scan=null;Mode(false,false);
+        Smoke.Check(!monitor&&rows==original&&Selected==initial&&RefreshLabel.Text=="Обновить"&&
+            computers.Finished==1&&ScanProgress.Value==1&&reads.Count==rows.Count&&rows[0].Version!="test","Independent background progress and selection");
+        Stop.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Smoke.Check(computers.Source.IsCancellationRequested&&!active.IsCancellationRequested,"Separate cancellation");
+        Monitor.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Smoke.Check(scan==active&&rows[0].Version=="test"&&ScanProgress.Value==rows.Count,"AIS result retained");
+        computers.Source.Dispose();computers.Source=null;
+        aisScan.Source.Dispose();aisScan.Source=null;
+        Mode(false,false);
     }
     internal void Demo(List<Station> samples){
         Identity.Text=@"DEMO\admin";DomainName.Text="office.example";
@@ -341,7 +351,7 @@ internal class Smoke {
                 Check(view.Report.Text.Contains("7zS.sfx")&&!view.Busy,"Missing tools block packaging only");
             }finally{Desktop.Utils=savedUtils;}
             var standalone=new BuilderWindow();
-            Check(standalone.Content is BuilderView,"Standalone -fix host");
+            Check(System.Windows.Shell.WindowChrome.GetWindowChrome(standalone)!=null,"Standalone -fix themed host");
             Render(standalone,"FixStandalone",730,580);
             foreach(bool dark in new[]{true,false}){
                 Desktop.Palette(dark);
@@ -378,6 +388,108 @@ internal class Smoke {
         using(var zip=ZipFile.Open(valid,ZipArchiveMode.Create))zip.CreateEntry("FoD/Microsoft-Windows-ActiveDirectory-DS-LDS-Tools-FoD-Package~demo.cab");
         Check(Rsat.Extract(valid,folder.FullName)==Path.Combine(folder.FullName,"FoD"),"FoD source");
         folder.Delete(true);
+    }
+    static void DeclinePrompt(MenuItem item,string title){
+        bool shown=false;
+        Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,new Action(()=>{
+            var prompt=Application.Current.Windows.OfType<Window>().FirstOrDefault(w=>w.IsVisible&&w.Title==title);
+            if(prompt==null)return;
+            shown=System.Windows.Shell.WindowChrome.GetWindowChrome(prompt)!=null;
+            prompt.Close();
+        }));
+        item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Check(shown,"Prompt without external launch "+title);
+    }
+    static void RenderIcons(){
+        Desktop.Palette(true);
+        var grid=new System.Windows.Controls.Primitives.UniformGrid{Columns=3,Rows=2,Margin=new Thickness(14)};
+        var groups=new[]{
+            "Компьютер|Ping:Пинг|Connect:Подключиться|Files:Файлообменник|Heart:Карточка и диагностика|Power:Перезагрузить ПК…",
+            "Рабочие места и журнал|Refresh:Обновить|Csv:Экспорт CSV|Printer:Принтеры|NewLog:New Log|Delete:Clear",
+            "Заметки|NewNote:Новая заметка|Edit:Изменить|Copy:Копировать|Save:Сохранить|Delete:Удалить",
+            "Файлообменник|Drive:Диски|Star:Быстрый доступ|NewFolder:Создать папку|Move:Переместить|Folder:Обзор…",
+            "Карточка ПК|Grid:Обзор|User:Пользователь AD|Chip:Оборудование|Box:Программы|Info:Дополнительная информация",
+            "FixBuilder|Clock:История сборок|Find:Найти|All:Выбрать все|None:Снять выбор|Box:Создать EXE"};
+        foreach(var group in groups){
+            var parts=group.Split('|');
+            var column=new StackPanel{Margin=new Thickness(12,4,12,4)};
+            grid.Children.Add(column);
+            column.Children.Add(new TextBlock{Text=parts[0],FontWeight=FontWeights.SemiBold,FontSize=21,Margin=new Thickness(3,6,0,12)});
+            foreach(var spec in parts.Skip(1)){
+                var pair=spec.Split(':');
+                var icon=MenuGlyph(pair[0]);
+                var row=new StackPanel{Orientation=Orientation.Horizontal};
+                row.Children.Add(icon);
+                row.Children.Add(new TextBlock{Text=pair[1],FontSize=18,Margin=new Thickness(10,0,0,0)});
+                var b=new Button{Content=row,HorizontalContentAlignment=HorizontalAlignment.Left,Height=50,Margin=new Thickness(0,5,0,5),Padding=new Thickness(16,5,8,5)};
+                if(new[]{"Connect","NewNote","Save"}.Contains(pair[0])||pair[1]=="Создать EXE")b.Style=(Style)Application.Current.FindResource("Primary");
+                if(pair[0]=="Power")b.Style=(Style)Application.Current.FindResource("RestartButton");
+                if(pair[0]=="Heart"||pair[0]=="Grid"||pair[0]=="NewLog")b.Style=(Style)Application.Current.FindResource("Nav");
+                b.Tag="active";
+                column.Children.Add(b);
+            }
+        }
+        Render(new Window{Content=grid,Background=(Brush)Application.Current.FindResource("DeskBase"),Foreground=(Brush)Application.Current.FindResource("Ink")},"IconGallery",1280,800);
+    }
+    static Image MenuGlyph(string key){
+        return new Image{Source=(ImageSource)Application.Current.FindResource("Glyph."+key),Width=26,Height=26};
+    }
+    static void TestTools(bool dark){
+        Desktop.Palette(dark);
+        string theme=dark?"Dark":"Light";
+        var shell=new Shell{ShowActivated=false,ShowInTaskbar=false,WindowStartupLocation=WindowStartupLocation.Manual,Left=-5000,Top=-5000};
+        shell.Show();
+        try{
+            Check(shell.Ping.ContentTemplate!=null&&shell.CopyHost.Content is Image&&shell.BuilderIcon.Source!=null,"PC action icons "+theme);
+            var menu=shell.Extra.ContextMenu;
+            Click(shell.Extra);
+            Dispatcher.CurrentDispatcher.Invoke(DispatcherPriority.ApplicationIdle,new Action(()=>{}));
+            menu.UpdateLayout();
+            var entries=menu.Items.OfType<MenuItem>().ToArray();
+            Check(menu.IsOpen&&entries.Length==6&&entries.All(i=>i.Icon is Canvas&&i.ActualHeight>=36)&&!menu.StaysOpen,"Six tools and vector icons "+theme);
+            var bmp=new RenderTargetBitmap((int)Math.Ceiling(menu.ActualWidth),(int)Math.Ceiling(menu.ActualHeight),96,96,PixelFormats.Pbgra32);
+            bmp.Render(menu);
+            var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bmp));
+            using(var stream=File.Create("obj/Smoke/Tools"+theme+".png"))png.Save(stream);
+            menu.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,
+                PresentationSource.FromVisual(menu),0,System.Windows.Input.Key.Escape){RoutedEvent=System.Windows.Input.Keyboard.PreviewKeyDownEvent});
+            Check(!menu.IsOpen,"Escape closes tools menu");
+            if(Desktop.Get("PhoneUrl")=="")DeclinePrompt(shell.Book,"Телефонный справочник");
+            if(!File.Exists(Path.Combine(Environment.SystemDirectory,"dsa.msc")))DeclinePrompt(shell.DirectoryTools,"Active Directory");
+            Check(shell.Phones.IsEnabled==Desktop.HasClassic,"IP telephone dependency");
+            Check(entries.Select(x=>x.Header.ToString()).SequenceEqual(new[]{"Журнал действий","Архив действий","Журнал пинга","Телефонный справочник","IP-телефония","Active Directory"}),"Tools order");
+            foreach(var item in entries.Take(3)){
+                item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                var journal=Application.Current.Windows.OfType<Window>().Single(w=>w.IsVisible&&w.Title==item.Header.ToString());
+                Check(System.Windows.Shell.WindowChrome.GetWindowChrome(journal)!=null,"Themed "+journal.Title);
+                journal.Close();
+            }
+        }finally{shell.Close();}
+        var files=new PreferencesWindow();
+        Click(files.FilesTab);Render(files,"Files"+theme,850,682);
+        Check(files.RightPath.Template.FindName("PART_EditableTextBox",files.RightPath)!=null,"Editable themed path "+theme);
+        var prefs=new PreferencesWindow();
+        prefs.SelectSection("book");
+        Check(prefs.ConnectionPage.Visibility==Visibility.Visible,"Phone book settings");
+        prefs.SelectSection("rsat");
+        Check(prefs.ToolsPage.Visibility==Visibility.Visible&&prefs.TargetPC.Text==""&&!prefs.Offline.IsChecked.GetValueOrDefault(),"RSAT requires explicit selection");
+        Render(prefs,"Rsat"+theme,850,682);
+        Render(new BuilderWindow(),"BuilderWindow"+theme,890,710);
+    }
+    static void TestSettings(){
+        var path=Path.Combine(Desktop.Store,"settings.xml");
+        var local=Path.Combine(Desktop.Store,"directory.local.xml");
+        Directory.CreateDirectory(Desktop.Store);
+        File.WriteAllText(local,"<settings><Domain>office.example</Domain><RootOU>Root</RootOU><OfficeOU>{код}</OfficeOU><Office>1234</Office><UseCodes>0</UseCodes></settings>");
+        File.WriteAllText(path,"<settings><Office>2345</Office><Remote>old</Remote><VncPath>legacy</VncPath></settings>");
+        Desktop.LoadSettings(path,local);
+        var scope=DirectoryScope.Current();
+        Check(!File.ReadAllText(path).Contains("legacy")&&DirectoryScope.LastCode()=="2345","Keep user settings and retire old fields");
+        Check(DirectoryScope.Nodes("Workstations")+scope.Suffix("1234")=="OU=Workstations,OU=1234,OU=Root,DC=office,DC=example","Local configuration DN order");
+        Check(!Desktop.ValidUrl("file:///C:/test")&&!Desktop.ValidUrl("")&&Desktop.ValidUrl("https://office.example/book"),"Phone link validation");
+        Desktop.Save("PhoneUrl","https://office.example/book");
+        Desktop.LoadSettings(path,local);
+        Check(Desktop.Get("PhoneUrl")=="https://office.example/book","Persistent phone URL");
     }
     static void TestMergedData(){
         var path=LocalDb.FilePath;
@@ -542,6 +654,18 @@ internal class Smoke {
             Check(scope.Suffix("")=="DC=office,DC=example","no subdivision");
             Check(Branch.Parse("Workstations|pc\nOther|all\nCN=Users|user")[2].Kind=="user","branch types");
             Check(Diagnostics.Match("Kaspersky Security Center Network Agent","15.1")<0,"network agent is not KES");
+            Check(!DirectoryReader.CanReadAis(new Station{Ip=""},ip=>{throw new Exception("DNS failure reached SMB");}),"DNS failure skips SMB");
+            var blocked=new Station{Ip="192.0.2.3",Online="Нет ICMP"};
+            Check(DirectoryReader.CanReadAis(blocked,ip=>true)&&!DirectoryReader.CanReadAis(blocked,ip=>false),"ICMP and SMB independent");
+            System.Threading.Tasks.Task.Run(async()=>{
+                await DirectoryReader.BoundedProbe(blocked,true,System.Threading.CancellationToken.None,
+                    pc=>{System.Threading.Thread.Sleep(180);pc.Version="late";},25);
+                Check(blocked.Online=="Тайм-аут","Stalled probe deadline");
+                var next=new Station();
+                await DirectoryReader.BoundedProbe(next,true,System.Threading.CancellationToken.None,pc=>pc.Version="ok");
+                await System.Threading.Tasks.Task.Delay(210);
+                Check(next.Version=="ok"&&blocked.Version!="late","Other hosts continue, late results discarded");
+            }).GetAwaiter().GetResult();
             TestMergedData();
             TestInventory();
             TestBuilder();
@@ -602,7 +726,8 @@ internal class Smoke {
             darkPrinters.Demo(reports);Render(darkPrinters,"PrintersDark",1080,610);
             var emptyPrinters=new Printers(new List<Station>(),"6194   /   Workstations","EMPTY");
             Render(emptyPrinters,"PrintersEmpty",1400,735);
-            Desktop.Palette(false);
+            foreach(bool dark in new[]{false,true}){
+            Desktop.Palette(dark);
             var card=new StationCard(samples[0]);
             card.SessionUser.Text=@"DEMO\ivanov";card.Uptime.Text="2 дн. 04 ч.";card.Memory.Text="7,2 ГБ";card.Free.Text="96 ГБ";
             card.MemoryHint.Text="Занято 45% из 16 ГБ";card.Volume.Text="C:   всего 256 ГБ";card.RamBar.Value=45;card.UsedBar.Value=38;
@@ -610,11 +735,21 @@ internal class Smoke {
             card.OverviewPage.Visibility=Visibility.Collapsed;card.ExtraPage.Visibility=Visibility.Visible;card.Additional.Tag="active";
             card.ProductGrid.ItemsSource=names.Select((n,i)=>new ProductStatus{Product=i==1?"KES":i==4?"Lotus Notes 6.5":n,Status=i==4?"Не найдено":"Да",Version=i==4?"—":versions[i],Source="Реестр ПК"}).ToArray();
             card.QueueGrid.ItemsSource=reports[0].Items;
-            Render(card,"Diagnostics",1000,720);
+            Render(card,dark?"DiagnosticsDark":"Diagnostics",dark?1120:1000,dark?750:720);
+            Check(card.Account.ContentTemplate!=null&&card.Copy.ContentTemplate!=null&&card.Connect.ContentTemplate!=null,"Card action icons");
+            }
             Desktop.Palette(true);
             var prefs=new PreferencesWindow();
             Check(prefs.BranchRows.Children.Count==3,"settings rows");prefs.Domain.Text="office.example";
             Render(prefs,"Settings",830,650);
+            app.ShutdownMode=ShutdownMode.OnExplicitShutdown;
+            var splash=new LaunchScreen();
+            Check(splash.Artwork.Source!=null&&splash.Artwork.Source.Width>0,"Embedded startup image");
+            ((TranslateTransform)splash.Light.RenderTransform).X=148;
+            Render(splash,"LaunchScreen",836,471);
+            RenderIcons();
+            TestTools(true);TestTools(false);
+            TestSettings();
             File.Delete(LocalDb.FilePath);
             return 0;
         }catch(Exception ex){Console.WriteLine(ex);return 1;}
