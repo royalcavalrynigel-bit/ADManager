@@ -221,6 +221,7 @@
      </WrapPanel>
     </StackPanel>
    </Border>
+   <local:SessionJournal x:Name="Activity" DockPanel.Dock="Top" Height="85" Margin="0,0,0,10" AutomationProperties.Name="Результаты ручного пинга"/>
    <Grid>
     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="11"/><ColumnDefinition Width="290"/></Grid.ColumnDefinitions>
     <Border Style="{StaticResource ConsolePanel}" Grid.Column="2" Name="SidePanel">

@@ -44,6 +44,7 @@ public partial class Shell {
         Describe();
         try{
             await DirectoryReader.BoundedProbe(pc,false,System.Threading.CancellationToken.None,null,3200,true);
+            Activity.Append(new PingEntry(pc));
             if(ActiveScan==state){
                 Status.Text=pc.Name+"   ·   "+NetworkText(pc)+"   "+pc.Ip;
                 if(!Listing)Filter();

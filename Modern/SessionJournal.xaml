@@ -1,0 +1,66 @@
+<UserControl x:Class="Modern.SessionJournal" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:Modern" xmlns:sys="clr-namespace:System;assembly=mscorlib"
+ UseLayoutRounding="True" FontFamily="Segoe UI" FontSize="14" TextOptions.TextFormattingMode="Display">
+ <DockPanel>
+  <Grid Name="Actions" DockPanel.Dock="Right" Width="118" Margin="10,0,0,0">
+   <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="7"/><RowDefinition/></Grid.RowDefinitions>
+   <Button Name="NewLog" Margin="0" Padding="0" Background="{DynamicResource Selected}" Foreground="{DynamicResource Accent}"
+           BorderBrush="{DynamicResource Line}" ToolTip="Открыть копию журнала в отдельном окне" AutomationProperties.Name="New Log">
+    <StackPanel Orientation="Horizontal"><Image Width="17" Height="17" Margin="0,0,7,0" Source="{StaticResource Glyph.NewLog}"/><TextBlock Text="New Log" Width="58"/></StackPanel>
+   </Button>
+   <Button Name="ClearLog" Grid.Row="2" Margin="0" Padding="0" Background="{DynamicResource DeskPanel}"
+           BorderBrush="{DynamicResource DeskEdge}" ToolTip="Очистить журнал на экране" AutomationProperties.Name="Clear">
+    <StackPanel Orientation="Horizontal"><Image Width="17" Height="17" Margin="0,0,7,0" Source="{StaticResource Glyph.Delete}"/><TextBlock Text="Clear" Width="58"/></StackPanel>
+   </Button>
+  </Grid>
+  <Border Background="#101B2C" BorderBrush="#2A3A51" BorderThickness="1" CornerRadius="11" Padding="5,8,3,8">
+    <ListBox Name="Rows" Background="Transparent" BorderThickness="0" Padding="0" SelectionMode="Extended"
+             PreviewKeyDown="CopySelection" AutomationProperties.Name="Записи журнала" Foreground="White">
+     <ListBox.Resources>
+      <SolidColorBrush x:Key="DeskField" Color="#101B2C"/>
+      <SolidColorBrush x:Key="InputEdge" Color="#546D8B"/>
+      <Style TargetType="ScrollBar" BasedOn="{StaticResource DeskScrollBar}">
+       <Style.Resources>
+        <sys:Double x:Key="{x:Static SystemParameters.VerticalScrollBarButtonHeightKey}">52</sys:Double>
+       </Style.Resources>
+       <Setter Property="Width" Value="11"/>
+      </Style>
+      <DataTemplate DataType="{x:Type local:PingEntry}">
+       <Grid Width="{DynamicResource PingWidth}" Height="22" ToolTip="{Binding Line}">
+        <Border BorderBrush="#2C3B50" BorderThickness="0,0,1,0" Margin="0,2"/>
+        <DockPanel Margin="15,0,12,0" VerticalAlignment="Center">
+         <TextBlock DockPanel.Dock="Right" Text="{Binding Result}" Foreground="{Binding Tone}"
+                    FontWeight="SemiBold" Width="57" Margin="7,0,0,0"/>
+         <TextBlock Text="{Binding Target}" Foreground="White" TextTrimming="CharacterEllipsis"
+                    FontFamily="Segoe UI Semibold, Segoe UI" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" VerticalAlignment="Center"/>
+        </DockPanel>
+       </Grid>
+      </DataTemplate>
+     </ListBox.Resources>
+     <ListBox.Template>
+      <ControlTemplate TargetType="ListBox">
+       <ScrollViewer x:Name="PART_ScrollViewer" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                     CanContentScroll="False" Focusable="False" Background="Transparent">
+        <ItemsPresenter/>
+       </ScrollViewer>
+      </ControlTemplate>
+     </ListBox.Template>
+     <ListBox.ItemsPanel><ItemsPanelTemplate><WrapPanel SizeChanged="ViewportChanged"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+     <ListBox.ItemContainerStyle>
+      <Style TargetType="ListBoxItem">
+       <Setter Property="AutomationProperties.Name" Value="{Binding Line}"/>
+       <Setter Property="Template">
+        <Setter.Value><ControlTemplate TargetType="ListBoxItem">
+         <Border Name="Surface" Background="Transparent" CornerRadius="4"><ContentPresenter/></Border>
+         <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Background" Value="#1B2C44"/></Trigger>
+          <Trigger Property="IsSelected" Value="True"><Setter TargetName="Surface" Property="Background" Value="#244364"/></Trigger>
+         </ControlTemplate.Triggers>
+        </ControlTemplate></Setter.Value>
+       </Setter>
+      </Style>
+     </ListBox.ItemContainerStyle>
+    </ListBox>
+  </Border>
+ </DockPanel>
+</UserControl>

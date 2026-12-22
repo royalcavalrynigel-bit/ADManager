@@ -694,7 +694,13 @@ internal class Smoke {
             shell.Kind.SelectedIndex=2;
             Check(shell.Records.Visibility==Visibility.Visible&&shell.SidePanel.Visibility==Visibility.Collapsed,"Users");
             shell.Kind.SelectedIndex=0;shell.Demo(samples);
+            shell.Activity.Append(new PingEntry(new Station{Name="WS-0001",Latency=5}));
+            shell.Activity.Append(new PingEntry(new Station{Name="WS-0002"}));
             Render(shell,"Directory",1260,720);
+            var snapshot=shell.Activity.CreateLog();
+            Click(shell.Activity.ClearLog);
+            Check(shell.Activity.Rows.Items.Count==0 && snapshot.Journal.Rows.Items.Count==2,"Journal snapshot survives Clear");
+            snapshot.Close();
             foreach(bool dark in new[]{false,true}){
                 Desktop.Palette(dark);
                 var first=new Shell();first.FirstRun(false);
