@@ -97,6 +97,7 @@
       <ProgressBar Name="Progress" Height="4" Margin="0,10,0,0" Foreground="{DynamicResource DeskSignal}" Background="{DynamicResource DeskHeader}" BorderThickness="0"/>
      </StackPanel>
      <StackPanel DockPanel.Dock="Bottom">
+      <Button Name="ChooseZip" Content="Указать 7z.exe…" Visibility="Collapsed" Margin="0,6,0,0" ToolTip="Выберите 7z.exe из доверенного комплекта FixBuilder"/>
       <TextBlock Text="Для выбора нескольких номеров удерживайте Ctrl или Shift. Двойной щелчок переносит номер между списками." Margin="0,12,0,8" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
       <Grid>
        <Grid.ColumnDefinitions><ColumnDefinition Width="1.25*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>

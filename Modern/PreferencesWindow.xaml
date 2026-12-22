@@ -19,10 +19,8 @@
   </DockPanel>
   <StackPanel Width="182" DockPanel.Dock="Left" Margin="0,0,16,0">
    <Button Name="DirectoryTab" Content="Active Directory" Style="{StaticResource Nav}" HorizontalContentAlignment="Left"/>
-   <Button Name="ConnectionTab" Content="Подключение" Style="{StaticResource Nav}" HorizontalContentAlignment="Left"/>
    <Button Name="SoftwareTab" Content="Проверка ПО" Style="{StaticResource Nav}" HorizontalContentAlignment="Left"/>
    <Button Name="FilesTab" Content="Файлообменник" Style="{StaticResource Nav}" HorizontalContentAlignment="Left"/>
-   <Button Name="ToolsTab" Content="Установка RSAT" Style="{StaticResource Nav}" HorizontalContentAlignment="Left"/>
   </StackPanel>
   <Border Style="{StaticResource Panel}" Padding="18,14">
    <ScrollViewer Name="Scroll" VerticalScrollBarVisibility="Auto">
@@ -30,26 +28,25 @@
      <StackPanel Name="DirectoryPage">
       <TextBlock Style="{StaticResource Heading}" Text="Структура каталога"/>
       <TextBlock Style="{StaticResource Caption}" Text="DNS-имя домена" Margin="2,14,0,0"/>
-      <TextBox Name="Domain" AutomationProperties.Name="DNS-имя домена"/>
-      <Grid Margin="0,8,0,0">
-       <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
-       <StackPanel Margin="0,0,6,0"><TextBlock Style="{StaticResource Caption}" Text="Корневая ветка"/><TextBox Name="Root" AutomationProperties.Name="Корневая ветка"/></StackPanel>
-       <StackPanel Grid.Column="1"><TextBlock Style="{StaticResource Caption}" Text="Шаблон подразделения"/><TextBox Name="Pattern" AutomationProperties.Name="Шаблон подразделения"/></StackPanel>
-      </Grid>
-      <TextBlock Text="Например, IFNS{код} или {код}. Вложенные уровни разделяются через /. Пустой шаблон пропускает уровень подразделения." Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="2,4"/>
-      <DockPanel Margin="0,6"><TextBlock Style="{StaticResource Caption}" Text="Подразделение по умолчанию" VerticalAlignment="Center" Margin="2,0,14,0"/><TextBox Name="DefaultOffice"/></DockPanel>
-      <CheckBox Name="Legacy" Template="{StaticResource DeskCheck}" Cursor="Hand" Content="Учитывать коды и исключения из старого справочника" Margin="2,9,0,12"/>
+      <DockPanel>
+       <Button DockPanel.Dock="Right" Name="BrowseDomain" Content="Открыть дерево" Style="{StaticResource Quiet}"/>
+       <ComboBox Name="Domain" IsEditable="True" IsTextSearchEnabled="False" AutomationProperties.Name="DNS-имя домена"/>
+      </DockPanel>
+      <CheckBox Name="Legacy" Template="{StaticResource DeskCheck}" Cursor="Hand" Content="Прежние пути относительно подразделения" Margin="2,6" ToolTip="Снимите отметку для выбора полных путей от домена."/>
+      <TreeView Name="Catalog" Height="155" Margin="2,6" Background="{DynamicResource DeskField}" BorderBrush="{DynamicResource InputEdge}" Foreground="{DynamicResource Ink}">
+       <TreeView.Resources><Style TargetType="TreeViewItem"><Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="Padding" Value="4,3"/></Style></TreeView.Resources>
+      </TreeView>
+      <DockPanel>
+       <Button Name="UseNode" Content="Добавить из дерева" DockPanel.Dock="Right" Style="{StaticResource Quiet}"/>
+       <TextBlock Name="TreeInfo" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
+      </DockPanel>
       <DockPanel>
        <Button DockPanel.Dock="Right" Name="AddBranch" Content="+ Добавить" Style="{StaticResource Quiet}" Foreground="{DynamicResource Accent}"/>
        <TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center" Text="Ветки • первая открывается по умолчанию"/>
       </DockPanel>
       <StackPanel Name="BranchRows"/>
-      <TextBlock Text="Укажите путь от подразделения. Для контейнера введите CN=Users. Стрелка поднимает ветку на одну строку." Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="2,8,0,0"/>
-     </StackPanel>
-     <StackPanel Name="ConnectionPage" Visibility="Collapsed">
-      <TextBlock Style="{StaticResource Heading}" Text="Удалённое подключение"/>
-      <TextBlock Style="{StaticResource Caption}" Text="Кнопка подключения и F8" Margin="2,16,0,0"/>
-      <TextBlock Text="Configuration Manager" FontWeight="SemiBold" Margin="2,6,0,16"/>
+      <TextBlock Text="Для вложенных веток используйте /, для контейнера — CN=Users. Стрелка поднимает ветку на одну строку." Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="2,8,0,0"/>
+      <Separator Margin="2,18"/>
       <TextBlock Style="{StaticResource Caption}" Text="Телефонный справочник · ссылка HTTP или HTTPS"/>
       <TextBox Name="PhoneUrl" AutomationProperties.Name="Ссылка телефонного справочника"/>
      </StackPanel>
@@ -68,23 +65,6 @@
       <ComboBox Name="RightPath" IsEditable="True"/>
       <TextBlock Style="{StaticResource Caption}" Text="Быстрый доступ справа • один путь на строку" Margin="2,14,0,0"/>
       <TextBox Name="Quick" Height="120" AcceptsReturn="True" VerticalScrollBarVisibility="Auto"/>
-     </StackPanel>
-     <StackPanel Name="ToolsPage" Visibility="Collapsed">
-      <TextBlock Style="{StaticResource Heading}" Text="RSAT для Active Directory"/>
-      <Border Background="{DynamicResource Selected}" CornerRadius="10" Margin="0,18,0,8" Padding="14">
-       <StackPanel>
-        <TextBlock Name="Machine" FontWeight="SemiBold" TextWrapping="Wrap"/>
-        <TextBlock Name="RsatState" Margin="0,5,0,0" Foreground="{DynamicResource Accent}" TextWrapping="Wrap"/>
-       </StackPanel>
-      </Border>
-      <TextBlock Style="{StaticResource Caption}" Text="Целевой ПК · пустое поле для локальной установки"/>
-      <TextBox Name="TargetPC" AutomationProperties.Name="Целевой компьютер"/>
-      <TextBlock Text="Для удалённой установки нужны настроенный WinRM и права администратора. Политики и службы не изменяются." TextWrapping="Wrap" Margin="2,6"/>
-      <CheckBox Name="Offline" Template="{StaticResource DeskCheck}" Content="Использовать официальный офлайн-репозиторий Microsoft FoD" Margin="2,10"/>
-      <DockPanel IsEnabled="{Binding IsChecked,ElementName=Offline}"><Button Name="PickZip" ContentTemplate="{StaticResource Action.Folder}" DockPanel.Dock="Right" Content="Выбрать ZIP…"/><TextBox Name="Archive" IsReadOnly="True"/></DockPanel>
-      <TextBlock Text="Без ZIP используется настроенный в Windows источник компонентов. Выбирайте пакеты для сборки, архитектуры и языка целевой ОС. Автоматической перезагрузки нет." Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="2,8,0,16"/>
-      <Button Name="Install" Content="Установить RSAT" Style="{StaticResource Primary}" HorizontalAlignment="Left"/>
-      <TextBlock Name="InstallStatus" TextWrapping="Wrap" Margin="2,12"/>
      </StackPanel>
     </Grid>
    </ScrollViewer>

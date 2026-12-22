@@ -53,20 +53,9 @@
   </DrawingGroup></DrawingImage.Drawing>
  </DrawingImage>
 
- <DrawingImage x:Key="Glyph.Note">
-  <DrawingImage.Drawing><DrawingGroup>
-   <GeometryDrawing Brush="Transparent" Geometry="M0,0 H24 V24 H0 Z"/>
-   <GeometryDrawing Brush="{StaticResource Paint.Violet}" Geometry="M3,4 Q3,1 6,1 H14 L21,8 V20 Q21,23 18,23 H6 Q3,23 3,20Z"/><GeometryDrawing Brush="{StaticResource Paint.Ice}" Geometry="M14,1 V6 Q14,8 16,8 H21Z"/><GeometryDrawing Geometry="M7,11 H17 M7,15 H13"><GeometryDrawing.Pen><Pen Brush="#FFFFFF" Thickness="1.7" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
-  </DrawingGroup></DrawingImage.Drawing>
- </DrawingImage>
+ 
 
- <DrawingImage x:Key="Glyph.NewNote">
-  <DrawingImage.Drawing><DrawingGroup>
-   <GeometryDrawing Brush="Transparent" Geometry="M0,0 H24 V24 H0 Z"/>
-   <GeometryDrawing Brush="{StaticResource Paint.Violet}" Geometry="M3,4 Q3,1 6,1 H14 L21,8 V20 Q21,23 18,23 H6 Q3,23 3,20Z"/><GeometryDrawing Brush="{StaticResource Paint.Ice}" Geometry="M14,1 V6 Q14,8 16,8 H21Z"/><GeometryDrawing Geometry="M7,11 H17 M7,15 H13"><GeometryDrawing.Pen><Pen Brush="#FFFFFF" Thickness="1.7" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
-   <GeometryDrawing Brush="{StaticResource Paint.Turquoise}"><GeometryDrawing.Geometry><EllipseGeometry Center="18,18" RadiusX="6" RadiusY="6"/></GeometryDrawing.Geometry></GeometryDrawing><GeometryDrawing Geometry="M18,15 V21 M15,18 H21"><GeometryDrawing.Pen><Pen Brush="#FFFFFF" Thickness="1.8" StartLineCap="Round" EndLineCap="Round" LineJoin="Round"/></GeometryDrawing.Pen></GeometryDrawing>
-  </DrawingGroup></DrawingImage.Drawing>
- </DrawingImage>
+ 
 
  <DrawingImage x:Key="Glyph.Box">
   <DrawingImage.Drawing><DrawingGroup>
@@ -330,9 +319,7 @@
  <DataTemplate x:Key="Action.Refresh">
   <StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Refresh}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="{Binding}" VerticalAlignment="Center"/></StackPanel>
  </DataTemplate>
- <DataTemplate x:Key="Action.Note">
-  <StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Note}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="{Binding}" VerticalAlignment="Center"/></StackPanel>
- </DataTemplate>
+ 
  <DataTemplate x:Key="Action.Copy">
   <StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Copy}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="{Binding}" VerticalAlignment="Center"/></StackPanel>
  </DataTemplate>

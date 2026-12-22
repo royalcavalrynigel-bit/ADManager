@@ -27,7 +27,11 @@ C:\Portable\FineReaderPortable.exe";
             yield return Path.GetFullPath(p);
         }
     }
-    internal static IEnumerable<KeyValuePair<string,string>> Installed(Station pc,RegistryView view){
+    internal readonly List<string> Stamps=new List<string>();
+    internal static Reading<KeyValuePair<string,string>[]> Installed(Station pc,RegistryView view,bool force){
+        return SessionCache.Shared.Read(pc,"registry/"+view,1440,force,()=>ReadRegistry(pc,view).ToArray());
+    }
+    static IEnumerable<KeyValuePair<string,string>> ReadRegistry(Station pc,RegistryView view){
         using(var hive=RegistryKey.OpenRemoteBaseKey(RegistryHive.LocalMachine,pc.Target,view))
         using(var entries=hive.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall",false)){
             if(entries==null)throw new IOException("Раздел установленных программ недоступен.");
@@ -53,13 +57,15 @@ C:\Portable\FineReaderPortable.exe";
         }
         return -1;
     }
-    internal static Diagnostics Check(Station pc,string paths){
+    internal static Diagnostics Check(Station pc,string paths,bool force=false){
         var result=new Diagnostics();
         var found=Products.Select(p=>new SortedSet<string>()).ToArray();
         bool notesUnknown=false;
         foreach(var view in new[]{RegistryView.Registry64,RegistryView.Registry32}){
             try{
-                foreach(var pair in Installed(pc,view)){
+                var registry=Installed(pc,view,force);
+                result.Stamps.Add(view+" "+registry.Stamp);
+                foreach(var pair in registry.Value){
                     int id=Match(pair.Key,pair.Value);
                     if(id>=0)found[id].Add(String.IsNullOrWhiteSpace(pair.Value)?"Версия не указана":pair.Value);
                     if(id==-2&&!Regex.IsMatch(pair.Value,@"^\d+\.\d+"))notesUnknown=true;
@@ -69,17 +75,12 @@ C:\Portable\FineReaderPortable.exe";
         bool incomplete=result.Errors.Count>0;
         string portable=null;
         if(found[0].Count==0){
-            foreach(string path in Paths(paths)){
-                try{
-                    string unc=BrowserPane.Resolve(path,pc.Target);
-                    File.GetAttributes(unc);
-                    var info=FileVersionInfo.GetVersionInfo(unc);
-                    if(!Regex.IsMatch((info.ProductName??"")+" "+Path.GetFileName(path),@"fine\s*reader",RegexOptions.IgnoreCase))continue;
-                    found[0].Add(String.IsNullOrWhiteSpace(info.FileVersion)?"Версия не указана":info.FileVersion);
-                    portable=path;break;
-                }catch(FileNotFoundException){}catch(DirectoryNotFoundException){}
-                catch(Exception ex){result.Errors.Add("ABBYY • "+ex.Message);break;}
-            }
+            try{
+                var location=SessionCache.Shared.Read(pc,"abbyy\0"+paths,1440,force,()=>FindPortable(pc,paths));
+                result.Stamps.Add("ABBYY "+location.Stamp);
+                portable=location.Value.Key;
+                if(portable!=null)found[0].Add(location.Value.Value);
+            }catch(Exception ex){result.Errors.Add("ABBYY • "+ex.Message);}
         }
         for(int i=0;i<Products.Length;i++){
             bool yes=found[i].Count>0,unknown=incomplete||(i==0&&result.Errors.Count>0)||(i>=4&&notesUnknown);
@@ -88,6 +89,18 @@ C:\Portable\FineReaderPortable.exe";
                 i==0&&!yes?"Реестр и заданные пути":i>=4&&!yes&&notesUnknown?"Не определена версия Notes":"Реестр ПК"});
         }
         return result;
+    }
+    static KeyValuePair<string,string> FindPortable(Station pc,string paths){
+            foreach(string path in Paths(paths)){
+                try{
+                    string unc=BrowserPane.Resolve(path,pc.Target);
+                    File.GetAttributes(unc);
+                    var info=FileVersionInfo.GetVersionInfo(unc);
+                    if(!Regex.IsMatch((info.ProductName??"")+" "+Path.GetFileName(path),@"fine\s*reader",RegexOptions.IgnoreCase))continue;
+                    return new KeyValuePair<string,string>(path,String.IsNullOrWhiteSpace(info.FileVersion)?"Версия не указана":info.FileVersion);
+                }catch(FileNotFoundException){}catch(DirectoryNotFoundException){}
+            }
+            return default(KeyValuePair<string,string>);
     }
 }
 }

@@ -110,18 +110,16 @@
      <Button Name="Machines" Style="{StaticResource SectionTab}"><StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Monitor}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Name="MachinesLabel" Text="Компьютеры"/></StackPanel></Button>
      <Button Name="Monitor" Style="{StaticResource SectionTab}"><StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Pulse}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="Контроль АИС"/></StackPanel></Button>
      <Button Name="Favorites" Style="{StaticResource SectionTab}"><StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Star}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="Избранное"/></StackPanel></Button>
-     <Button Name="NotesButton" ToolTip="Поиск по всем локальным заметкам   Ctrl+Shift+F" Style="{StaticResource SectionTab}"><StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Note}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="Заметки"/></StackPanel></Button>
      <Button Name="Builder" Style="{StaticResource SectionTab}"><StackPanel Orientation="Horizontal"><Image Name="BuilderIcon" Source="{StaticResource Glyph.Box}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="FixBuilder"/></StackPanel></Button>
     </StackPanel>
    </DockPanel>
   </Border>
   <Grid Margin="18,14,18,10">
    <ContentControl Name="BuilderHost" Visibility="Collapsed" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Focusable="False"/>
-   <DockPanel Name="DirectoryAndNotes">
+   <DockPanel Name="DirectoryPanel">
    <DockPanel DockPanel.Dock="Bottom" Margin="2,8,2,0">
     <TextBlock Name="Identity" DockPanel.Dock="Right" Foreground="{DynamicResource Muted}" FontSize="12" Margin="18,0,0,0"/>
     <Grid>
-     <TextBlock Text="Заметки хранятся на этом компьютере и доступны без подключения к AD" Name="NotesStatus" Visibility="Collapsed" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis" FontSize="12"/>
      <TextBlock Name="Status" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}" FontSize="12"/>
     </Grid>
    </DockPanel>
@@ -134,7 +132,9 @@
      <Border Width="4" Height="21" Background="{DynamicResource DeskFocus}" CornerRadius="2" Margin="0,0,10,0"/>
      <TextBlock Name="TitleText" TextTrimming="CharacterEllipsis" FontSize="23" FontWeight="SemiBold"/>
     </DockPanel>
-    <Border Name="SearchFrame" Grid.Column="1" Height="40" Padding="12,0,7,0" Background="{DynamicResource DeskPanel}" CornerRadius="9">
+    <DockPanel Grid.Column="1">
+    <Button Name="AddField" DockPanel.Dock="Right" Content="+ Поле" ToolTip="Добавить условие поиска" Margin="4,0,0,0" Padding="7,4"/>
+    <Border Name="SearchFrame" Height="40" Padding="12,0,7,0" Background="{DynamicResource DeskPanel}" CornerRadius="9">
      <Border.Style>
       <Style TargetType="Border">
        <Setter Property="BorderThickness" Value="1"/>
@@ -165,9 +165,7 @@
       </Button>
      </Grid>
     </Border>
-    <Button Name="NewNote" Grid.Column="2" HorizontalAlignment="Right" Style="{StaticResource Primary}" Visibility="Collapsed">
-     <StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.NewNote}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="Новая заметка"/></StackPanel>
-    </Button>
+    </DockPanel>
     <StackPanel Name="DirectoryActions" Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right">
      <Button Name="Export" Height="36" Margin="0" Background="{DynamicResource DeskPanel}" BorderBrush="{DynamicResource DeskEdge}" Padding="10,7" AutomationProperties.Name="Экспорт CSV">
       <StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Csv}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="Экспорт CSV"/></StackPanel>
@@ -178,8 +176,8 @@
     </StackPanel>
    </Grid>
    <Grid>
-    <local:Notes x:Name="NotesView" Visibility="Collapsed"/>
     <DockPanel Name="DirectoryView">
+    <ScrollViewer DockPanel.Dock="Top" MaxHeight="110" VerticalScrollBarVisibility="Auto"><WrapPanel Name="Fields"/></ScrollViewer>
    <Border DockPanel.Dock="Top" Style="{StaticResource ConsolePanel}" Padding="16,10,16,13" Margin="0,0,0,12">
     <StackPanel>
      <Grid>
@@ -214,11 +212,6 @@
        <Button Name="Stop" Content="Остановить" Margin="0" Visibility="Collapsed"/>
       </Grid>
      </Grid>
-     <WrapPanel Name="Baseline" Visibility="Collapsed" Margin="2,9,0,0">
-      <TextBlock Text="Версия АИС" VerticalAlignment="Center"/><TextBox Name="Target" Width="125" Margin="9,0,18,0"/>
-      <TextBlock Text="Фиксы через запятую" VerticalAlignment="Center"/><TextBox Name="Fixes" Width="145" Margin="9,0,18,0"/>
-      <CheckBox Template="{StaticResource DeskCheck}" Name="Problems" Content="Только отклонения" VerticalAlignment="Center"/>
-     </WrapPanel>
     </StackPanel>
    </Border>
    <local:SessionJournal x:Name="Activity" DockPanel.Dock="Top" Height="85" Margin="0,0,0,10" AutomationProperties.Name="Результаты ручного пинга"/>
@@ -262,12 +255,10 @@
           <Button Name="Connect" Margin="0,3" Style="{StaticResource Primary}"><StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Connect}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Name="ConnectionLabel" Text="Подключиться"/></StackPanel></Button>
          </DockPanel>
          <Button Name="Files" Margin="0,3" Style="{StaticResource {x:Type Button}}"><StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Files}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="Файлообменник"/></StackPanel></Button>
-         <Button Name="PCNotes" Style="{StaticResource Quiet}" Margin="0,3" Background="{DynamicResource Stripe}" Foreground="{DynamicResource Ink}"><StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Note}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Name="PCNotesLabel" Text="Заметки о ПК"/></StackPanel></Button>
          <Button Name="More" Margin="0,3" Foreground="{DynamicResource Accent}" Background="{DynamicResource DeskActive}"><StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Heart}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="Карточка и диагностика"/></StackPanel></Button>
          <Border Height="1" Background="{DynamicResource Line}" Margin="0,14,0,7"/>
          <DockPanel Margin="0,6"><TextBlock Width="88" Foreground="{DynamicResource Muted}" Text="Система"/><TextBlock Name="OSValue" TextWrapping="Wrap" TextAlignment="Right" FontWeight="SemiBold"/></DockPanel>
          <DockPanel Margin="0,6"><TextBlock Width="88" Foreground="{DynamicResource Muted}" Text="АИС"/><TextBlock Name="AisValue" TextWrapping="Wrap" TextAlignment="Right" FontWeight="SemiBold"/></DockPanel>
-         <DockPanel Margin="0,6"><TextBlock Width="88" Foreground="{DynamicResource Muted}" Text="Фиксы"/><TextBlock Name="FixValue" TextWrapping="Wrap" TextAlignment="Right" FontWeight="SemiBold"/></DockPanel>
          <TextBlock Name="AisError" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
          <Button Name="Check" Style="{StaticResource Quiet}"><StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Refresh}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="Обновить сведения"/></StackPanel></Button>
         </StackPanel>
@@ -305,6 +296,7 @@
               <Setter Property="Background" Value="{DynamicResource Stripe}"/><Setter Property="TextElement.Foreground" Value="{DynamicResource Muted}"/>
               <Style.Triggers>
                <DataTrigger Binding="{Binding Online}" Value="В сети"><Setter Property="Background" Value="{DynamicResource GoodBg}"/><Setter Property="TextElement.Foreground" Value="{DynamicResource Good}"/></DataTrigger>
+               <DataTrigger Binding="{Binding Online}" Value="Нет ICMP"><Setter Property="Background" Value="{DynamicResource DangerBg}"/><Setter Property="TextElement.Foreground" Value="{DynamicResource Danger}"/></DataTrigger>
                <DataTrigger Binding="{Binding Online}" Value="Ошибка DNS"><Setter Property="Background" Value="{DynamicResource DangerBg}"/><Setter Property="TextElement.Foreground" Value="{DynamicResource Danger}"/></DataTrigger>
               </Style.Triggers>
              </Style></Border.Style>
@@ -317,10 +309,7 @@
           <DataGridTextColumn Header="IP-адрес" Binding="{Binding Ip}" ElementStyle="{StaticResource Address}" Width="137" MinWidth="137"/>
           <DataGridTextColumn Header="Телефон" Binding="{Binding Phone}" ElementStyle="{StaticResource GridText}" Width="94" MinWidth="74"/>
           <DataGridTextColumn Header="Система" Binding="{Binding Os}" ElementStyle="{StaticResource GridText}" Width="135" MinWidth="90"/>
-          <DataGridTextColumn Header="АИС" Binding="{Binding Version}" ElementStyle="{StaticResource GridText}" Width="123" MinWidth="90"/>
-          <DataGridTextColumn Header="Фиксы" Binding="{Binding Patches}" ElementStyle="{StaticResource GridText}" Width="112" MinWidth="80"/>
-          <DataGridTextColumn Header="Проверка" Binding="{Binding State}" ElementStyle="{StaticResource GridText}" Width="160" MinWidth="112"/>
-          <DataGridTextColumn Header="Оценка" Visibility="Collapsed" SortMemberPath="Rating" Binding="{Binding RatingLabel}" ElementStyle="{StaticResource GridText}" Width="90"/>
+          <DataGridTextColumn Header="Версия АИС" Binding="{Binding Version}" ElementStyle="{StaticResource GridText}" Width="123" MinWidth="90"/>
          </DataGrid.Columns>
         </DataGrid>
         <DataGrid Name="Records" Background="{DynamicResource DeskPanel}" RowBackground="{DynamicResource DeskPanel}" HorizontalGridLinesBrush="{DynamicResource DeskRule}" RowHeight="32" FrozenColumnCount="1" Style="{StaticResource ReportGrid}" Visibility="Collapsed">
@@ -332,7 +321,11 @@
           <DataGridTextColumn Header="Тип" Width="140" Binding="{Binding Type}"/>
           <DataGridTextColumn Header="Компьютер" Width="125" Binding="{Binding Machine}" ElementStyle="{StaticResource ReportText}"/>
           <DataGridTextColumn Header="Домен" Width="120" Binding="{Binding Domain}" ElementStyle="{StaticResource ReportText}"/>
-          <DataGridTextColumn Header="Заметка" Width="2*" Binding="{Binding Memo}" ElementStyle="{StaticResource ReportText}"/>
+          <DataGridTextColumn Header="Связь" Width="128" Binding="{Binding Reachability}">
+           <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock" BasedOn="{StaticResource ReportText}"><Style.Triggers>
+            <DataTrigger Binding="{Binding Reachability}" Value="Нет ICMP"><Setter Property="Foreground" Value="{DynamicResource Danger}"/></DataTrigger>
+           </Style.Triggers></Style></DataGridTextColumn.ElementStyle>
+          </DataGridTextColumn>
          </DataGrid.Columns>
         </DataGrid>
        </Grid>

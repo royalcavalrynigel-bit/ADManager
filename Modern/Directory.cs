@@ -26,17 +26,14 @@ public class Station : System.ComponentModel.INotifyPropertyChanged {
     public string Ip {get;set;}
     public string Online {get;set;}
     public string Version {get;set;}
-    public string Patches {get;set;}
-    public string State {get;set;}
-    public int? Rating {get;set;}
-    public string RatingLabel {get{return Rating.HasValue?Rating+"  "+Ratings.Faces[Rating.Value]:"";}}
-    public string RatingColor {get{return Ratings.Colors[Rating??0];}}
     internal string Person,Login;
-    internal string Users, FixVersion, Error, DnsName, Domain;
-    internal string NoteKey {get{return Domain+"\\"+Name;}}
+    internal string Users, Error, DnsName, Domain;
+    internal string DeviceKey {get{return Domain+"\\"+Name;}}
     internal bool Workstation;
     internal string Target {get{return DirectoryReader.Host(String.IsNullOrWhiteSpace(DnsName)?Name:DnsName);}}
     internal long? Latency;
+    internal string NetworkStamp,AisStamp;
+    internal bool NetworkReused,AisReused;
     public string NetworkHint {
         get { return Latency.HasValue ? "Ответ ICMP за "+Latency+" мс" :
             Online=="Нет ICMP" ? "Нет ответа на ping. Другие службы могут быть доступны." : Online; }
@@ -47,22 +44,10 @@ public class Station : System.ComponentModel.INotifyPropertyChanged {
         return snapshot;
     }
     internal void Apply(Station s) {
-        Login=s.Login;Person=s.Person;Ip=s.Ip; Online=s.Online; Latency=s.Latency; Version=s.Version; Patches=s.Patches;
-        Error=s.Error; FixVersion=s.FixVersion; Phone=s.Phone; Location=s.Location; Notify();
-    }
-    internal string Compare(string version,string fixes) {
-        if (!String.IsNullOrEmpty(Error)) return Error;
-        if (String.IsNullOrWhiteSpace(Version)) return "Нет данных";
-        if (version.Length>0 && Version!=version) return "Другая версия";
-        if (fixes.Length>0) {
-            if (FixVersion!=Version) return "Нет подтверждения";
-            var found=Numbers(Patches);
-            if (Numbers(fixes).Except(found).Any()) return "Не все фиксы";
-        }
-        return version.Length+fixes.Length==0 ? "Без эталона" : "Совпадает";
-    }
-    static string[] Numbers(string list) {
-        return (list??"").Split(new[]{',',' ',';'},StringSplitOptions.RemoveEmptyEntries);
+        NetworkStamp=s.NetworkStamp;AisStamp=s.AisStamp;
+        NetworkReused=s.NetworkReused;AisReused=s.AisReused;
+        Login=s.Login;Person=s.Person;Ip=s.Ip; Online=s.Online; Latency=s.Latency; Version=s.Version;
+        Error=s.Error; Phone=s.Phone; Location=s.Location; Notify();
     }
 }
 
@@ -152,11 +137,13 @@ internal static class DirectoryReader {
         using(var result=query.Get())foreach(ManagementBaseObject row in result)using(row)return (string)row["LocalPath"];
         throw new DirectoryNotFoundException("На этом компьютере не найден локальный профиль владельца.");
     }
-    internal static string Software(Station s) {
+    internal static Reading<string> Software(Station s,bool force) {
         var result=new SortedSet<string>(StringComparer.CurrentCultureIgnoreCase);
-        foreach(var view in new[]{Microsoft.Win32.RegistryView.Registry64,Microsoft.Win32.RegistryView.Registry32})
-            foreach(var entry in Diagnostics.Installed(s,view))result.Add(entry.Key+"    "+entry.Value);
-        return "Программы из реестра компьютера • "+result.Count+"\n\n"+String.Join("\n",result);
+        var readings=new[]{Microsoft.Win32.RegistryView.Registry64,Microsoft.Win32.RegistryView.Registry32}
+            .Select(view=>Diagnostics.Installed(s,view,force)).ToArray();
+        foreach(var entry in readings.SelectMany(x=>x.Value))result.Add(entry.Key+"    "+entry.Value);
+        return new Reading<string>{Time=readings.Min(x=>x.Time),Reused=readings.Any(x=>x.Reused),
+            Value="Программы из реестра компьютера • "+result.Count+"\n\n"+String.Join("\n",result)};
     }
     internal static string Inventory(Station s) {
         var scope=new ManagementScope(@"\\"+s.Target+@"\root\cimv2",new ConnectionOptions{Timeout=TimeSpan.FromSeconds(10)});
@@ -183,8 +170,9 @@ internal static class DirectoryReader {
     // Its permit stays occupied until the OS actually returns.
     static readonly SemaphoreSlim devices=new SemaphoreSlim(10),versions=new SemaphoreSlim(10);
     internal static async Task BoundedProbe(Station pc,bool ais,CancellationToken token,
-        Action<Station> testProbe=null,int deadline=6500,bool networkOnly=false,bool includeAccount=false){
+        Action<Station> testProbe=null,int deadline=6500,bool networkOnly=false,bool includeAccount=false,bool force=false){
         var pool=ais?versions:devices;
+        if(ais&&!token.IsCancellationRequested){pc.Version=pc.Error=pc.AisStamp="";pc.AisReused=false;}
         var copy=pc.Copy();
         if(!await pool.WaitAsync(1200,token)){
             pc.Online="Тайм-аут";pc.Error="Заняты сетевые запросы";pc.Notify();return;
@@ -195,17 +183,14 @@ internal static class DirectoryReader {
                 try{
                     if(ct.IsCancellationRequested)return;
                     if(testProbe!=null){testProbe(copy);return;}
-                    Network(copy);
+                    CachedNetwork(copy,force||networkOnly,ct);
                     if(ct.IsCancellationRequested||networkOnly)return;
                     if(ais){
-                        if(!CanReadAis(copy,SmbAvailable)){
-                            copy.Version=copy.Patches=copy.FixVersion="";
-                            copy.Error=copy.Ip==""?"Ошибка DNS":"SMB недоступен";return;
-                        }
-                        if(!ct.IsCancellationRequested)ReadAis(copy);
+                        CachedAis(copy,force,true,ct);
+                        if(!String.IsNullOrEmpty(copy.Error))return;
                     }
                     if((!ais||includeAccount)&&!ct.IsCancellationRequested){
-                        try{copy.Phone=Account(copy,false);}catch{copy.Phone="Ошибка AD";}
+                        try{CachedContact(copy,force,ct);}catch{copy.Phone="Ошибка AD";}
                     }
                 }catch(Exception ex){copy.Online="Ошибка";copy.Error=ex.Message;}
                 finally{pool.Release();}
@@ -219,6 +204,35 @@ internal static class DirectoryReader {
                 pc.Error="Истекло время ожидания";pc.Online="Тайм-аут";pc.Latency=null;pc.Notify();
             }
         }
+    }
+    internal static void CachedContact(Station pc,bool force,CancellationToken token){
+        var result=SessionCache.Shared.Read(pc,"contact\0"+pc.Users+"\0"+pc.Owner+"\0"+pc.Location,10,force,()=>{
+            var data=pc.Copy();
+            data.Phone=Account(data,false);
+            return data;
+        },data=>!token.IsCancellationRequested&&!String.IsNullOrWhiteSpace(data.Login));
+        pc.Login=result.Value.Login;pc.Person=result.Value.Person;
+        pc.Phone=result.Value.Phone;pc.Location=result.Value.Location;
+    }
+    internal static void CachedNetwork(Station pc,bool force,CancellationToken token){
+        var result=SessionCache.Shared.Read(pc,"network",10,force,()=>{
+            var data=pc.Copy();Network(data);return data;
+        },data=>!token.IsCancellationRequested&&data.Online=="В сети");
+        pc.Online=result.Value.Online;pc.Ip=result.Value.Ip;pc.Latency=result.Value.Latency;
+        pc.NetworkStamp=result.Stamp;pc.NetworkReused=result.Reused;
+    }
+    internal static void CachedAis(Station pc,bool force,bool checkPort,CancellationToken token){
+        var result=SessionCache.Shared.Read(pc,"ais",30,force,()=>{
+            var data=pc.Copy();
+            if(checkPort&&!CanReadAis(data,SmbAvailable)){
+                data.Version="";
+                data.Error=String.IsNullOrEmpty(data.Ip)?"Ошибка DNS":"SMB недоступен (445)";
+            }else if(!token.IsCancellationRequested)ReadAis(data);
+            else throw new OperationCanceledException(token);
+            return data;
+        },data=>!token.IsCancellationRequested&&String.IsNullOrEmpty(data.Error)&&!String.IsNullOrWhiteSpace(data.Version));
+        pc.Version=result.Value.Version;pc.Error=result.Value.Error;
+        pc.AisStamp=result.Stamp;pc.AisReused=result.Reused;
     }
     internal static bool CanReadAis(Station pc,Func<string,bool> reachable){
         return !String.IsNullOrEmpty(pc.Ip)&&reachable(pc.Ip);
@@ -253,18 +267,18 @@ internal static class DirectoryReader {
     }
     internal static void ReadAis(Station s){
         Host(s.Target);
-        s.Version=s.Patches=s.FixVersion=s.Error="";
+        s.Version=s.Error="";
         string folder=@"\\"+s.Target+@"\C$\Program Files (x86)\Ais3Prom\";
         try {
-            var xml=XDocument.Load(folder+@"configurations\master.vars.xml");
-            s.Version=xml.Descendants("var").Where(v=>(string)v.Attribute("name")=="CSC.Client.Version").Select(v=>v.Value.Trim()).FirstOrDefault();
+            var settings=new System.Xml.XmlReaderSettings{
+                DtdProcessing=System.Xml.DtdProcessing.Prohibit,XmlResolver=null,MaxCharactersInDocument=4194304
+            };
+            using(var file=File.OpenRead(folder+@"configurations\master.vars.xml"))
+            using(var reader=System.Xml.XmlReader.Create(file,settings)){
+                var xml=XDocument.Load(reader);
+                s.Version=xml.Descendants("var").Where(v=>(string)v.Attribute("name")=="CSC.Client.Version").Select(v=>v.Value.Trim()).FirstOrDefault();
+            }
             if(String.IsNullOrEmpty(s.Version)) s.Error="Нет версии";
-            try {
-                foreach(string line in File.ReadLines(folder+"FixBuilder.Info.conf",System.Text.Encoding.GetEncoding(1251))) {
-                    if(line.StartsWith("version=",StringComparison.OrdinalIgnoreCase)) s.FixVersion=line.Substring(8).Trim();
-                    if(line.StartsWith("Installed_fix=",StringComparison.OrdinalIgnoreCase)) s.Patches=line.Substring(14).Trim();
-                }
-            } catch(FileNotFoundException) { s.Patches="Нет отчёта"; }
         } catch(UnauthorizedAccessException) { s.Error="Нет доступа"; }
           catch(FileNotFoundException) { s.Error="Нет файла"; }
           catch(DirectoryNotFoundException) { s.Error="Нет каталога"; }

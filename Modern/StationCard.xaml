@@ -6,7 +6,6 @@
     <Image Source="{StaticResource Glyph.Monitor}" Width="27" Height="27" Margin="0" VerticalAlignment="Center" IsHitTestVisible="False"/>
    </Border>
    <Button Name="Refresh" ContentTemplate="{StaticResource Action.Refresh}" DockPanel.Dock="Right" Content="Обновить" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" VerticalAlignment="Center"/>
-   <Button Name="PCNotes" ContentTemplate="{StaticResource Action.Note}" DockPanel.Dock="Right" Content="Заметки" Style="{StaticResource Quiet}" VerticalAlignment="Center"/>
    <Button Name="Copy" ContentTemplate="{StaticResource Action.Copy}" DockPanel.Dock="Right" Content="Сводка для заявки" Style="{StaticResource Quiet}" ToolTip="Копировать техническую сводку без ФИО, логина и групп AD" VerticalAlignment="Center"/>
    <StackPanel><TextBlock Name="Hostname" FontSize="24" FontWeight="SemiBold"/><TextBlock Name="Person" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,4,0,0"/></StackPanel>
   </DockPanel>
@@ -67,7 +66,6 @@
          <TextBlock Style="{StaticResource Heading}" Text="Сеть и АИС"/>
          <TextBlock Style="{StaticResource Caption}" Text="Адрес и отклик" Margin="0,15,0,2"/><TextBlock Name="Network" TextWrapping="Wrap"/>
          <TextBlock Style="{StaticResource Caption}" Text="Версия клиента" Margin="0,15,0,2"/><TextBlock Name="VersionLabel" TextWrapping="Wrap"/>
-         <TextBlock Style="{StaticResource Caption}" Text="Отчёт FixBuilder" Margin="0,15,0,2"/><TextBlock Name="FixLabel" TextWrapping="Wrap"/>
         </StackPanel>
        </Grid>
       </StackPanel>
@@ -124,7 +122,7 @@
            <TextBlock Text="{Binding Driver}" Foreground="{DynamicResource Muted}" FontSize="11" Style="{StaticResource ReportText}"/>
           </StackPanel></DataTemplate></DataGridTemplateColumn.CellTemplate>
          </DataGridTemplateColumn>
-         <DataGridTextColumn Header="IP или порт" Binding="{Binding Endpoint}" Width="*" ElementStyle="{StaticResource ReportText}"/>
+         <DataGridTextColumn Header="IP-адрес" Binding="{Binding Endpoint}" Width="*" ElementStyle="{StaticResource ReportText}"/>
         </DataGrid.Columns>
        </DataGrid>
        <TextBlock Name="QueueHint" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,6"/>
@@ -132,7 +130,16 @@
        </Grid>
       </StackPanel>
      </ScrollViewer>
-     <TextBox Name="Info" IsReadOnly="True" Visibility="Collapsed" BorderThickness="0" FontSize="14" TextBlock.LineHeight="24" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+     <DataGrid Name="Info" Style="{StaticResource ReportGrid}" Visibility="Collapsed" SelectionUnit="CellOrRowHeader" RowHeight="NaN" ClipboardCopyMode="ExcludeHeader">
+      <DataGrid.Columns>
+       <DataGridTextColumn Header="Параметр" Width="2*" Binding="{Binding Key}">
+        <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="Foreground" Value="{DynamicResource Accent}"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Margin" Value="10,8"/><Setter Property="TextWrapping" Value="Wrap"/></Style></DataGridTextColumn.ElementStyle>
+       </DataGridTextColumn>
+       <DataGridTextColumn Header="Значение" Width="3*" Binding="{Binding Value}">
+        <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock"><Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="Margin" Value="10,8"/><Setter Property="TextWrapping" Value="Wrap"/></Style></DataGridTextColumn.ElementStyle>
+       </DataGridTextColumn>
+      </DataGrid.Columns>
+     </DataGrid>
     </Grid>
    </DockPanel>
   </Border>

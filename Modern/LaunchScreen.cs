@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.Threading.Tasks;
 using System.Windows;
@@ -37,7 +37,7 @@ public partial class LaunchScreen : Window {
             await Task.WhenAny(skip.Task,Task.Delay(remaining));
             if(!IsVisible)return;
             Application.Current.MainWindow=main;
-            Application.Current.ShutdownMode=ShutdownMode.OnLastWindowClose;
+            Application.Current.ShutdownMode=ShutdownMode.OnMainWindowClose;
             main.Show();
             Close();
         }catch(Exception ex){

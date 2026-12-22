@@ -44,9 +44,11 @@ public sealed class PrinterGroup {
             .OrderByDescending(g=>g.Count()).ThenBy(g=>g.Key).ToList();
         int known=rooms.Sum(g=>g.Count());
         bool majority=known>0&&rooms[0].Count()*2>known;
-        Room=majority?rooms[0].Key.Split(',').Last().Trim():"—";
-        Estimate=known==0?"Нет данных":majority?rooms[0].Count()+" из "+known:"Нет большинства";
-        RoomHint=(majority?"По ПК • "+rooms[0].Key+"   ·   ":"")+Estimate+
+        var numbers=rooms.Select(g=>g.Key.Split(',').Last().Trim()).ToList();
+        Room=known==0?"Не указан":majority?numbers[0]:String.Join(" / ",
+            numbers.Distinct().Count()==numbers.Count?numbers:rooms.Select(g=>g.Key).ToList());
+        Estimate=known==0?"Нет данных":majority?rooms[0].Count()+" из "+known:"Кабинетов: "+rooms.Count;
+        RoomHint=(known==0?"Кабинет неизвестен": "По ПК • "+String.Join("   ·   ",rooms.Select(g=>g.Key+" ("+g.Count()+")")))+
             (known<Count?"   ·   Без кабинета "+(Count-known):"");
         if(!String.IsNullOrWhiteSpace(Info.Room)){
             Room=Info.Room;RoomHint="Вручную • "+Room+"   /   "+RoomHint;
@@ -55,19 +57,30 @@ public sealed class PrinterGroup {
     }
     internal static List<PrinterGroup> Group(IEnumerable<PrintReport> results,PrinterBook book=null){
         var map=new Dictionary<string,PrinterGroup>(StringComparer.OrdinalIgnoreCase);
-        foreach(var g in results.SelectMany(r=>r.Items).GroupBy(q=>q.Key,StringComparer.OrdinalIgnoreCase)){
+        var queues=results.SelectMany(r=>r.Items).ToList();
+        var shares=queues.Where(q=>q.Share!=""&&q.Endpoint!="").GroupBy(q=>q.Share,StringComparer.OrdinalIgnoreCase)
+            .Where(g=>g.Select(q=>q.Endpoint).Distinct().Count()==1)
+            .ToDictionary(g=>g.Key,g=>g.First().Key,StringComparer.OrdinalIgnoreCase);
+        foreach(var g in queues.GroupBy(q=>q.Key.StartsWith("share:")&&shares.ContainsKey(q.Share)?shares[q.Share]:q.Key,StringComparer.OrdinalIgnoreCase)){
             var items=g.OrderBy(i=>i.PC.Name).ThenBy(i=>i.Name).ToList();
-            var endpoint=items[0].Endpoint;
+            var endpoint=items.Select(i=>i.Endpoint).FirstOrDefault(s=>s!="")??"";
             map[g.Key]=new PrinterGroup{Key=g.Key,Items=items,Endpoint=endpoint,Info=new DeviceInfo{Key=g.Key,Endpoint=endpoint}};
         }
         if(book!=null)foreach(var info in book.Devices){
             PrinterGroup group;
             if(!map.TryGetValue(info.Key,out group))
-                map[info.Key]=group=new PrinterGroup{Key=info.Key,Endpoint=info.Endpoint,Items=new List<PrintQueueInfo>()};
+                map[info.Key]=group=new PrinterGroup{Key=info.Key,Endpoint=PrintQueueInfo.Literal(info.Endpoint),Items=new List<PrintQueueInfo>()};
             group.Info=info;
         }
         foreach(var group in map.Values)group.Describe(book);
         return map.Values.OrderByDescending(g=>g.Count).ThenBy(g=>g.Name).ToList();
+    }
+    internal IEnumerable<PrintQueueInfo> ByComputer(){
+        return Items.GroupBy(i=>i.PC.Name,StringComparer.OrdinalIgnoreCase).Select(g=>new PrintQueueInfo{
+            PC=g.First().PC,Name=String.Join(", ",g.Select(q=>q.Name).Distinct()),
+            Driver=String.Join(", ",g.Select(q=>q.Driver).Distinct()),Address=Endpoint,
+            Seen=g.First().Seen,Cached=g.All(q=>q.Cached)
+        });
     }
     internal bool Matches(string term){
         return String.Join(" ",Name,Endpoint,Model,Room,Toner,Info.Memo).IndexOf(term,StringComparison.OrdinalIgnoreCase)>=0||

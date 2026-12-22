@@ -8,10 +8,17 @@
   <StackPanel>
    <DockPanel>
     <Button Name="Cancel" Content="Отменить" DockPanel.Dock="Right" IsEnabled="False"/>
-    <Button Name="Send" ContentTemplate="{StaticResource Action.Move}" Content="На удалённый ПК   →" DockPanel.Dock="Left" Background="#355BE8" Foreground="White" Padding="18,10"/>
-    <Button Name="Receive" ContentTemplate="{StaticResource Action.Move}" Content="←   На мой ПК" DockPanel.Dock="Left" Background="#087D71" Foreground="White" Padding="18,10"/>
-    <TextBlock Name="Message" VerticalAlignment="Center" TextWrapping="Wrap" Margin="14,0" Text="Выделите файлы или папки и выберите направление. F5 копирует из активной панели."/>
+    <TextBlock Name="SourceLabel" VerticalAlignment="Center" FontWeight="SemiBold" DockPanel.Dock="Left" Margin="4,0,20,0"/>
+    <TextBlock Name="Message" VerticalAlignment="Center" TextWrapping="Wrap" Text="Выделите объекты в исходной панели. F5 копирует их в соседнюю папку."/>
    </DockPanel>
+   <WrapPanel Margin="0,8,0,0">
+    <Button Name="ViewButton" ContentTemplate="{StaticResource Action.Info}" Content="F3 Просмотр" ToolTip="Начало текстового файла, до 64 тыс. символов"/>
+    <Button Name="EditButton" ContentTemplate="{StaticResource Action.Edit}" Content="F4 Правка" ToolTip="Открыть файл в Блокноте"/>
+    <Button Name="CopyButton" ContentTemplate="{StaticResource Action.Copy}" Content="F5 Копировать" Style="{StaticResource Primary}"/>
+    <Button Name="MoveButton" ContentTemplate="{StaticResource Action.Move}" Content="F6 Переместить" ToolTip="Один файл в соседнюю панель без замены"/>
+    <Button Name="CreateButton" ContentTemplate="{StaticResource Action.Folder}" Content="F7 Папка"/>
+    <Button Name="DeleteButton" ContentTemplate="{StaticResource Action.Delete}" Content="F8 Удалить" ToolTip="Один файл или пустая папка без корзины"/>
+   </WrapPanel>
    <ProgressBar Name="Bar" Height="4" Margin="3,10,3,0" Foreground="#355BE8" Background="{DynamicResource Stripe}" BorderThickness="0"/>
   </StackPanel>
  </Border>

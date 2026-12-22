@@ -23,14 +23,29 @@ public partial class Printers {
     }
 }
 public partial class Shell {
+    internal async Task TestAvailability(){
+        var pc=new Station{Name="PC-01",Domain="office.example",Version="1"};
+        computers.Rows.Add(pc);
+        aisScan.Rows.Add(pc.Copy());
+        int calls=0;
+        await RefreshAvailability(s=>{Interlocked.Increment(ref calls);s.Online="Нет ICMP";s.Version="";});
+        Smoke.Check(calls==1&&pc.Online=="Нет ICMP"&&aisScan.Rows[0].Online==pc.Online&&pc.Version=="1","Automatic ICMP deduplication and AIS preservation");
+    }
     internal void DemoUser(){
         Identity.Text=@"DEMO\admin";
         DomainName.Text="office.example";
         Office.Text="6194";
         Kind.SelectedIndex=2;
-        records.Add(new DirectoryRow{Name="Анна Соколова",Login="asokolova",Description="Сектор поддержки",State="Активна"});
+        records.Add(new DirectoryRow{Name="Анна Соколова",Login="asokolova",Role="Инженер",Department="Поддержка",Description="Сектор поддержки",State="Активна"});
         loaded=true;Filter();
         Status.Text="Демонстрационные данные";
+        AddSearchField();AddSearchField();
+        var first=((StackPanel)Fields.Children[0]).Children;
+        var second=((StackPanel)Fields.Children[1]).Children;
+        ((ComboBox)first[0]).SelectedIndex=12;((TextBox)first[1]).Text="инженер";
+        ((ComboBox)second[0]).SelectedIndex=13;((TextBox)second[1]).Text="другой";
+        Smoke.Check(Records.Items.Count==0,"Conditions intersect");
+        ((TextBox)second[1]).Text="поддержка";
         Smoke.Check(ResultTables.Visibility==Visibility.Visible&&Records.Items.Count==1&&Export.IsEnabled,"Directory rows and actions");
     }
     internal void FirstRun(bool withDomain){
@@ -39,9 +54,9 @@ public partial class Shell {
         DomainName.Text=withDomain?scope.Domain:"Не настроен";
         Office.Text="";
         InvalidateScope();
-        Smoke.Check(nextStep==(withDomain?NextStep.Office:NextStep.Settings)&&
+        Smoke.Check(nextStep==(withDomain?(Office.IsReadOnly?NextStep.Refresh:NextStep.Office):NextStep.Settings)&&
             EmptyAction.Visibility==Visibility.Visible&&SidePanel.Visibility==Visibility.Collapsed&&
-            Grid.GetColumnSpan(ResultPanel)==3&&!Export.IsEnabled&&!Refresh.IsEnabled,"First step matches directory configuration");
+            Grid.GetColumnSpan(ResultPanel)==3&&!Export.IsEnabled&&Refresh.IsEnabled==(withDomain&&Office.IsReadOnly),"First step matches directory configuration");
     }
     internal void DirectoryStates(){
         FirstRun(true);
@@ -54,14 +69,13 @@ public partial class Shell {
             Domain="office.example",Name="WS-"+i.ToString("0000"),Location=(200+i).ToString(),
             Owner=i%2==0?"Регистрация документов":"Отдел кадров",Ip="192.0.2."+i,
             Os="Windows 11 Pro",Phone="21-"+(20+i),Online=i%5==0?"Нет ICMP":"В сети",
-            Version=i%4==0?"3.1.19":"3.1.20",Patches="12, 13, 14"
+            Version=i%4==0?"3.1.19":"3.1.20"
         }).ToList();
         Filter();
         ShowOffline.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Smoke.Check(Table.Items.Count==3,"Filter unreachable devices");
         ShowAll.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        foreach(int i in new[]{0,2})favorites[rows[i].NoteKey]=PCNote.From(rows[i]);
-        Target.Text="3.1.20";Fixes.Text="12, 13, 14";
+        foreach(int i in new[]{0,2})favorites[rows[i].DeviceKey]=FavoriteEntry.From(rows[i]);
         Status.Text="Демонстрационные данные";
     }
     internal void EdgeCases(){
@@ -97,7 +111,7 @@ public partial class Shell {
         }).ToList();
         loaded=true;Filter();
         var chosenDomain=rows[1].Domain;
-        var entry=PCNote.From(rows[1]);
+        var entry=FavoriteEntry.From(rows[1]);
         entry.Starred(true);
         Mode(false,true);
         Search.Text=entry.Computer;
@@ -122,32 +136,15 @@ public partial class Shell {
         ClearSearch.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Smoke.Check(Table.Items.Count==200&&Search.Text=="","Clear search");
         Table.SelectedIndex=190;
-        var beforeNotes=Selected;
-        NotesButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Search.Text="PC-01";
-        Machines.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Smoke.Check(Selected==beforeNotes&&Table.Items.Count==200&&Search.Text=="","Notes preserve device context");
         if(filtered)Search.Text="Бухгалтерия";
         Table.SelectedIndex=filtered?0:1;
         Status.Text="Демонстрационные данные";
     }
     internal void PreviewMonitor(){aisScan.Rows=rows.Select(pc=>pc.Copy()).ToList();aisScan.Loaded=true;Mode(true,false);}
-    internal void TestUserNote(){
-        EditEntry(Active);
-        Smoke.Check(NotesView.Editing&&NotesView.Host.Text=="asokolova","Inline user editor");
-        NotesView.Draft.Text="Проверка пользователя";
-        NotesView.Save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Smoke.Check(PCNote.All().Single(n=>n.User).Text=="Проверка пользователя","User note saved");
-        NavigateDirectory(false,true);
-        Search.Text="asokolova";
-        Smoke.Check(Records.Items.Count==1&&CsvSnapshot()[1].Contains("Проверка пользователя"),"Offline user favorite");
-        PCNote.All().Single(n=>n.User).Delete();
-        PCNote.Favorites().Single(n=>n.User).Starred(false);
-    }
     internal void ToggleUser(){
         var menu=QuickMenu(Active);
         Smoke.Check(((MenuItem)menu.Items[0]).IsEnabled,"User network action");
-        ((MenuItem)((MenuItem)menu.Items[2]).Items[1]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        ((MenuItem)menu.Items[4]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
     }
     internal void DemoUsers(List<DirectoryRow> people){
         records=people;loaded=true;Filter();Records.SelectedIndex=0;
@@ -158,6 +155,7 @@ public partial class Shell {
         computers.Source=new System.Threading.CancellationTokenSource();
         computers.Finished=1;
         Monitor.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Smoke.Check(Table.Columns.Count==8&&Table.Columns[7].Visibility==Visibility.Visible&&CsvSnapshot()[0].EndsWith("Версия АИС"),"AIS version only");
         Smoke.Check(monitor&&scan==null&&rows.Count==0&&RefreshLabel.Text=="Проверка","AIS opens idle");
         aisScan.Source=new System.Threading.CancellationTokenSource();
         aisScan.Rows=original.Select(pc=>pc.Copy()).ToList();aisScan.Loaded=true;
@@ -185,17 +183,12 @@ public partial class Shell {
         Office.Text="6194";
         rows=samples;loaded=true;
         PrintersButton.IsEnabled=true;
-        Search.Text="НеАдЕкВаТнАя";
-        Smoke.Check(Table.Items.Count==1,"Поиск по заметке в главной таблице");
+        Search.Text="pC-02";
+        Smoke.Check(Table.Items.Count==1,"Поиск ПК без учёта регистра");
         Search.Clear();Filter();Table.SelectedIndex=0;
         TestSwitch();
-        var menu=QuickMenu(PCNote.From(samples[1]));
-        var rating=(MenuItem)menu.Items[3];
-        ((MenuItem)rating.Items[4]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-        Smoke.Check(samples[1].Rating==5&&Selected==samples[0]&&Ratings.Load()[samples[1].NoteKey]==5,"Rating menu targets clicked row");
-        ((MenuItem)rating.Items[6]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-        Smoke.Check(samples[1].Rating==null&&Ratings.Load().Count==0,"Reset rating");
-        Smoke.Check(Table.Columns.Last().Visibility==Visibility.Collapsed,"Rating hidden after reset");
+        var menu=QuickMenu(FavoriteEntry.From(samples[1]));
+        Smoke.Check(menu.Items.Count==5&&((MenuItem)menu.Items[2]).IsEnabled&&((MenuItem)menu.Items[3]).IsEnabled,"IP and host copy actions");
         Status.Text="Демонстрационные данные";
     }
 }
@@ -219,8 +212,6 @@ internal class Smoke {
         var shell=win as Shell;
         if(shell!=null){
             var chrome=System.Windows.Shell.WindowChrome.GetWindowChrome(shell);
-            Check(shell.NewNote.Visibility==shell.NotesView.Visibility&&shell.NotesStatus.Visibility==shell.NotesView.Visibility,
-                "Note actions and status only appear in Notes");
             Check(!shell.Table.CanUserReorderColumns&&!shell.Records.CanUserReorderColumns&&shell.Table.CanUserSortColumns&&shell.Table.CanUserResizeColumns,"Fixed column order, sorting and sizing enabled");
             Check(chrome!=null&&chrome.CaptionHeight>0&&shell.WindowHeader.TranslatePoint(new Point(),panel).Y==0,"Integrated caption");
             Check(shell.Builder.TranslatePoint(new Point(shell.Builder.ActualWidth,0),panel).X<=shell.Theme.TranslatePoint(new Point(),panel).X,
@@ -230,10 +221,11 @@ internal class Smoke {
                     button.TranslatePoint(new Point(button.ActualWidth,0),panel).X<=width,"Interactive caption "+button.Name);
             if(shell.BuilderHost.Visibility==Visibility.Visible){
                 var builder=(BuilderView)shell.BuilderHost.Content;
-                Check(shell.DirectoryAndNotes.Visibility==Visibility.Collapsed&&builder.List.ActualHeight>=90&&
+                Check(shell.DirectoryPanel.Visibility==Visibility.Collapsed&&builder.List.ActualHeight>=90&&
                     builder.Report.ActualHeight>=100&&builder.Create.ActualWidth>=110,"FixBuilder fits "+width);
             }else{
-                double center=shell.SearchFrame.TranslatePoint(new Point(shell.SearchFrame.ActualWidth/2,0),panel).X;
+                var searchPanel=(FrameworkElement)shell.SearchFrame.Parent;
+                double center=searchPanel.TranslatePoint(new Point(searchPanel.ActualWidth/2,0),panel).X;
                 Check(Math.Abs(center-width/2.0)<=2,"Centered search "+width);
                 Check(shell.Search.CaretBrush==Application.Current.Resources["Accent"],"Adaptive search caret");
                 Check(SystemParameters.HighContrast||shell.Search.ForceCursor&&shell.Search.Cursor!=null,"Search pointer");
@@ -243,7 +235,6 @@ internal class Smoke {
                 }
                 if(shell.DirectoryView.Visibility==Visibility.Visible)
                     Check(shell.Office.ActualWidth<=144&&shell.Kind.ActualWidth<=212&&shell.Refresh.ActualWidth>=120,"Scope controls");
-                else Check(shell.NotesView.ActualWidth>900&&shell.NewNote.IsVisible==shell.Search.IsVisible&&shell.NewNote.ActualWidth>90,"Integrated notes toolbar");
             }
         }
         var printers=win as Printers;
@@ -318,8 +309,8 @@ internal class Smoke {
             Complete(view.DiscoverFolders());
             Check(view.SelectedFixes.Items.Cast<int>().SequenceEqual(new[]{2,3,10}),"Keep selection on rediscovery");
             var job=view.Run(false);
-            Click(shell.NotesButton);
-            Check(shell.NotesView.Visibility==Visibility.Visible&&shell.BuilderHost.Visibility==Visibility.Collapsed,"Notes during validation");
+            Click(shell.Machines);
+            Check(shell.DirectoryView.Visibility==Visibility.Visible&&shell.BuilderHost.Visibility==Visibility.Collapsed,"Directory during validation");
             Complete(job);
             Click(shell.Builder);
             Check(view==shell.BuilderHost.Content&&view.Delay.Text=="45"&&view.Duration.Text=="20"&&!view.Busy,"Reuse builder");
@@ -353,7 +344,25 @@ internal class Smoke {
             try{
                 Desktop.Utils=Path.Combine(folder,"empty-utils");
                 Complete(view.Run(true));
-                Check(view.Report.Text.Contains("7zS.sfx")&&!view.Busy,"Missing tools block packaging only");
+                Check(view.Report.Text.Contains("7zS.sfx")&&view.Report.Text.Contains(Desktop.Utils)&&view.ChooseZip.Visibility==Visibility.Visible&&!view.Busy,"Missing tools show path and recovery");
+                var testFolder=Path.Combine(Desktop.Utils,"7z");
+                Directory.CreateDirectory(testFolder);
+                File.WriteAllText(Path.Combine(testFolder,"7z.exe"),"placeholder");
+                try{Package.CheckTools(testFolder);throw new Exception("Incomplete kit accepted");}
+                catch(FileNotFoundException ex){Check(!ex.Message.Contains("7z.exe")&&ex.Message.Contains("7z.dll")&&ex.Message.Contains("7zS.sfx"),"Exact missing components");}
+                var home=Desktop.Home;
+                try{
+                    Desktop.Home=Directory.GetParent(builderUtils.TrimEnd('\\')).Parent.FullName;
+                    var fallback=new Package();
+                    fallback.RequireTools();
+                    Check(fallback.ToolFolder==Path.Combine(Desktop.Home,@"data\utils\7z"),"Bundled 7-Zip fallback");
+                }finally{Desktop.Home=home;}
+                Desktop.Save("FixBuilderTools",Path.Combine(builderUtils,"7z"));
+                try{
+                    var manual=new Package();
+                    manual.RequireTools();
+                    Check(manual.ToolFolder==Desktop.Get("FixBuilderTools"),"Selected 7-Zip folder");
+                }finally{Desktop.Save("FixBuilderTools","");}
             }finally{Desktop.Utils=savedUtils;}
             var oldConfig=Desktop.Config;
             var oldUtils=Desktop.Utils;
@@ -426,18 +435,6 @@ internal class Smoke {
             }
         }finally{SynchronizationContext.SetSynchronizationContext(previous);}
     }
-    static void ZipTest(){
-        var folder=Directory.CreateDirectory("obj/Smoke/"+Guid.NewGuid().ToString("N"));
-        var archive=Path.Combine(folder.FullName,"invalid.zip");
-        using(var zip=ZipFile.Open(archive,ZipArchiveMode.Create))zip.CreateEntry("../bad.cab");
-        bool rejected=false;
-        try{Rsat.Extract(archive,Path.Combine(folder.FullName,"test"));}catch(InvalidDataException){rejected=true;}
-        Check(rejected&&!File.Exists(Path.Combine(folder.FullName,"bad.cab")),"ZIP path");
-        string valid=Path.Combine(folder.FullName,"test.zip");
-        using(var zip=ZipFile.Open(valid,ZipArchiveMode.Create))zip.CreateEntry("FoD/Microsoft-Windows-ActiveDirectory-DS-LDS-Tools-FoD-Package~demo.cab");
-        Check(Rsat.Extract(valid,folder.FullName)==Path.Combine(folder.FullName,"FoD"),"FoD source");
-        folder.Delete(true);
-    }
     static void DeclinePrompt(MenuItem item,string title){
         bool shown=false;
         Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,new Action(()=>{
@@ -455,7 +452,6 @@ internal class Smoke {
         var groups=new[]{
             "Компьютер|Ping:Пинг|Connect:Подключиться|Files:Файлообменник|Heart:Карточка и диагностика|Power:Перезагрузить ПК…",
             "Рабочие места и журнал|Refresh:Обновить|Csv:Экспорт CSV|Printer:Принтеры|NewLog:New Log|Delete:Clear",
-            "Заметки|NewNote:Новая заметка|Edit:Изменить|Copy:Копировать|Save:Сохранить|Delete:Удалить",
             "Файлообменник|Drive:Диски|Star:Быстрый доступ|NewFolder:Создать папку|Move:Переместить|Folder:Обзор…",
             "Карточка ПК|Grid:Обзор|User:Пользователь AD|Chip:Оборудование|Box:Программы|Info:Дополнительная информация",
             "FixBuilder|Clock:История сборок|Find:Найти|All:Выбрать все|None:Снять выбор|Box:Создать EXE"};
@@ -471,7 +467,7 @@ internal class Smoke {
                 row.Children.Add(icon);
                 row.Children.Add(new TextBlock{Text=pair[1],FontSize=18,Margin=new Thickness(10,0,0,0)});
                 var b=new Button{Content=row,HorizontalContentAlignment=HorizontalAlignment.Left,Height=50,Margin=new Thickness(0,5,0,5),Padding=new Thickness(16,5,8,5)};
-                if(new[]{"Connect","NewNote","Save"}.Contains(pair[0])||pair[1]=="Создать EXE")b.Style=(Style)Application.Current.FindResource("Primary");
+                if(new[]{"Connect","Save"}.Contains(pair[0])||pair[1]=="Создать EXE")b.Style=(Style)Application.Current.FindResource("Primary");
                 if(pair[0]=="Power")b.Style=(Style)Application.Current.FindResource("RestartButton");
                 if(pair[0]=="Heart"||pair[0]=="Grid"||pair[0]=="NewLog")b.Style=(Style)Application.Current.FindResource("Nav");
                 b.Tag="active";
@@ -505,7 +501,7 @@ internal class Smoke {
             Check(!menu.IsOpen,"Escape closes tools menu");
             if(Desktop.Get("PhoneUrl")=="")DeclinePrompt(shell.Book,"Телефонный справочник");
             if(!File.Exists(Path.Combine(Environment.SystemDirectory,"dsa.msc")))DeclinePrompt(shell.DirectoryTools,"Active Directory");
-            Check(shell.Phones.IsEnabled==Desktop.HasClassic,"IP telephone dependency");
+            Check(shell.Phones.IsEnabled,"IP telephone dependency");
             Check(entries.Select(x=>x.Header.ToString()).SequenceEqual(new[]{"Журнал действий","Архив действий","Журнал пинга","Телефонный справочник","IP-телефония","Active Directory"}),"Tools order");
             foreach(var item in entries.Take(3)){
                 item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
@@ -519,10 +515,7 @@ internal class Smoke {
         Check(files.RightPath.Template.FindName("PART_EditableTextBox",files.RightPath)!=null,"Editable themed path "+theme);
         var prefs=new PreferencesWindow();
         prefs.SelectSection("book");
-        Check(prefs.ConnectionPage.Visibility==Visibility.Visible,"Phone book settings");
-        prefs.SelectSection("rsat");
-        Check(prefs.ToolsPage.Visibility==Visibility.Visible&&prefs.TargetPC.Text==""&&!prefs.Offline.IsChecked.GetValueOrDefault(),"RSAT requires explicit selection");
-        Render(prefs,"Rsat"+theme,850,682);
+        Check(prefs.DirectoryPage.Visibility==Visibility.Visible,"Phone book settings");
         Render(new BuilderWindow(),"BuilderWindow"+theme,890,710);
     }
     static void TestSettings(){
@@ -538,26 +531,23 @@ internal class Smoke {
         Check(!Desktop.ValidUrl("file:///C:/test")&&!Desktop.ValidUrl("")&&Desktop.ValidUrl("https://office.example/book"),"Phone link validation");
         Desktop.Save("PhoneUrl","https://office.example/book");
         Desktop.LoadSettings(path,local);
+        var profile=DirectoryScope.Profile("second.example");
+        Check(profile.Suffix("")=="DC=second,DC=example","Direct domain path");
+        profile.Branches="Dept/Workstations|pc\nCN=Users|user";profile.Remember();
+        Check(DirectoryScope.Profile("SECOND.example").Branches==profile.Branches&&DirectoryScope.Current().Domain=="office.example","Independent domain profiles");
         Check(Desktop.Get("PhoneUrl")=="https://office.example/book","Persistent phone URL");
     }
     static void TestMergedData(){
         var path=LocalDb.FilePath;
         LocalDb.FilePath=Path.ChangeExtension(path,"merge.sqlite3");
         try{
-            using(var db=new LocalDb()){
-                db.Query("INSERT INTO notes VALUES('a','office.example','PC','Первая','2020')");
-                db.Query("INSERT INTO notes VALUES('b','office.example','PC','Вторая','2021')");
-                db.Query("INSERT INTO favorites VALUES(?,?,?,?,?,?,?,?,?)",@"OFFICE.EXAMPLE\PC","office.example","PC","","","","2021\nВторая\n\n2020\nПервая","0","2022");
-                db.Query("INSERT INTO favorites VALUES(?,?,?,?,?,?,?,?,?)",@"OFFICE.EXAMPLE\PC2","office.example","PC2","","","","Из прошлой версии","0","2023");
-            }
-            PCNote.Migrate("",@"Later,other.example\PC");
-            Check(!PCNote.Favorites().Any(n=>n.Computer=="Later"),"Defer stars without domain");
-            PCNote.Migrate("office.example",@"Later,other.example\PC");
-            Check(PCNote.Favorites().Count==4&&PCNote.Favorites().Any(n=>n.Domain=="other.example"&&n.Computer=="PC"),"Mixed star formats");
-            Check(PCNote.All().Count==3&&PCNote.All().Any(n=>n.Text=="Из прошлой версии"),"Import old favorite without duplicating separate notes");
-            PCNote.Favorites().Single(n=>n.Computer=="Later").Starred(false);
-            PCNote.Migrate("office.example",@"Later,other.example\PC");
-            Check(PCNote.Favorites().Count==3&&PCNote.All().Count==3,"One-time migration");
+            FavoriteEntry.Migrate("",@"Later,other.example\PC");
+            Check(!FavoriteEntry.Favorites().Any(n=>n.Computer=="Later"),"Defer stars without domain");
+            FavoriteEntry.Migrate("office.example",@"Later,other.example\PC");
+            Check(FavoriteEntry.Favorites().Count==2&&FavoriteEntry.Favorites().Any(n=>n.Domain=="other.example"&&n.Computer=="PC"),"Mixed star formats");
+            FavoriteEntry.Favorites().Single(n=>n.Computer=="Later").Starred(false);
+            FavoriteEntry.Migrate("office.example",@"Later,other.example\PC");
+            Check(FavoriteEntry.Favorites().Count==1,"One-time migration");
         }finally{File.Delete(LocalDb.FilePath);LocalDb.FilePath=path;}
     }
     static void TestInventory(){
@@ -570,7 +560,10 @@ internal class Smoke {
         reports[6].Items.Add(new PrintQueueInfo{PC=list[6],Name="Запасная очередь",Address="192.0.2.45",Seen="2026-12-17 09:40:01"});
         var group=PrinterGroup.Group(reports).Single();
         Check(group.Count==7&&group.Room=="203"&&group.Estimate=="6 из 7","Cabinet majority, duplicate");
-        Check(PrinterGroup.Group(new[]{reports[0],reports[6]}).Single().Room=="—","Tie");
+        Check(PrinterGroup.Group(new[]{reports[0],reports[6]}).Single().Room=="203 / 204","Tie");
+        Check(group.ByComputer().Count()==7,"Duplicate queues on same PC");
+        Check(new PrintQueueInfo{Port="IP_192.0.2.45_1"}.Endpoint=="192.0.2.45","Printer port address");
+        Check(new PrintQueueInfo{Port="USB001",Address="printer.local"}.Endpoint=="","No labels in IP");
         list[6].Location="";
         Check(PrinterGroup.Group(reports).Single().Estimate=="6 из 6","Unknown room");
         list[6].Location="61001, 204";
@@ -607,57 +600,50 @@ internal class Smoke {
         bool refused=false;
         try{empty.Record(info,false,1,"");}catch(InvalidOperationException){refused=true;}
         Check(refused&&empty.Balance(info.Toner)==0,"Stock cannot go below zero");
-        var note=new PCNote{Computer="PC-01",Domain="office.example",Text="Неадекватная реакция очереди • O'Brien"};
-        note.Save();
-        var found=PCNote.All().Single();
-        Check(found.Matches("неадекватная")&&found.Text==note.Text,"Note Unicode search");
-        found.Text+=". Проверить драйвер.";found.Save();
-        Check(PCNote.All().Count==1,"Update note");
-        new PCNote{Computer="PC-03",Domain="office.example",Text="Заменили картридж в кабинете 203."}.Save();
-        var shell=new Shell();
-        shell.Identity.Text=@"DEMO\operator";
-        shell.Search.Text="НЕАДЕКВАТНАЯ";
-        var notes=shell.NotesView;
-        int windows=Application.Current.Windows.Count;
-        shell.NotesButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Check(notes.Table.Items.Count==1&&notes.Visibility==Visibility.Visible,"Offline search");
-        Check((string)shell.NotesButton.Tag=="active"&&Application.Current.Windows.Count==windows,"Notes in main window");
-        shell.Search.Clear();
-        Check(notes.Table.Items.Count==2,"Clear notes search");
-        shell.Machines.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Check(shell.Search.Text=="НЕАДЕКВАТНАЯ"&&notes.Visibility==Visibility.Collapsed,"Restore device query");
-        shell.Search.Clear();
-        shell.OpenNotes(new Station{Name="PC-01",Domain="office.example"});
-        Check(notes.Table.Items.Count==1&&notes.OnlyPC.IsChecked==true,"Scoped notes");
-        shell.NewNote.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Check(notes.Editing&&notes.Host.IsReadOnly&&notes.Host.Text=="PC-01","Inline editor for selected PC");
-        notes.Save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Check(notes.Editing&&notes.Error.Text.Length>0,"Empty note rejected inline");
-        notes.Draft.Text="Проверка редактора";
-        notes.Save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Check(!notes.Editing&&notes.Body.Text=="Проверка редактора","Created and selected");
-        notes.Edit.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        notes.Draft.Text="Изменённый текст";
-        notes.Save.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Check(notes.Body.Text=="Изменённый текст"&&PCNote.All().Count==3,"Inline update");
-        ((PCNote)notes.Table.SelectedItem).Delete();
-        shell.NotesButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        Render(shell,"Notes",1260,720);
-        Desktop.Palette(true);
-        var dark=new Shell();
-        dark.Identity.Text=@"DEMO\operator";
-        dark.OpenNotes(null);
-        Render(dark,"NotesDark",990,630);
-        var editor=new Shell();
-        editor.Identity.Text=@"DEMO\operator";
-        editor.OpenNotes(new Station{Name="PC-01",Domain="office.example"});
-        editor.NewNote.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        editor.NotesView.Draft.Text="Проверить подключение принтера.";
-        Render(editor,"NotesEditor",990,630);
-        Check(editor.NotesView.Draft.ActualHeight>=100&&editor.NotesView.Save.ActualWidth>80,"Note editor in compact window");
-        Desktop.Palette(false);
-        PCNote.All().First(n=>n.Computer=="PC-03").Delete();
-        Check(PCNote.All().Count==1,"Delete note");
+    }
+    static void TestSessionCache(){
+        var now=DateTime.UtcNow;
+        var cache=new SessionCache(()=>now);
+        var pc=new Station{Name="PC-41",Domain="test.example",DnsName="PC-41.test.example"};
+        int calls=0;
+        Func<int> read=()=>++calls;
+        var first=cache.Read(pc,"one",10,false,read);
+        now=now.AddMinutes(9);
+        var same=cache.Read(pc.Copy(),"one",10,false,read);
+        Check(!first.Reused&&same.Reused&&first.Time==same.Time&&calls==1,"Cache hit keeps original timestamp");
+        now=now.AddMinutes(1);
+        Check(cache.Read(pc,"one",10,false,read).Value==2,"Cache expires at exact TTL");
+        Check(cache.Read(pc,"one",10,true,read).Value==3&&cache.Read(pc,"one",10,false,read).Value==3,"Force refresh replaces cached data");
+        var other=pc.Copy();other.Domain="other.example";
+        Check(cache.Read(other,"one",10,false,read).Value==4,"Separate domains");
+        other=pc.Copy();other.DnsName="new.test.example";
+        Check(cache.Read(other,"one",10,false,read).Value==5&&cache.Read(pc,"two",10,false,read).Value==6,"Separate DNS and operations");
+        cache.Read(pc,"one",10,true,read,v=>false);
+        Check(!cache.Read(pc,"one",10,false,read).Reused,"Failed refresh evicts previous result");
+        try{cache.Read<int>(pc,"throws",10,false,()=>{throw new IOException();});}catch(IOException){}
+        Check(!cache.Read(pc,"throws",10,false,read).Reused,"Exception does not poison cache");
+        using(var entered=new ManualResetEventSlim())
+        using(var release=new ManualResetEventSlim()){
+            int reads=0;
+            Func<int> slow=()=>{Interlocked.Increment(ref reads);entered.Set();release.Wait(3000);return 123;};
+            var a=Task.Run(()=>cache.Read(pc,"parallel",10,false,slow));
+            Check(entered.Wait(3000),"Cache worker started");
+            var b=Task.Run(()=>cache.Read(pc,"parallel",10,false,slow));
+            release.Set();Task.WaitAll(a,b);
+            Check(reads==1&&b.Result.Value==123&&b.Result.Reused,"Concurrent callers reuse one read");
+        }
+        var shared=SessionCache.Shared;
+        shared.Read(pc,"network",10,false,()=>new Station{Online="В сети",Ip="192.0.2.41",Latency=4});
+        shared.Read(pc,"ais",30,false,()=>new Station{Version="test-version"});
+        DirectoryReader.CachedNetwork(pc,false,CancellationToken.None);
+        DirectoryReader.CachedAis(pc,false,true,CancellationToken.None);
+        Check(pc.NetworkReused&&pc.AisReused&&pc.Version=="test-version"&&pc.Ip=="192.0.2.41","PC card and scan share network and AIS");
+        var report=new PrintReport{PC=pc};
+        report.Items.Add(new PrintQueueInfo{PC=pc,Name="Printer"});
+        shared.Read(pc,"printers",60,false,()=>report);
+        var queues=PrintReport.Queues(pc,false);
+        queues.Value.Items[0].Name="changed";
+        Check(queues.Reused&&report.Items[0].Name=="Printer"&&!report.Items[0].Cached,"Printer cache uses independent copies");
     }
     [STAThread] static int Main(string[] args){
         try{
@@ -684,7 +670,6 @@ internal class Smoke {
             string[] versions={"15.0","12.6.0.438","5.0","2.5.5","6.5.4","8.5.3"};
             for(int i=0;i<names.Length;i++)Check(Diagnostics.Match(names[i],versions[i])==i,names[i]);
             Check(Diagnostics.Match("IBM Notes","9.0")<0,"Notes 9");
-            ZipTest();
             var samples=Enumerable.Range(1,4).Select(i=>new Station{Domain="office.example",Name="PC-0"+i,Owner="Сотрудник "+i,Location="20"+i,Online="В сети",Os="Windows 11",Phone="1-0"+i,Ip="192.0.2."+i}).ToList();
             var reports=samples.Select(pc=>new PrintReport{PC=pc}).ToList();
             for(int i=0;i<3;i++)reports[i].Items.Add(new PrintQueueInfo{Name=i==2?"Кабинет 203":"HP LaserJet M404",PC=samples[i],Address="192.0.2.45",Driver="HP PCL 6",Port="IP_192.0.2.45"});
@@ -702,9 +687,10 @@ internal class Smoke {
             Check(extra.Count==5&&extra[0].Count==4,"USB, UNC, duplicate");
             scope.Pattern="";
             Check(scope.Suffix("")=="DC=office,DC=example","no subdivision");
-            Check(Branch.Parse("Workstations|pc\nOther|all\nCN=Users|user")[2].Kind=="user","branch types");
+            Check(Branch.Parse("Workstations|pc\nOther|all\nCN=Users|user").Select(b=>b.Kind).SequenceEqual(new[]{"pc","pc","user"}),"branch types");
             Check(Diagnostics.Match("Kaspersky Security Center Network Agent","15.1")<0,"network agent is not KES");
             Check(!DirectoryReader.CanReadAis(new Station{Ip=""},ip=>{throw new Exception("DNS failure reached SMB");}),"DNS failure skips SMB");
+            TestSessionCache();
             var blocked=new Station{Ip="192.0.2.3",Online="Нет ICMP"};
             Check(DirectoryReader.CanReadAis(blocked,ip=>true)&&!DirectoryReader.CanReadAis(blocked,ip=>false),"ICMP and SMB independent");
             System.Threading.Tasks.Task.Run(async()=>{
@@ -720,6 +706,10 @@ internal class Smoke {
             TestInventory();
             TestBuilder(builderUtils);
             {
+            var previousContext=SynchronizationContext.Current;
+            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+            try{Complete(new Shell().TestAvailability());}
+            finally{SynchronizationContext.SetSynchronizationContext(previousContext);}
             var testUsers=new Shell();
             testUsers.Identity.Text=@"DEMO\admin";
             testUsers.DomainName.Text="office.example";
@@ -732,10 +722,9 @@ internal class Smoke {
             Check(user.PC==linkedPC,"Linked PC");
             testUsers.DemoUsers(people);
             testUsers.ToggleUser();
-            Check(PCNote.Favorites().Single(n=>n.User).Text=="","Star without note");
+            Check(FavoriteEntry.Favorites().Single(n=>n.User).Login=="asokolova","User favorite");
             testUsers.ToggleUser();
             Check(testUsers.Records.SelectedItem==user&&testUsers.Records.Items.Count==1,"User selection after star toggle");
-            testUsers.TestUserNote();
             }
             var users=new Shell();
             users.DemoUser();
@@ -784,6 +773,13 @@ internal class Smoke {
             Render(emptyPrinters,"PrintersEmpty",1400,735);
             foreach(bool dark in new[]{false,true}){
             Desktop.Palette(dark);
+            if(!dark){
+                var account=new StationCard(samples[0]);
+                account.OverviewPage.Visibility=Visibility.Collapsed;
+                account.Info.Visibility=Visibility.Visible;account.Account.Tag="active";
+                account.ShowDetails(account.Account,"ФИО    Анна Соколова\nЛогин    asokolova\nОтдел    Поддержка\nКабинет    201");
+                Render(account,"CardAD",1100,720);
+            }
             var card=new StationCard(samples[0]);
             card.SessionUser.Text=@"DEMO\ivanov";card.Uptime.Text="2 дн. 04 ч.";card.Memory.Text="7,2 ГБ";card.Free.Text="96 ГБ";
             card.MemoryHint.Text="Занято 45% из 16 ГБ";card.Volume.Text="C:   всего 256 ГБ";card.RamBar.Value=45;card.UsedBar.Value=38;
@@ -796,7 +792,7 @@ internal class Smoke {
             }
             Desktop.Palette(true);
             var prefs=new PreferencesWindow();
-            Check(prefs.BranchRows.Children.Count==3,"settings rows");prefs.Domain.Text="office.example";
+            Check(prefs.BranchRows.Children.Count==Branch.Parse(DirectoryScope.Current().Branches).Count,"settings rows");prefs.Domain.Text="office.example";
             Render(prefs,"Settings",830,650);
             app.ShutdownMode=ShutdownMode.OnExplicitShutdown;
             var splash=new LaunchScreen();

@@ -5,12 +5,14 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Controls;
 using System.Collections.Generic;
 
 namespace Modern {
 public partial class Exchange:Window {
     CancellationTokenSource transfer;
     BrowserPane active;
+    bool busy;
     string host;
     internal Exchange(Station station){
         InitializeComponent();
@@ -19,29 +21,105 @@ public partial class Exchange:Window {
         Title="Файлообменник • "+host;
         Subtitle.Text=Environment.MachineName+"   ⇄   "+host+"      "+station.Owner;
         active=LeftPane;
-        LeftPane.GotKeyboardFocus+=(o,e)=>active=LeftPane;
-        RightPane.GotKeyboardFocus+=(o,e)=>active=RightPane;
+        LeftPane.GotKeyboardFocus+=(o,e)=>{active=LeftPane;Buttons();};
+        RightPane.GotKeyboardFocus+=(o,e)=>{active=RightPane;Buttons();};
         LeftPane.Changed=RightPane.Changed=Buttons;
         LeftPane.Setup(null);RightPane.Setup(station);
-        Send.Click+=async(o,e)=>await Copy(true);
-        Receive.Click+=async(o,e)=>await Copy(false);
+        var commands=new[]{ViewButton,EditButton,CopyButton,MoveButton,CreateButton,DeleteButton};
+        foreach(var button in commands)button.Click+=async(o,e)=>await Execute((Button)o);
         Cancel.Click+=(o,e)=>Stop();
-        Closing+=(o,e)=>{if(transfer!=null){e.Cancel=true;Stop();}};
+        Closing+=(o,e)=>{if(transfer!=null||busy){e.Cancel=true;Stop();}};
         Settings.Click+=(o,e)=>Desktop.Preferences();
         PreviewKeyDown+=async(o,e)=>{
-            if(e.Key==Key.F5){e.Handled=true;await Copy(active==LeftPane);}
+            int i=(int)e.Key-(int)Key.F3;
+            if(Keyboard.Modifiers==ModifierKeys.None&&i>=0&&i<commands.Length){
+                e.Handled=true;await Execute(commands[i]);
+            }
             if(e.Key==Key.Escape&&transfer!=null){e.Handled=true;Stop();}
         };
         Buttons();
     }
     void Stop(){if(transfer!=null){transfer.Cancel();Message.Text="Остановка после текущего обращения к диску…";}}
     void Buttons(){
-        bool available=transfer==null&&LeftPane.Confirmed&&RightPane.Confirmed;
-        Send.IsEnabled=available&&LeftPane.Selection.Length>0;
-        Receive.IsEnabled=available&&RightPane.Selection.Length>0;
+        SourceLabel.Text=active==LeftPane?"Источник • мой ПК":"Источник • "+host;
+        bool available=!busy&&transfer==null&&active.Confirmed;
+        var rows=active.Selection;
+        CreateButton.IsEnabled=available;
+        DeleteButton.IsEnabled=available&&rows.Length==1;
+        ViewButton.IsEnabled=EditButton.IsEnabled=DeleteButton.IsEnabled&&!rows[0].Folder;
+        CopyButton.IsEnabled=available&&LeftPane.Confirmed&&RightPane.Confirmed&&rows.Length>0;
+        MoveButton.IsEnabled=CopyButton.IsEnabled&&ViewButton.IsEnabled;
+    }
+    string FolderName(string path){
+        var dialog=Desktop.WindowFor("Создать папку",490,220);
+        dialog.Owner=this;
+        var panel=new StackPanel{Margin=new Thickness(18)};
+        var input=new TextBox{Margin=new Thickness(0,10,0,10)};
+        var ok=new Button{Content="Создать",IsDefault=true,Style=(Style)FindResource("Primary")};
+        ok.Click+=(o,e)=>dialog.DialogResult=true;
+        panel.Children.Add(new TextBlock{Text=path,TextTrimming=TextTrimming.CharacterEllipsis,ToolTip=path});
+        panel.Children.Add(input);panel.Children.Add(ok);
+        dialog.Content=panel;dialog.Loaded+=(o,e)=>input.Focus();
+        if(dialog.ShowDialog()!=true)return null;
+        string name=input.Text.Trim();
+        if(name.Length==0||name.EndsWith(".")||name.IndexOfAny(Path.GetInvalidFileNameChars())>=0)
+            throw new IOException("Введите имя одной папки без пути.");
+        return Path.Combine(path,name);
+    }
+    async Task Execute(Button button){
+        if(!button.IsEnabled||busy||transfer!=null)return;
+        var from=active;
+        var to=from==LeftPane?RightPane:LeftPane;
+        if(button==CopyButton){await Copy(from==LeftPane);return;}
+        var row=from.Selection.FirstOrDefault();
+        string path=from.Current, destination=to.Current;
+        busy=true;Panels.IsEnabled=Settings.IsEnabled=false;Buttons();
+        try{
+            if(button==CreateButton){
+                var folder=FolderName(path);
+                if(folder==null)return;
+                await Task.Run(()=>{Transfer.CheckParents(path);Directory.CreateDirectory(folder);});
+            }else{
+                if(button==MoveButton||button==DeleteButton){
+                    string question=button==MoveButton?"Переместить без замены?\n"+row.Path+"\n→ "+destination:
+                        "Удалить без корзины?\n"+row.Path+"\nМожно удалить только файл или пустую папку.";
+                    if(Dialog.Show(this,question,button.Content.ToString(),MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+                }
+                await Task.Run(()=>{Transfer.CheckParents(path);Transfer.Ordinary(row.Path);});
+                if(button==ViewButton){
+                    var content=await Task.Run(()=>{
+                        using(var reader=new StreamReader(row.Path)){
+                            var buffer=new char[65536];
+                            int count=reader.ReadBlock(buffer,0,buffer.Length);
+                            return new string(buffer,0,count)+(reader.EndOfStream?"":"\n… Показано начало файла");
+                        }
+                    });
+                    var view=Desktop.WindowFor(row.Name,820,570);
+                    view.Owner=this;
+                    view.Content=new TextBox{IsReadOnly=true,Text=content,Margin=new Thickness(12),
+                        VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Auto};
+                    view.ShowDialog();return;
+                }
+                if(button==EditButton){
+                    using(System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
+                        Path.Combine(Environment.SystemDirectory,"notepad.exe"),"\""+row.Path+"\""){UseShellExecute=false})){}
+                    return;
+                }
+                if(button==MoveButton){
+                    await Task.Run(()=>{Transfer.CheckParents(destination);File.Move(row.Path,Path.Combine(destination,row.Name));});
+                    await to.RefreshFolder();
+                }else if(button==DeleteButton){
+                    await Task.Run(()=>{if(row.Folder)Directory.Delete(row.Path,false);else File.Delete(row.Path);});
+                }
+            }
+            Message.Text=button.Content+" • Готово";
+            Desktop.Log("Файлообменник • "+button.Content+" • "+path);
+            await from.RefreshFolder();
+        }catch(Exception ex){Dialog.Show(this,ex.Message,button.Content.ToString());}
+        finally{busy=false;Panels.IsEnabled=Settings.IsEnabled=true;Buttons();}
     }
     async Task Copy(bool send){
-        if(!(send?Send:Receive).IsEnabled)return;
+        if(!CopyButton.IsEnabled)return;
         var from=send?LeftPane:RightPane;
         var to=send?RightPane:LeftPane;
         var selected=from.Selection;
@@ -83,11 +161,11 @@ internal sealed class Transfer {
     long total,done;
     internal string Totals {get{return "Файлов скопировано "+copied+"   •   Пропущено "+skipped;}}
     internal Transfer(CancellationToken cancellation){token=cancellation;}
-    static void Ordinary(string path){
+    internal static void Ordinary(string path){
         if((File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)
             throw new IOException("Ссылки и точки подключения не копируются • "+path);
     }
-    static void CheckParents(string path){
+    internal static void CheckParents(string path){
         for(var dir=new DirectoryInfo(path);dir!=null;dir=dir.Parent)Ordinary(dir.FullName);
     }
     void Plan(FileSystemInfo item,string parent){

@@ -67,7 +67,7 @@
            <TextBlock Style="{StaticResource ReportText}" FontSize="12" Foreground="{DynamicResource Muted}" Text="{Binding Model}" Margin="0,3,0,0"/>
           </StackPanel></DataTemplate></DataGridTemplateColumn.CellTemplate>
          </DataGridTemplateColumn>
-         <DataGridTextColumn Header="IP или порт" Width="128" MinWidth="120" Binding="{Binding Endpoint}" ElementStyle="{StaticResource ReportText}"/>
+         <DataGridTextColumn Header="IP-адрес" Width="140" MinWidth="120" Binding="{Binding Endpoint}" ElementStyle="{StaticResource ReportText}"/>
          <DataGridTemplateColumn Header="Кабинет" Width="114" MinWidth="92" SortMemberPath="Room">
           <DataGridTemplateColumn.CellTemplate><DataTemplate><StackPanel ToolTip="{Binding RoomHint}">
            <TextBlock FontWeight="SemiBold" Text="{Binding Room}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Accent}"/>
@@ -101,14 +101,17 @@
       </DockPanel>
       <Border DockPanel.Dock="Top" Background="{DynamicResource Selected}" Margin="14,0,14,8" Padding="11,9" CornerRadius="9">
        <StackPanel>
-        <TextBlock Name="RoomInfo" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" TextWrapping="Wrap"/>
+        <ScrollViewer MaxHeight="64" VerticalScrollBarVisibility="Auto">
+         <TextBlock Name="RoomInfo" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" TextWrapping="Wrap"/>
+        </ScrollViewer>
         <TextBlock Name="Memo" Margin="0,6,0,0" MaxHeight="48" TextWrapping="Wrap" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}"/>
        </StackPanel>
       </Border>
-      <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="12,0,0,8">
+      <WrapPanel DockPanel.Dock="Top" Margin="12,0,0,8">
        <Button Name="Computers" ContentTemplate="{StaticResource Action.Monitor}" Style="{StaticResource Nav}" Content="Компьютеры"/>
        <Button Name="Supplies" Style="{StaticResource Nav}" Content="Картриджи"/>
-      </StackPanel>
+       <Button Name="RefreshKnown" Style="{StaticResource Quiet}" Content="Проверить эти ПК" ToolTip="Опросить только ранее найденные компьютеры этого принтера"/>
+      </WrapPanel>
       <TextBlock Name="Help" DockPanel.Dock="Bottom" Margin="16,10,12,4" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
       <Grid>
        <DockPanel Name="StockPage" Visibility="Collapsed">

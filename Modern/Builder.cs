@@ -52,6 +52,20 @@ public partial class BuilderView:UserControl {
             }
         } catch(Exception e){Report.Text=e.Message;}
         Many.IsChecked=Desktop.Get("BuildMultiple","0")=="1";
+        ChooseZip.Click+=(o,e)=>{
+            var pick=new Microsoft.Win32.OpenFileDialog{Title="Выберите 7z.exe из комплекта FixBuilder",Filter="7-Zip|7z.exe"};
+            if(pick.ShowDialog(Window.GetWindow(this))!=true)return;
+            string dir=Path.GetDirectoryName(pick.FileName);
+            try{
+                if(!String.Equals(Path.GetFileName(pick.FileName),"7z.exe",StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("Выберите именно 7z.exe.");
+                Package.CheckTools(dir);
+                Desktop.Save("FixBuilderTools",dir);
+                Report.Text="Комплект найден • "+dir+"\nПовторите создание EXE.";
+                ChooseZip.Visibility=Visibility.Collapsed;
+                SetActivity("7-Zip найден");
+            }catch(Exception ex){Report.Text=ex.Message;}
+        };
         Folder.TextChanged+=(o,e)=>ResetList();
         foreach(var field in new[]{Folder,VersionBox,Delay,Duration})
             field.TextChanged+=(o,e)=>MarkChanged();
@@ -132,6 +146,7 @@ public partial class BuilderView:UserControl {
         if(ActivityChanged!=null)ActivityChanged();
     }
     void StartWork(string text){
+        ChooseZip.Visibility=Visibility.Collapsed;
         cancel=new CancellationTokenSource();
         Inputs.IsEnabled=false;
         Create.Visibility=Validate.Visibility=Visibility.Collapsed;
@@ -237,7 +252,15 @@ public partial class BuilderView:UserControl {
             foreach(var warning in warnings.Take(30))Note(warning);
             if(warnings.Count>30)Note("Ещё предупреждений • "+(warnings.Count-30));
             if(!build){SetActivity("Проверка завершена");return;}
-            job.RequireTools();
+            try{job.RequireTools();}
+            catch(FileNotFoundException ex){
+                SetActivity("Нет полного комплекта 7-Zip");
+                Note(ex.Message);
+                ChooseZip.Visibility=Visibility.Visible;
+                Desktop.Log("FixBuilder • "+ex.Message);
+                return;
+            }
+            Note("7-Zip • "+job.ToolFolder);
             await WaitForTab(token);
             var owner=Window.GetWindow(this);
             SetActivity("Выбор файла");
@@ -267,10 +290,23 @@ internal class Package {
     internal List<string> Sources=new List<string>();
     internal List<int> Numbers=new List<int>();
     readonly Dictionary<string,string> files=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
-    readonly string zip=Path.Combine(Desktop.Utils,@"7z\7z.exe"),stub=Path.Combine(Desktop.Utils,@"7z\7zS.sfx");
+    internal string ToolFolder {get;private set;}
+    string zip {get{return Path.Combine(ToolFolder,"7z.exe");}}
+    string stub {get{return Path.Combine(ToolFolder,"7zS.sfx");}}
     long bytes;
+    internal static void CheckTools(string dir){
+        var missing=new[]{"7z.exe","7z.dll","7zS.sfx"}.Where(f=>!File.Exists(Path.Combine(dir,f))).ToArray();
+        if(missing.Length!=0)throw new FileNotFoundException(dir+"\nОтсутствуют или недоступны • "+String.Join(", ",missing));
+    }
     internal void RequireTools(){
-        if(!File.Exists(zip)||!File.Exists(stub)||!File.Exists(Path.Combine(Desktop.Utils,@"7z\7z.dll")))throw new FileNotFoundException("Нужны 7z.exe, 7z.dll и 7zS.sfx в каталоге utils\\7z.");
+        if(ToolFolder!=null){CheckTools(ToolFolder);return;}
+        var paths=new[]{Path.Combine(Desktop.Utils,"7z"),Path.Combine(Desktop.Home,@"data\utils\7z"),Desktop.Get("FixBuilderTools")};
+        var errors=new List<string>();
+        foreach(var dir in paths.Where(p=>!String.IsNullOrWhiteSpace(p)&&Path.IsPathRooted(p)).Distinct(StringComparer.OrdinalIgnoreCase)){
+            try{CheckTools(dir);ToolFolder=dir;return;}
+            catch(FileNotFoundException ex){errors.Add(ex.Message);}
+        }
+        throw new FileNotFoundException(String.Join("\n\n",errors)+"\nРаспакуйте папку portable целиком или укажите 7z.exe из полного комплекта.");
     }
     internal List<string> Inspect(){
         Token.ThrowIfCancellationRequested();

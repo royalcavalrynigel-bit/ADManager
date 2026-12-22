@@ -167,8 +167,7 @@ internal static class Desktop {
     internal static void DirectoryConsole(Window owner){
         string file=Path.Combine(Environment.SystemDirectory,"dsa.msc");
         if(!File.Exists(file)){
-            if(Dialog.Show(owner,"Оснастка dsa.msc не найдена. Открыть раздел установки RSAT?","Active Directory",
-                MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes)Preferences("rsat");
+            Dialog.Show(owner,"Оснастка dsa.msc не найдена на этом компьютере.","Active Directory");
             return;
         }
         try{Start(Path.Combine(Environment.SystemDirectory,"mmc.exe"),"\""+file+"\"","Active Directory");}

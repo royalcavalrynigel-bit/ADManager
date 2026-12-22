@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Collections.Concurrent;
 using System.Linq;
 using System.Management;
 using System.Net;
@@ -22,11 +23,30 @@ public sealed class PrintQueueInfo {
     public string Origin {get{return Cached?"Архив":"Текущий";}}
     public string LastCheck {get{return (Cached?"Архив • ":"")+(Seen??"—");}}
     public Station PC {get;set;}
-    public string Endpoint {get{return String.IsNullOrEmpty(Address)?Port:Address;}}
+    internal static string Literal(string value){
+        IPAddress ip;
+        value=(value??"").Trim();
+        if(!IPAddress.TryParse(value,out ip))return "";
+        if(!value.Contains(":")&&value!=ip.ToString())return "";
+        return ip.IsIPv4MappedToIPv6?ip.MapToIPv4().ToString():ip.ToString();
+    }
+    public string Endpoint {
+        get {
+            if(!String.IsNullOrWhiteSpace(Address))return Literal(Address);
+            var value=(Port??"").Trim();
+            if(value.StartsWith("IP_",StringComparison.OrdinalIgnoreCase))value=value.Substring(3);
+            var match=System.Text.RegularExpressions.Regex.Match(value,@"^(\d{1,3}(?:\.\d{1,3}){3})_\d+$");
+            return Literal(match.Success?match.Groups[1].Value:value);
+        }
+    }
+    internal string Share {get{
+        return (Name??"").StartsWith(@"\\")?Name:(Port??"").StartsWith(@"\\")?Port:"";
+    }}
     internal string Key {
         get {
+            if(Endpoint!="")return "tcp:"+Endpoint;
             if(!String.IsNullOrEmpty(Address))return "tcp:"+Address;
-            if(Name.StartsWith(@"\\")||Port.StartsWith(@"\\"))return "share:"+(Name.StartsWith(@"\\")?Name:Port);
+            if(Share!="")return "share:"+Share;
             return "local:"+PC.Target+"|"+Name;
         }
     }
@@ -40,7 +60,27 @@ internal sealed class PrintReport {
             ReturnImmediately=true,Rewindable=false,Timeout=TimeSpan.FromSeconds(10)}))
         using(var rows=search.Get())foreach(ManagementBaseObject row in rows)using(row)add(row);
     }
-    internal static PrintReport Fetch(Station pc){
+    static string ResolveHost(string address){
+        try{
+            var ips=Dns.GetHostAddresses(address).Select(ip=>ip.ToString()).Distinct().ToList();
+            if(ips.Count==1)return ips[0];
+        }catch(System.Net.Sockets.SocketException){ /* Preserve the host as an internal key. */ }
+        return address;
+    }
+    internal PrintReport Snapshot(Station current,bool cached){
+        var target=current.Copy();
+        if(String.IsNullOrWhiteSpace(target.Location)&&target.Owner==PC.Owner)target.Location=PC.Location;
+        var copy=new PrintReport{PC=target,Error=Error};
+        foreach(var q in Items)copy.Items.Add(new PrintQueueInfo{PC=target,Name=q.Name,Address=q.Address,
+            Port=q.Port,Driver=q.Driver,Seen=q.Seen,Cached=cached});
+        return copy;
+    }
+    internal static Reading<PrintReport> Queues(Station pc,bool force,ConcurrentDictionary<string,Lazy<string>> resolved=null){
+        var result=SessionCache.Shared.Read(pc,"printers",60,force,()=>Fetch(pc.Copy(),resolved),r=>r.Error==null);
+        result.Value=result.Value.Snapshot(pc,result.Reused);
+        return result;
+    }
+    static PrintReport Fetch(Station pc,ConcurrentDictionary<string,Lazy<string>> resolved){
         var report=new PrintReport{PC=pc};
         try{
             var scope=new ManagementScope(@"\\"+pc.Target+@"\root\cimv2",new ConnectionOptions{Timeout=TimeSpan.FromSeconds(10)});
@@ -50,7 +90,7 @@ internal sealed class PrintReport {
             });
             if(report.Items.Count>0){
                 if(String.IsNullOrWhiteSpace(pc.Location)&&pc.Phone==null&&!String.IsNullOrEmpty(pc.Users)){
-                    try{pc.Phone=DirectoryReader.Account(pc,false);}catch(System.Runtime.InteropServices.COMException){ /* Keep this PC without a vote. */ }
+                    try{DirectoryReader.CachedContact(pc,false,CancellationToken.None);}catch(System.Runtime.InteropServices.COMException){ /* Keep this PC without a vote. */ }
                 }
                 var ports=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
                 try{
@@ -60,9 +100,13 @@ internal sealed class PrintReport {
                         ports[Convert.ToString(row["Name"])]=IPAddress.TryParse(address,out ip)?ip.ToString():address;
                     });
                 }catch(Exception ex){report.Error="Нет данных о TCP/IP-портах. "+ex.Message;}
+                if(resolved==null)resolved=new ConcurrentDictionary<string,Lazy<string>>(StringComparer.OrdinalIgnoreCase);
                 foreach(var item in report.Items){
                     string address;
-                    if(ports.TryGetValue(item.Port,out address))item.Address=address;
+                    if(!ports.TryGetValue(item.Port,out address))continue;
+                    item.Address=address;
+                    if(address==""||item.Endpoint!=""||Uri.CheckHostName(address)!=UriHostNameType.Dns)continue;
+                    item.Address=resolved.GetOrAdd(address,host=>new Lazy<string>(()=>ResolveHost(host))).Value;
                 }
             }
         }catch(Exception ex){report.Error=ex.Message;}
@@ -92,7 +136,13 @@ public partial class Printers:Window {
         NetworkOnly.Click+=(o,e)=>Filter();
         Search.TextChanged+=(o,e)=>Filter();
         List.SelectionChanged+=(o,e)=>SelectPrinter();
-        Scan.Click+=async(o,e)=>{if(stop==null)await Collect();else{stop.Cancel();Scan.IsEnabled=false;Status.Text="Завершаем текущие запросы…";}};
+        Scan.Click+=async(o,e)=>{if(stop==null)await Collect(targets);else{stop.Cancel();Scan.IsEnabled=false;Status.Text="Завершаем текущие запросы…";}};
+        RefreshKnown.Click+=async(o,e)=>{
+            var g=Current;
+            if(g==null||stop!=null)return;
+            var names=new HashSet<string>(g.Items.Select(q=>q.PC.Name),StringComparer.OrdinalIgnoreCase);
+            await Collect(targets.Where(pc=>names.Contains(pc.Name)).ToList());
+        };
         DetailsGrid.MouseDoubleClick+=(o,e)=>{
             var q=DetailsGrid.SelectedItem as PrintQueueInfo;
             if(q!=null&&targets.Count>0&&ItemsControl.ContainerFromElement(DetailsGrid,e.OriginalSource as DependencyObject) is DataGridRow)new StationCard(q.PC).Show();
@@ -120,11 +170,10 @@ public partial class Printers:Window {
             stop.Cancel();Scan.IsEnabled=false;closeRequested=true;e.Cancel=true;
             Status.Text="Сохраняем результаты перед закрытием…";
         };
-        Loaded+=async(o,e)=>{if(stop==null&&targets.Count>0&&snapshots.Count==0)await Collect();};
     }
     internal void UpdateTargets(List<Station> pcs){
         if(stop!=null)return;
-        targets=pcs;
+        targets=pcs=pcs.GroupBy(PrinterBook.MachineKey).Select(g=>g.First()).ToList();
         Scope.Text=label+"    ·    "+(pcs.Count==0?"Локальная база":pcs.Count+" ПК");
         Scope.ToolTip=ScopeId;
         Progress.Maximum=Math.Max(1,pcs.Count);Progress.Value=0;
@@ -132,12 +181,17 @@ public partial class Printers:Window {
         Scan.Content="Опросить ПК";
         Status.Text=pcs.Count==0?"Для опроса загрузите ветку в AD и снова нажмите «Принтеры».":"Последние данные • «Опросить ПК» обновит все подключения";
         book.Read();snapshots=book.Load(pcs);
+        foreach(var pc in pcs){
+            PrintReport recent;
+            if(SessionCache.Shared.TryGet(pc,"printers",out recent))
+                snapshots[PrinterBook.MachineKey(pc)]=recent.Snapshot(pc,true);
+        }
         reports.Clear();RefreshList();
     }
     void EditDevice(PrinterGroup group){
         var info=group==null?new DeviceInfo():group.Info;
         var dialog=new LedgerForm(this,group==null?"Добавить принтер":"Сведения о принтере","Сохранить");
-        var address=dialog.Field(group==null?"IP-адрес принтера":"Адрес или порт",info.Endpoint);
+        var address=dialog.Field("IP-адрес принтера",group==null?"":group.Endpoint);
         address.IsReadOnly=group!=null;
         var alias=dialog.Field("Название • пустое поле возвращает имя очереди",info.Alias);
         var model=dialog.Field("Модель • по умолчанию из драйвера",info.Model);
@@ -182,7 +236,8 @@ public partial class Printers:Window {
         var g=Current;
         PrinterDetails.Visibility=g==null?Visibility.Collapsed:Visibility.Visible;
         Grid.SetColumnSpan(PrinterListPanel,g==null?3:1);
-        DetailsGrid.ItemsSource=g==null?null:g.Items;
+        DetailsGrid.ItemsSource=g==null?null:g.ByComputer();
+        RefreshKnown.IsEnabled=g!=null&&g.Count>0&&stop==null&&targets.Count>0;
         SelectedName.Text=g==null?"Выберите принтер":g.Name;
         SelectedAddress.Text=g==null?"Выберите строку слева":g.Endpoint+"    ·    ПК  "+g.Count+(g.Cached==0?"":"    ·    Из базы  "+g.Cached);
         RoomInfo.Text=g==null?"":g.RoomHint;
@@ -206,7 +261,8 @@ public partial class Printers:Window {
         List.SelectedItem=visible.FirstOrDefault(g=>current!=null&&String.Equals(g.Key,current.Key,StringComparison.OrdinalIgnoreCase))??visible.FirstOrDefault();
         Empty.Visibility=visible.Count==0?Visibility.Visible:Visibility.Collapsed;
         Empty.Text=groups.Count>0?(NetworkOnly.IsChecked==true?"Нет совпадений. Снимите фильтр «Только сетевые».":"Нет совпадений"):stop!=null?"Читаем очереди печати…":"Нет принтеров. Добавьте IP или опросите ПК.";
-        Total.Text="Принтеры   "+visible.Count+" / "+groups.Count;
+        Total.Text="Показано групп   "+visible.Count;
+        Total.ToolTip="Всего групп с локальными: "+groups.Count+". Исходных очередей: "+snapshots.Values.Sum(r=>r.Items.Count);
         SelectPrinter();
     }
     void RefreshList(){
@@ -216,17 +272,25 @@ public partial class Printers:Window {
         Errors.Content="Неполные данные   "+count;
         Errors.IsEnabled=count>0;
     }
-    async Task Collect(){
+    async Task Collect(List<Station> selected){
+        if(selected.Count==0||Dialog.Show(this,"Проверить очереди печати на "+selected.Count+" ПК? Одновременно до двух ПК. WMI, DNS и запросы к каталогу могут увеличить нагрузку на сеть.",
+            "Опрос принтеров",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
         stop=new CancellationTokenSource();
         Scan.Content="Остановить";
         reports.Clear();
-        foreach(var item in snapshots.Values.SelectMany(r=>r.Items))item.Cached=true;
+        foreach(var pc in selected){
+            PrintReport previous;
+            if(snapshots.TryGetValue(PrinterBook.MachineKey(pc),out previous))
+                foreach(var item in previous.Items)item.Cached=true;
+        }
+        Progress.Maximum=selected.Count;
         RefreshList();Progress.Value=0;
         Status.Text="Запрос установленных принтеров…";
-        var queue=new Queue<Station>(targets);
+        var queue=new Queue<Station>(selected);
         string failure=null;
         try{
-            await Task.WhenAll(Enumerable.Range(0,5).Select(i=>Worker(queue)));
+            var resolved=new ConcurrentDictionary<string,Lazy<string>>(StringComparer.OrdinalIgnoreCase);
+            await Task.WhenAll(Enumerable.Range(0,2).Select(i=>Worker(queue,resolved)));
             var complete=reports.Where(r=>r.Error==null).ToList();
             await Task.Run(()=>book.Store(complete));
         }catch(Exception ex){failure="Не удалось сохранить опрос. "+ex.Message;}
@@ -237,7 +301,7 @@ public partial class Printers:Window {
                 closeRequested=false;
                 Scan.Content="Опросить ПК";Scan.IsEnabled=true;
                 RefreshList();
-                Status.Text=failure??((cancelled?"Остановлено":"Обновлено в "+DateTime.Now.ToString("HH:mm"))+"   ·   Опрошено "+reports.Count+" из "+targets.Count);
+                Status.Text=failure??((cancelled?"Остановлено":"Обновлено в "+DateTime.Now.ToString("HH:mm"))+"   ·   Опрошено "+reports.Count+" из "+selected.Count);
                 Status.ToolTip=Status.Text;
             }
         }
@@ -247,12 +311,12 @@ public partial class Printers:Window {
         var key=PrinterBook.MachineKey(report.PC);
         if(report.Error==null||!snapshots.ContainsKey(key))snapshots[key]=report;
     }
-    async Task Worker(Queue<Station> queue){
+    async Task Worker(Queue<Station> queue,ConcurrentDictionary<string,Lazy<string>> resolved){
         while(queue.Count>0&&!stop.IsCancellationRequested){
             var pc=queue.Dequeue().Copy();
-            var result=await Task.Run(()=>PrintReport.Fetch(pc));
+            var result=await Task.Run(()=>PrintReport.Queues(pc,true,resolved).Value);
             Accept(result);Progress.Value=reports.Count;
-            if(!stop.IsCancellationRequested)Status.Text="Опрошено "+reports.Count+" из "+targets.Count;
+            if(!stop.IsCancellationRequested)Status.Text="Опрошено "+reports.Count+" из "+Progress.Maximum;
             if(reports.Count<=5||reports.Count%10==0)RefreshList();
         }
     }
