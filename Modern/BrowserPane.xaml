@@ -1,4 +1,4 @@
-<UserControl x:Class="Modern.BrowserPane" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Foreground="{DynamicResource Ink}">
+﻿<UserControl x:Class="Modern.BrowserPane" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Foreground="{DynamicResource Ink}">
 <Border Name="Frame" CornerRadius="15" BorderThickness="2" BorderBrush="{DynamicResource Card}" Background="{DynamicResource Card}" Padding="13">
 <DockPanel>
  <StackPanel DockPanel.Dock="Top">
@@ -8,13 +8,13 @@
   </DockPanel>
   <DockPanel>
    <Button Name="Up" FontFamily="Segoe MDL2 Assets" Content="&#xE74A;" ToolTip="На уровень выше (Backspace)"/>
-   <Button Name="Reload" DockPanel.Dock="Right" FontFamily="Segoe MDL2 Assets" Content="&#xE72C;" ToolTip="Обновить (Ctrl+R)"/>
+   <Button Name="Reload" DockPanel.Dock="Right" Content="Обновить" ContentTemplate="{StaticResource Only.Refresh}" ToolTip="Обновить (Ctrl+R)"/>
    <Button Name="Go" DockPanel.Dock="Right" Content="Перейти"/>
    <TextBox Name="Address" Background="{DynamicResource Stripe}" VerticalContentAlignment="Center" ToolTip="Введите путь и нажмите Enter"/>
   </DockPanel>
   <DockPanel Margin="0,4,0,8">
-   <Button Name="Disks" Content="Диски ▾" MinWidth="76"/>
-   <Button Name="Places" Content="Быстрый доступ ▾"/>
+   <Button Name="Disks" ContentTemplate="{StaticResource Action.Drive}" Content="Диски ▾" MinWidth="76"/>
+   <Button Name="Places" ContentTemplate="{StaticResource Action.Star}" Content="Быстрый доступ ▾"/>
    <Grid>
     <TextBox Name="SearchBox" Background="{DynamicResource Stripe}" ToolTip="Фильтр по имени" VerticalContentAlignment="Center"/>
     <TextBlock Text="Поиск в папке" Margin="11,0" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" IsHitTestVisible="False">

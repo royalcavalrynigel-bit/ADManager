@@ -30,25 +30,48 @@ internal static class Rsat {
         if(source==null)throw new InvalidDataException("В архиве отсутствуют пакеты средств AD DS и AD LDS.");
         return source;
     }
-    internal static string Install(string archive){
-        string path=Path.GetFullPath(archive);
-        if(path.StartsWith(@"\\")||new DriveInfo(Path.GetPathRoot(path)).DriveType==DriveType.Network)
-            throw new InvalidDataException("Выберите архив на локальном диске.");
+    internal static string Install(string target,string archive,IProgress<string> progress){
+        DirectoryReader.Host(target);
+        bool local=String.Equals(target,Environment.MachineName,StringComparison.OrdinalIgnoreCase);
+        var script=Path.Combine(Desktop.Home,"Install-Rsat.ps1");
+        if(!File.Exists(script))throw new FileNotFoundException("Отсутствует Install-Rsat.ps1 рядом с программой.");
+        using(var expected=typeof(Rsat).Assembly.GetManifestResourceStream("Modern.Install-Rsat.ps1"))
+        using(var reader=new StreamReader(expected)){
+            if(reader.ReadToEnd().Replace("\r\n","\n")!=File.ReadAllText(script).Replace("\r\n","\n"))
+                throw new InvalidDataException("Сценарий RSAT отличается от комплекта сборки. Восстановите исходный файл.");
+        }
         var dir=Directory.CreateDirectory(Path.Combine(Path.GetTempPath(),"ADManager-FoD-"+Guid.NewGuid().ToString("N")));
         try{
-            string source=Extract(path,dir.FullName);
-            var command=new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,"dism.exe"),
-                "/Online /Add-Capability /CapabilityName:Rsat.ActiveDirectory.DS-LDS.Tools~~~~0.0.1.0 /Source:\""+source+"\" /LimitAccess /NoRestart"){
-                UseShellExecute=true,Verb="runas",WorkingDirectory=Environment.SystemDirectory
+            var log=Path.Combine(dir.FullName,"status.log");
+            var args="-NoProfile -NonInteractive -File \""+script+"\" -Target "+target+" -StatusFile \""+log+"\"";
+            if(archive!=""){
+                var path=Path.GetFullPath(archive);
+                if(path.StartsWith(@"\\")||new DriveInfo(Path.GetPathRoot(path)).DriveType==DriveType.Network)
+                    throw new InvalidDataException("Выберите архив на локальном диске.");
+                progress.Report("Распаковка источника FoD…");
+                args+=" -Source \""+Extract(path,Path.Combine(dir.FullName,"FoD"))+"\"";
+            }
+            var command=new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,@"WindowsPowerShell\v1.0\powershell.exe"),args){
+                UseShellExecute=true,WindowStyle=ProcessWindowStyle.Hidden,WorkingDirectory=Environment.SystemDirectory
             };
+            if(local)command.Verb="runas";
             using(var process=Process.Start(command)){
-                process.WaitForExit();
-                if(process.ExitCode==3010)return "Установлено. Требуется перезагрузка компьютера.";
-                if(process.ExitCode!=0)return "Ошибка DISM 0x"+process.ExitCode.ToString("X8")+". Проверьте версию и состав репозитория, включая Server Manager и языковые пакеты. Подробности в Windows\\Logs\\DISM\\dism.log.";
-                return "DISM завершил установку.";
+                string last="";
+                while(!process.WaitForExit(400)){
+                    try{
+                        if(File.Exists(log)){
+                            var line=File.ReadAllLines(log).LastOrDefault();
+                            if(line!=null&&line!=last){last=line;progress.Report(line);}
+                        }
+                    }catch(IOException){}
+                }
+                var lines=File.Exists(log)?File.ReadAllLines(log):new string[0];
+                if(lines.Length==0)throw new InvalidOperationException("PowerShell не запустил сценарий. Проверьте разрешение запуска и права. Код "+process.ExitCode);
+                if(process.ExitCode!=0)throw new InvalidOperationException("Установка не завершена. "+String.Join(" • ",lines));
+                return String.Join(" • ",lines);
             }
         }finally{
-            try{dir.Delete(true);}catch(IOException){}catch(UnauthorizedAccessException){}
+            try{dir.Delete(true);}catch(IOException ex){progress.Report(ex.Message);}catch(UnauthorizedAccessException ex){progress.Report(ex.Message);}
         }
     }
 }

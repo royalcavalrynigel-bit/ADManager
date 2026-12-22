@@ -48,14 +48,24 @@
    <DockPanel>
     <local:WindowButtons x:Name="CaptionButtons" DockPanel.Dock="Right" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True"/>
     <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" WindowChrome.IsHitTestVisibleInChrome="True">
-     <Button Name="Theme" AutomationProperties.Name="Сменить тему" Style="{StaticResource Quiet}" ToolTip="Сменить тему" FontFamily="Segoe MDL2 Assets" Content="{DynamicResource ThemeIcon}" FontSize="17"/>
-     <Button Name="Prefs" AutomationProperties.Name="Настройки" Style="{StaticResource Quiet}" ToolTip="Настройки" FontFamily="Segoe MDL2 Assets" Content="&#xE713;" FontSize="17"/>
-     <Button Name="Extra" AutomationProperties.Name="Другие инструменты" Style="{StaticResource Quiet}" ToolTip="Другие инструменты" FontFamily="Segoe MDL2 Assets" Content="&#xE712;" FontSize="17">
+     <Button Name="Theme" AutomationProperties.Name="Сменить тему" Style="{StaticResource Quiet}" ToolTip="Сменить тему"><Image Source="{DynamicResource ThemeGlyph}" Width="18" Height="18"/></Button>
+     <Button Name="Prefs" AutomationProperties.Name="Настройки" Style="{StaticResource Quiet}" ToolTip="Настройки"><Image Source="{StaticResource Glyph.Gear}" Width="18" Height="18" Margin="0" VerticalAlignment="Center" IsHitTestVisible="False"/></Button>
+     <Button Name="Extra" AutomationProperties.Name="Другие инструменты" Style="{StaticResource Quiet}" ToolTip="Другие инструменты">
+      <UniformGrid Columns="2" Rows="2" Width="19" Height="19"><Rectangle Fill="#70BFFF" Margin="1.3" RadiusX="2" RadiusY="2"/><Rectangle Fill="#9C95FF" Margin="1.3" RadiusX="2" RadiusY="2"/><Rectangle Fill="#44D9BE" Margin="1.3" RadiusX="2" RadiusY="2"/><Rectangle Fill="#4496FF" Margin="1.3" RadiusX="2" RadiusY="2"/></UniformGrid>
       <Button.ContextMenu>
-       <ContextMenu>
-        <MenuItem Name="History" Header="Журнал действий"/>
-        <Separator/><MenuItem Name="Book" Header="Телефонный справочник"/><MenuItem Name="Phones" Header="IP-телефония"/>
-        <MenuItem Name="Legacy" Header="Классический AD Manager"/>
+       <ContextMenu Tag="Дополнительные инструменты" MinWidth="278" FontFamily="Segoe UI" FontSize="14" StaysOpen="False">
+
+        <MenuItem Name="History" Header="Журнал действий"><MenuItem.Icon><Canvas Width="24" Height="24"><Path Fill="#FC2847" Stroke="#FF2B2B" Data="M1,5 L11,8 13,8 23,5 23,19 12,23 1,19Z"/><Path Fill="#FFB7D3" Data="M3,2 Q8,2 12,6 Q16,2 21,2 V16 L12,20 3,16Z"/><Path Stroke="#A42167" Data="M12,6 V20 M5,7 L10,9 M5,10 L10,12 M14,9 L19,7 M14,12 L19,10"/></Canvas></MenuItem.Icon></MenuItem>
+
+        <MenuItem Name="ArchiveLog" Header="Архив действий"><MenuItem.Icon><Canvas Width="24" Height="24"><Path Fill="#C37E30" Data="M1,9 L12,6 23,9 21,20 3,20Z"/><Path Fill="#F4C893" Stroke="#956434" Data="M4,14 V3 H9 V14Z M10,14 V2 H15 V14Z M15,14 L17,4 21,5 19,14Z"/><Path Fill="#FFA812" Data="M1,10 L12,13 23,10 22,20 12,23 2,20Z"/><Path Stroke="White" StrokeThickness="2" Data="M8,16 H15"/></Canvas></MenuItem.Icon></MenuItem>
+
+        <MenuItem Name="PingHistory" Header="Журнал пинга"><MenuItem.Icon><Canvas Width="24" Height="24"><Rectangle Width="22" Height="18" Canvas.Left="1" Canvas.Top="3" RadiusX="3" RadiusY="3" Stroke="#5865F2" StrokeThickness="2" Fill="#05060A"/><Path Stroke="White" StrokeThickness="1.6" Data="M5,8 L10,12 5,16 M12,16 H18"/></Canvas></MenuItem.Icon></MenuItem>
+<Separator Margin="6,6" Background="{DynamicResource Line}"/>
+        <MenuItem Name="Book" Header="Телефонный справочник"><MenuItem.Icon><Canvas Width="24" Height="24"><Path Fill="#939EAC" Stroke="#080A0F" StrokeThickness="1.4" Data="M2,5 L6,1 11,7 8,10 Q10,14 14,16 L17,13 23,18 19,23 Q6,20 2,5Z"/></Canvas></MenuItem.Icon></MenuItem>
+
+        <MenuItem Name="Phones" Header="IP-телефония"><MenuItem.Icon><Canvas Width="24" Height="24"><Ellipse Width="17" Height="17" Canvas.Left="1" Canvas.Top="2" Fill="#174B75" Stroke="#69C7FF"/><Path Stroke="#69C7FF" Data="M1,10 H18 M3,6 H16 M3,15 H15 M10,2 Q1,10 10,19 Q18,10 10,2"/><Rectangle Width="10" Height="15" Canvas.Left="13" Canvas.Top="8" RadiusX="2" RadiusY="2" Fill="#455E7B" Stroke="#9BAEC5"/><Path Stroke="White" Data="M15,11 H21 V14 H15Z M16,17 H20 M16,20 H20"/></Canvas></MenuItem.Icon></MenuItem>
+
+        <MenuItem Name="DirectoryTools" Header="Active Directory"><MenuItem.Icon><Canvas Width="24" Height="24"><Path Fill="#FFBC46" Data="M1,4 H9 L12,7 H23 V21 H1Z"/><Path Fill="#FFE49F" Data="M2,9 H22 V20 H2Z"/><Path Fill="#4585C8" Data="M9,10 A3,3 0 1 1 8.99,10 M3,20 Q9,12 15,20Z M17,11 A2,2 0 1 1 16.99,11 M14,17 Q19,14 22,20 H17Z"/></Canvas></MenuItem.Icon></MenuItem>
        </ContextMenu>
       </Button.ContextMenu>
      </Button>
@@ -97,11 +107,11 @@
      <TextBlock Name="BrandName" Text="AD Manager" VerticalAlignment="Center" FontSize="19" FontWeight="SemiBold" Margin="10,0,0,0"/>
     </StackPanel>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" WindowChrome.IsHitTestVisibleInChrome="True">
-     <Button Name="Machines" Style="{StaticResource SectionTab}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE770;"/><TextBlock Name="MachinesLabel" Text="Компьютеры"/></StackPanel></Button>
-     <Button Name="Favorites" Style="{StaticResource SectionTab}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE734;"/><TextBlock Text="Избранное"/></StackPanel></Button>
-     <Button Name="Monitor" Style="{StaticResource SectionTab}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE9D9;"/><TextBlock Text="Контроль АИС"/></StackPanel></Button>
-     <Button Name="NotesButton" ToolTip="Поиск по всем локальным заметкам   Ctrl+Shift+F" Style="{StaticResource SectionTab}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE70B;"/><TextBlock Text="Заметки"/></StackPanel></Button>
-     <Button Name="Builder" Style="{StaticResource SectionTab}"><StackPanel Orientation="Horizontal"><TextBlock Name="BuilderIcon" Style="{StaticResource Icon}" Text="&#xE90F;"/><TextBlock Text="FixBuilder"/></StackPanel></Button>
+     <Button Name="Machines" Style="{StaticResource SectionTab}"><StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Monitor}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Name="MachinesLabel" Text="Компьютеры"/></StackPanel></Button>
+     <Button Name="Monitor" Style="{StaticResource SectionTab}"><StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Pulse}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="Контроль АИС"/></StackPanel></Button>
+     <Button Name="Favorites" Style="{StaticResource SectionTab}"><StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Star}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="Избранное"/></StackPanel></Button>
+     <Button Name="NotesButton" ToolTip="Поиск по всем локальным заметкам   Ctrl+Shift+F" Style="{StaticResource SectionTab}"><StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Note}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="Заметки"/></StackPanel></Button>
+     <Button Name="Builder" Style="{StaticResource SectionTab}"><StackPanel Orientation="Horizontal"><Image Name="BuilderIcon" Source="{StaticResource Glyph.Box}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="FixBuilder"/></StackPanel></Button>
     </StackPanel>
    </DockPanel>
   </Border>
@@ -156,14 +166,14 @@
      </Grid>
     </Border>
     <Button Name="NewNote" Grid.Column="2" HorizontalAlignment="Right" Style="{StaticResource Primary}" Visibility="Collapsed">
-     <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE710;"/><TextBlock Text="Новая заметка"/></StackPanel>
+     <StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.NewNote}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="Новая заметка"/></StackPanel>
     </Button>
     <StackPanel Name="DirectoryActions" Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right">
      <Button Name="Export" Height="36" Margin="0" Background="{DynamicResource DeskPanel}" BorderBrush="{DynamicResource DeskEdge}" Padding="10,7" AutomationProperties.Name="Экспорт CSV">
-      <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE896;"/><TextBlock Text="Экспорт CSV"/></StackPanel>
+      <StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Csv}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="Экспорт CSV"/></StackPanel>
      </Button>
      <Button Name="PrintersButton" Height="36" Margin="8,0,0,0" Padding="10,7" Background="{DynamicResource DeskPanel}" BorderBrush="{DynamicResource DeskEdge}" ToolTip="Открыть локальную базу принтеров выбранного подразделения">
-      <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE749;"/><TextBlock Text="Принтеры"/></StackPanel>
+      <StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Printer}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="Принтеры"/></StackPanel>
      </Button>
     </StackPanel>
    </Grid>
@@ -199,7 +209,7 @@
       <CheckBox Name="Disabled" Grid.Column="3" Content="Отключённые в AD" Margin="10,21,24,0" VerticalAlignment="Center" ToolTip="Показать только отключённые учётные записи" Cursor="Hand" Template="{StaticResource DeskCheck}"/>
       <Grid Grid.Column="4" VerticalAlignment="Bottom" Height="36">
        <Button Name="Refresh" Height="36" Style="{StaticResource Primary}" Margin="0" Padding="9,6" ToolTip="Загрузить из Active Directory (F5)" AutomationProperties.Name="Обновить">
-        <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE72C;"/><TextBlock Text="Обновить"/><TextBlock Text="F5" FontFamily="Consolas" FontSize="12" Margin="12,0,0,0" VerticalAlignment="Center" Opacity=".9"/></StackPanel>
+        <StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Refresh}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Name="RefreshLabel" Text="Обновить"/><TextBlock Text="F5" FontFamily="Consolas" FontSize="12" Margin="12,0,0,0" VerticalAlignment="Center" Opacity=".9"/></StackPanel>
        </Button>
        <Button Name="Stop" Content="Остановить" Margin="0" Visibility="Collapsed"/>
       </Grid>
@@ -211,6 +221,7 @@
      </WrapPanel>
     </StackPanel>
    </Border>
+   <local:SessionJournal x:Name="Activity" DockPanel.Dock="Top" Height="85" Margin="0,0,0,10" AutomationProperties.Name="Результаты ручного пинга"/>
    <Grid>
     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="11"/><ColumnDefinition Width="290"/></Grid.ColumnDefinitions>
     <Border Style="{StaticResource ConsolePanel}" Grid.Column="2" Name="SidePanel">
@@ -224,36 +235,41 @@
       </StackPanel>
       <DockPanel Name="Details" Visibility="Collapsed">
        <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="14,7">
-        <Button Name="Restart" Style="{StaticResource RestartButton}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE777;"/><TextBlock Text="Перезагрузить ПК…"/></StackPanel></Button>
+        <Button Name="Restart" Style="{StaticResource RestartButton}"><StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Power}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="Перезагрузить ПК…"/></StackPanel></Button>
        </Border>
        <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="15,13">
          <DockPanel>
-          <Button DockPanel.Dock="Right" Style="{StaticResource Quiet}" FontFamily="Segoe MDL2 Assets" Name="Star" AutomationProperties.Name="Избранное" FontSize="17"/>
-          <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" FontSize="18" Foreground="{DynamicResource Accent}" Text="&#xE7F4;"/>
+          <Button DockPanel.Dock="Right" Style="{StaticResource Quiet}" Name="Star" AutomationProperties.Name="Избранное"><Image Name="StarIcon" Width="18" Height="18" Source="{StaticResource Glyph.StarOutline}"/></Button>
+           <Button DockPanel.Dock="Right" Name="CopyHost" Style="{StaticResource Quiet}" Padding="6,4" ToolTip="Копировать имя ПК" AutomationProperties.Name="Копировать имя ПК"><Image Source="{StaticResource Glyph.Copy}" Width="16" Height="16" Margin="0" VerticalAlignment="Center" IsHitTestVisible="False"/></Button>
+          <Image DockPanel.Dock="Left" Source="{StaticResource Glyph.Monitor}" Width="18" Height="18" Margin="0,0,7,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
           <TextBlock Name="Computer" FontSize="19" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
          </DockPanel>
          <DockPanel Margin="1,1,0,10">
           <Button DockPanel.Dock="Right" Name="CopyIp" AutomationProperties.Name="Копировать IP" Style="{StaticResource Quiet}" ToolTip="Копировать IP" Padding="4,4">
-           <StackPanel Orientation="Horizontal"><TextBlock Name="IpValue" Typography.NumeralAlignment="Tabular"/><TextBlock Text="&#xE8C8;" FontFamily="Segoe MDL2 Assets" Margin="6,0,0,0"/></StackPanel>
+           <StackPanel Orientation="Horizontal"><TextBlock Name="IpValue" Typography.NumeralAlignment="Tabular"/><Image Source="{StaticResource Glyph.Copy}" Width="15" Height="15" Margin="6,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/></StackPanel>
           </Button>
           <TextBlock Name="Network" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" FontWeight="SemiBold"/>
          </DockPanel>
+         <DockPanel>
+          <Button Name="Ping" Content="Пинг" ContentTemplate="{StaticResource Action.Ping}" Style="{StaticResource Quiet}" Padding="8,5" DockPanel.Dock="Right" VerticalAlignment="Center" Foreground="{DynamicResource Accent}" Background="{DynamicResource DeskActive}" Margin="4,0,0,8"/>
+          <StackPanel>
          <TextBlock Name="OwnerName" TextWrapping="Wrap" FontSize="16" FontWeight="SemiBold" Margin="2,0,0,4"/>
          <TextBlock Name="Contact" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="2,1,0,12"/>
-         <DockPanel>
-          <Button Margin="4,3,0,3" Name="ChooseConnection" AutomationProperties.Name="Выбрать способ подключения" DockPanel.Dock="Right" Content="▾" Background="{DynamicResource Selected}" Foreground="{DynamicResource Accent}" ToolTip="Выбрать способ подключения"/>
-          <Button Name="Connect" Margin="0,3" Style="{StaticResource Primary}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE83B;"/><TextBlock Name="ConnectionLabel" Text="Подключиться"/></StackPanel></Button>
+          </StackPanel>
          </DockPanel>
-         <Button Name="Files" Margin="0,3" Style="{StaticResource {x:Type Button}}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE8B7;"/><TextBlock Text="Файлообменник"/></StackPanel></Button>
-         <Button Name="PCNotes" Style="{StaticResource Quiet}" Margin="0,3" Background="{DynamicResource Stripe}" Foreground="{DynamicResource Ink}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE70B;"/><TextBlock Name="PCNotesLabel" Text="Заметки о ПК"/></StackPanel></Button>
-         <Button Name="More" Margin="0,3" Foreground="{DynamicResource Accent}" Background="{DynamicResource DeskActive}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE9D9;"/><TextBlock Text="Карточка и диагностика"/></StackPanel></Button>
+         <DockPanel>
+          <Button Name="Connect" Margin="0,3" Style="{StaticResource Primary}"><StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Connect}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Name="ConnectionLabel" Text="Подключиться"/></StackPanel></Button>
+         </DockPanel>
+         <Button Name="Files" Margin="0,3" Style="{StaticResource {x:Type Button}}"><StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Files}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="Файлообменник"/></StackPanel></Button>
+         <Button Name="PCNotes" Style="{StaticResource Quiet}" Margin="0,3" Background="{DynamicResource Stripe}" Foreground="{DynamicResource Ink}"><StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Note}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Name="PCNotesLabel" Text="Заметки о ПК"/></StackPanel></Button>
+         <Button Name="More" Margin="0,3" Foreground="{DynamicResource Accent}" Background="{DynamicResource DeskActive}"><StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Heart}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="Карточка и диагностика"/></StackPanel></Button>
          <Border Height="1" Background="{DynamicResource Line}" Margin="0,14,0,7"/>
          <DockPanel Margin="0,6"><TextBlock Width="88" Foreground="{DynamicResource Muted}" Text="Система"/><TextBlock Name="OSValue" TextWrapping="Wrap" TextAlignment="Right" FontWeight="SemiBold"/></DockPanel>
          <DockPanel Margin="0,6"><TextBlock Width="88" Foreground="{DynamicResource Muted}" Text="АИС"/><TextBlock Name="AisValue" TextWrapping="Wrap" TextAlignment="Right" FontWeight="SemiBold"/></DockPanel>
          <DockPanel Margin="0,6"><TextBlock Width="88" Foreground="{DynamicResource Muted}" Text="Фиксы"/><TextBlock Name="FixValue" TextWrapping="Wrap" TextAlignment="Right" FontWeight="SemiBold"/></DockPanel>
          <TextBlock Name="AisError" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
-         <Button Name="Check" Style="{StaticResource Quiet}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Icon}" Text="&#xE72C;"/><TextBlock Text="Обновить сведения"/></StackPanel></Button>
+         <Button Name="Check" Style="{StaticResource Quiet}"><StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Refresh}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Text="Обновить сведения"/></StackPanel></Button>
         </StackPanel>
        </ScrollViewer>
       </DockPanel>
@@ -265,12 +281,12 @@
       <DockPanel Name="ResultsBar" DockPanel.Dock="Top" Margin="10,8">
        <TextBlock DockPanel.Dock="Right" Name="Counts" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="13" Margin="8,0"/>
        <StackPanel Name="Filters" Orientation="Horizontal">
-        <Button Name="ShowAll" Style="{StaticResource StatusTab}"/>
+        <Button Name="ShowAll" Style="{StaticResource StatusTab}"><StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Grid}" Width="15" Height="15" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Name="TotalCount"/></StackPanel></Button>
         <Button Name="ShowOnline" Style="{StaticResource StatusTab}">
-         <StackPanel Orientation="Horizontal"><Ellipse Width="6" Height="6" Margin="0,1,7,0" Fill="{DynamicResource Good}"/><TextBlock Name="OnlineCount"/></StackPanel>
+         <StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Ok}" Width="15" Height="15" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Name="OnlineCount"/></StackPanel>
         </Button>
         <Button Name="ShowOffline" Style="{StaticResource StatusTab}" ToolTip="Нет ответа ICMP или ошибка DNS. Это не означает, что ПК выключен.">
-         <StackPanel Orientation="Horizontal"><Ellipse Width="6" Height="6" Margin="0,1,7,0" Stroke="{DynamicResource Muted}" StrokeThickness="1.5"/><TextBlock Name="OfflineCount"/></StackPanel>
+         <StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Offline}" Width="15" Height="15" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Name="OfflineCount"/></StackPanel>
         </Button>
        </StackPanel>
       </DockPanel>
@@ -304,6 +320,7 @@
           <DataGridTextColumn Header="АИС" Binding="{Binding Version}" ElementStyle="{StaticResource GridText}" Width="123" MinWidth="90"/>
           <DataGridTextColumn Header="Фиксы" Binding="{Binding Patches}" ElementStyle="{StaticResource GridText}" Width="112" MinWidth="80"/>
           <DataGridTextColumn Header="Проверка" Binding="{Binding State}" ElementStyle="{StaticResource GridText}" Width="160" MinWidth="112"/>
+          <DataGridTextColumn Header="Оценка" Visibility="Collapsed" SortMemberPath="Rating" Binding="{Binding RatingLabel}" ElementStyle="{StaticResource GridText}" Width="90"/>
          </DataGrid.Columns>
         </DataGrid>
         <DataGrid Name="Records" Background="{DynamicResource DeskPanel}" RowBackground="{DynamicResource DeskPanel}" HorizontalGridLinesBrush="{DynamicResource DeskRule}" RowHeight="32" FrozenColumnCount="1" Style="{StaticResource ReportGrid}" Visibility="Collapsed">
@@ -313,6 +330,9 @@
           <DataGridTextColumn Header="Описание" Width="2*" Binding="{Binding Description}" ElementStyle="{StaticResource ReportText}"/>
           <DataGridTextColumn Header="Состояние" Width="140" Binding="{Binding State}"/>
           <DataGridTextColumn Header="Тип" Width="140" Binding="{Binding Type}"/>
+          <DataGridTextColumn Header="Компьютер" Width="125" Binding="{Binding Machine}" ElementStyle="{StaticResource ReportText}"/>
+          <DataGridTextColumn Header="Домен" Width="120" Binding="{Binding Domain}" ElementStyle="{StaticResource ReportText}"/>
+          <DataGridTextColumn Header="Заметка" Width="2*" Binding="{Binding Memo}" ElementStyle="{StaticResource ReportText}"/>
          </DataGrid.Columns>
         </DataGrid>
        </Grid>

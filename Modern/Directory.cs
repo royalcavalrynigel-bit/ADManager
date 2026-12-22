@@ -28,6 +28,10 @@ public class Station : System.ComponentModel.INotifyPropertyChanged {
     public string Version {get;set;}
     public string Patches {get;set;}
     public string State {get;set;}
+    public int? Rating {get;set;}
+    public string RatingLabel {get{return Rating.HasValue?Rating+"  "+Ratings.Faces[Rating.Value]:"";}}
+    public string RatingColor {get{return Ratings.Colors[Rating??0];}}
+    internal string Person,Login;
     internal string Users, FixVersion, Error, DnsName, Domain;
     internal string NoteKey {get{return Domain+"\\"+Name;}}
     internal bool Workstation;
@@ -43,7 +47,7 @@ public class Station : System.ComponentModel.INotifyPropertyChanged {
         return snapshot;
     }
     internal void Apply(Station s) {
-        Ip=s.Ip; Online=s.Online; Latency=s.Latency; Version=s.Version; Patches=s.Patches;
+        Login=s.Login;Person=s.Person;Ip=s.Ip; Online=s.Online; Latency=s.Latency; Version=s.Version; Patches=s.Patches;
         Error=s.Error; FixVersion=s.FixVersion; Phone=s.Phone; Location=s.Location; Notify();
     }
     internal string Compare(string version,string fixes) {
@@ -99,13 +103,14 @@ internal static class DirectoryReader {
             "msDS-User-Account-Control-Computed","msDS-UserPasswordExpiryTimeComputed","accountExpires"};
         using(var root=new DirectoryEntry("LDAP://"+s.Users))
         using(var search=new DirectorySearcher(root,"(&(objectCategory=person)(objectClass=user)(displayName="+Escape(s.Owner)+"*)(!(userAccountControl:1.2.840.113556.1.4.803:=2)))",
-            full?fields:new[]{"telephoneNumber","physicalDeliveryOfficeName"})) {
+            full?fields:new[]{"telephoneNumber","physicalDeliveryOfficeName","displayName","sAMAccountName"})) {
             search.SizeLimit=2;
             search.ClientTimeout=TimeSpan.FromSeconds(8);
             using(var matches=search.FindAll()) {
                 if(matches.Count!=1) return full?(matches.Count==0?"Нет совпадения в AD.":"Найдено несколько пользователей. Уточните ФИО."):"";
                 var r=matches[0];
                 if(!full){
+                    s.Person=Value(r,"displayName");s.Login=Value(r,"sAMAccountName");
                     if(String.IsNullOrWhiteSpace(s.Location))s.Location=Value(r,"physicalDeliveryOfficeName");
                     return Value(r,"telephoneNumber");
                 }
@@ -174,10 +179,62 @@ internal static class DirectoryReader {
         return String.Join("\n",lines);
     }
     static string Gb(object value) { return (Convert.ToDouble(value)/1073741824).ToString("0.0")+" ГБ"; }
-    internal static void Probe(Station s,bool ais) {
-        Network(s);
-        try { s.Phone=Account(s,false); } catch { s.Phone="Ошибка AD"; }
-        if(ais)ReadAis(s);
+    // A timed-out synchronous LDAP or UNC call can outlive the UI deadline.
+    // Its permit stays occupied until the OS actually returns.
+    static readonly SemaphoreSlim devices=new SemaphoreSlim(10),versions=new SemaphoreSlim(10);
+    internal static async Task BoundedProbe(Station pc,bool ais,CancellationToken token,
+        Action<Station> testProbe=null,int deadline=6500,bool networkOnly=false,bool includeAccount=false){
+        var pool=ais?versions:devices;
+        var copy=pc.Copy();
+        if(!await pool.WaitAsync(1200,token)){
+            pc.Online="Тайм-аут";pc.Error="Заняты сетевые запросы";pc.Notify();return;
+        }
+        using(var stop=CancellationTokenSource.CreateLinkedTokenSource(token)){
+            var ct=stop.Token;
+            var work=Task.Run(()=>{
+                try{
+                    if(ct.IsCancellationRequested)return;
+                    if(testProbe!=null){testProbe(copy);return;}
+                    Network(copy);
+                    if(ct.IsCancellationRequested||networkOnly)return;
+                    if(ais){
+                        if(!CanReadAis(copy,SmbAvailable)){
+                            copy.Version=copy.Patches=copy.FixVersion="";
+                            copy.Error=copy.Ip==""?"Ошибка DNS":"SMB недоступен";return;
+                        }
+                        if(!ct.IsCancellationRequested)ReadAis(copy);
+                    }
+                    if((!ais||includeAccount)&&!ct.IsCancellationRequested){
+                        try{copy.Phone=Account(copy,false);}catch{copy.Phone="Ошибка AD";}
+                    }
+                }catch(Exception ex){copy.Online="Ошибка";copy.Error=ex.Message;}
+                finally{pool.Release();}
+            });
+            if(await Task.WhenAny(work,Task.Delay(deadline,ct))==work){
+                stop.Cancel();
+                if(!token.IsCancellationRequested)pc.Apply(copy);
+            }else{
+                stop.Cancel();
+                if(token.IsCancellationRequested)return;
+                pc.Error="Истекло время ожидания";pc.Online="Тайм-аут";pc.Latency=null;pc.Notify();
+            }
+        }
+    }
+    internal static bool CanReadAis(Station pc,Func<string,bool> reachable){
+        return !String.IsNullOrEmpty(pc.Ip)&&reachable(pc.Ip);
+    }
+    static bool SmbAvailable(string ip){
+        var address=IPAddress.Parse(ip);
+        using(var socket=new System.Net.Sockets.TcpClient(address.AddressFamily)){
+            try{
+                var connect=socket.BeginConnect(address,445,null,null);
+                using(var handle=connect.AsyncWaitHandle){
+                    if(!handle.WaitOne(900))return false;
+                    socket.EndConnect(connect);
+                    return socket.Connected;
+                }
+            }catch(System.Net.Sockets.SocketException){return false;}
+        }
     }
     internal static void Network(Station s) {
         Host(s.Target);
@@ -192,6 +249,7 @@ internal static class DirectoryReader {
                 if(reply.Status==IPStatus.Success)s.Latency=reply.RoundtripTime;
             }
         } catch { s.Online=s.Ip==""?"Ошибка DNS":"Нет ICMP"; }
+        Desktop.PingLog(s);
     }
     internal static void ReadAis(Station s){
         Host(s.Target);

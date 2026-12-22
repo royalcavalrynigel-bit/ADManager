@@ -1,0 +1,7 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<appSettings>
+  <conf id="version" value="26.9.30.1" />
+  <conf id="path" value="C:\app004\fixes\Client" />
+  <conf id="start_time" value="10" />
+  <conf id="msg_time" value="600" />
+</appSettings>

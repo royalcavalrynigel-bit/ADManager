@@ -24,6 +24,8 @@
 <Compile Include="*.cs"/>
 <Page Include="*.xaml"/>
 <Resource Include="SearchIBeam.cur"/>
+<Resource Include="Startup.png"/>
+<EmbeddedResource Include="..\portable\Install-Rsat.ps1"><LogicalName>Modern.Install-Rsat.ps1</LogicalName></EmbeddedResource>
 </ItemGroup>
 <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets"/>
 <!-- Seed a new output directory without overwriting local deployment settings. -->
@@ -32,6 +34,12 @@
         Condition="!Exists('$(TargetDir)path.xml')" />
   <Copy SourceFiles="..\portable\data\config\optiones.ini" DestinationFolder="$(TargetDir)data\config"
         Condition="!Exists('$(TargetDir)data\config\optiones.ini')" />
+  <Copy SourceFiles="..\portable\directory.local.xml" DestinationFolder="$(TargetDir)" Condition="Exists('..\portable\directory.local.xml') and !Exists('$(TargetDir)directory.local.xml')" />
+  <Copy SourceFiles="..\portable\Install-Rsat.ps1" DestinationFolder="$(TargetDir)" SkipUnchangedFiles="true"/>
   <MakeDir Directories="$(TargetDir)data\utils" />
+  <Copy SourceFiles="..\portable\data\config\FixBuilder.xml" DestinationFolder="$(TargetDir)data\config"
+        Condition="!Exists('$(TargetDir)data\config\FixBuilder.xml')" />
+  <Copy SourceFiles="..\portable\data\utils\7z\7z.exe;..\portable\data\utils\7z\7z.dll;..\portable\data\utils\7z\7zS.sfx"
+        DestinationFolder="$(TargetDir)data\utils\7z" SkipUnchangedFiles="true" />
 </Target>
 </Project>

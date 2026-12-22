@@ -22,6 +22,7 @@ public sealed class BuilderWindow:Window {
         SetResourceReference(BackgroundProperty,"DeskBase");
         var view=new BuilderView{Margin=new Thickness(16)};
         Content=view;
+        WindowButtons.Frame(this);
         Closing+=(o,e)=>{if(!view.CanClose())e.Cancel=true;};
     }
 }
@@ -35,6 +36,11 @@ public partial class BuilderView:UserControl {
         InitializeComponent();
         try {
             string file=Path.Combine(Desktop.Config,"FixBuilder.xml");
+            if(!File.Exists(file)){
+                Folder.Text=Desktop.Get("Source",Folder.Text);
+                VersionBox.Text=Desktop.Get("BuildVersion",VersionBox.Text);
+                Delay.Text=Desktop.Get("Delay",Delay.Text);Duration.Text=Desktop.Get("Duration",Duration.Text);
+            }
             if(File.Exists(file))foreach(var setting in XDocument.Load(file).Descendants("conf")){
                 string value=(string)setting.Attribute("value");
                 switch((string)setting.Attribute("id")){
@@ -45,9 +51,6 @@ public partial class BuilderView:UserControl {
                 }
             }
         } catch(Exception e){Report.Text=e.Message;}
-        Folder.Text=Desktop.Get("Source",Folder.Text);
-        VersionBox.Text=Desktop.Get("BuildVersion",VersionBox.Text);
-        Delay.Text=Desktop.Get("Delay",Delay.Text); Duration.Text=Desktop.Get("Duration",Duration.Text);
         Many.IsChecked=Desktop.Get("BuildMultiple","0")=="1";
         Folder.TextChanged+=(o,e)=>ResetList();
         foreach(var field in new[]{Folder,VersionBox,Delay,Duration})
@@ -63,36 +66,66 @@ public partial class BuilderView:UserControl {
         };
         Many.Click+=async(o,e)=>await DiscoverFolders();
         Discover.Click+=async(o,e)=>await DiscoverFolders();
-        All.Click+=(o,e)=>SelectAll(true);
-        None.Click+=(o,e)=>SelectAll(false);
+        Include.Click+=(o,e)=>Transfer(List,true);
+        Exclude.Click+=(o,e)=>Transfer(SelectedFixes,false);
+        foreach(var list in new[]{List,SelectedFixes}){
+            list.MouseDoubleClick+=(o,e)=>{
+                if(ItemsControl.ContainerFromElement(list,e.OriginalSource as DependencyObject) is ListBoxItem)
+                    Transfer(list,list==List);
+            };
+        }
+        All.Click+=(o,e)=>{selected.UnionWith(folders.Keys);RefreshLists();};
+        None.Click+=(o,e)=>{selected.Clear();RefreshLists();};
         Validate.Click+=async(o,e)=>await Run(false);
         Create.Click+=async(o,e)=>await Run(true);
         Cancel.Click+=(o,e)=>RequestCancel();
         History.Click+=(o,e)=>Desktop.Journal(true);
         ResetList();
     }
+    internal void SaveConfig(Package job){
+        Directory.CreateDirectory(Desktop.Config);
+        string file=Path.Combine(Desktop.Config,"FixBuilder.xml");
+        var doc=File.Exists(file)?XDocument.Load(file):new XDocument(new XElement("appSettings"));
+        var values=new Dictionary<string,string>{{"version",job.Version},{"path",Folder.Text.Trim()},
+            {"start_time",job.Delay},{"msg_time",job.Duration}};
+        foreach(var pair in values){
+            var entry=doc.Root.Elements("conf").FirstOrDefault(x=>(string)x.Attribute("id")==pair.Key);
+            if(entry==null){entry=new XElement("conf",new XAttribute("id",pair.Key));doc.Root.Add(entry);}
+            entry.SetAttributeValue("value",pair.Value);
+        }
+        var tmp=file+"."+Guid.NewGuid().ToString("N")+".tmp";
+        try{
+            doc.Save(tmp);
+            if(File.Exists(file))File.Replace(tmp,file,null);else File.Move(tmp,file);
+        }finally{if(File.Exists(tmp))File.Delete(tmp);}
+    }
+    SortedDictionary<int,string> folders=new SortedDictionary<int,string>();
+    readonly SortedSet<int> selected=new SortedSet<int>();
+    void RefreshLists(){
+        List.ItemsSource=folders.Keys.Where(n=>!selected.Contains(n)).ToArray();
+        SelectedFixes.ItemsSource=selected.ToArray();
+        Picker.Visibility=folders.Count==0?Visibility.Hidden:Visibility.Visible;
+        Count.Text=selected.Count+" / "+folders.Count;
+        All.IsEnabled=Include.IsEnabled=List.Items.Count>0;
+        None.IsEnabled=Exclude.IsEnabled=selected.Count>0;
+        MarkChanged();
+    }
+    void Transfer(ListBox from,bool add){
+        var numbers=from.SelectedItems.Cast<int>().ToArray();
+        if(add)selected.UnionWith(numbers);else selected.ExceptWith(numbers);
+        RefreshLists();
+    }
     void ResetList(){
-        List.Items.Clear();
+        folders.Clear();selected.Clear();RefreshLists();
         bool many=Many.IsChecked==true;
         Discover.IsEnabled=many;
         SelectionBar.Visibility=many?Visibility.Visible:Visibility.Collapsed;
         Guide.Visibility=Visibility.Visible;
         GuideText.Text=many?"Нажмите «Найти», чтобы выбрать исправления.":"Один каталог Client";
-        Hint.Text=many?"При совпадении путей используется файл из исправления с наибольшим номером.":"Выберите саму папку Client. Для папок вида 1\\Client включите режим по номерам.";
-        Count.Text="0 / 0";
-        All.IsEnabled=None.IsEnabled=false;
+        Hint.Text=many?"Слева — доступные номера, справа — включённые в пакет. При совпадении файлов используется больший номер.":"Выберите саму папку Client. Для папок вида 1\\Client включите режим по номерам.";
     }
     void MarkChanged(){
         if(!Busy&&(Activity.Text=="Проверка завершена"||Activity.Text=="Пакет создан"))SetActivity("Параметры изменены. Повторите проверку.");
-    }
-    void SelectAll(bool value){
-        MarkChanged();
-        foreach(CheckBox box in List.Items)box.IsChecked=value;
-        Count.Text=(value?List.Items.Count:0)+" / "+List.Items.Count;
-    }
-    void CountSelection(){
-        MarkChanged();
-        Count.Text=List.Items.Cast<CheckBox>().Count(b=>b.IsChecked==true)+" / "+List.Items.Count;
     }
     void SetActivity(string text){
         Activity.Text=text;
@@ -147,8 +180,7 @@ public partial class BuilderView:UserControl {
     }
     internal async Task DiscoverFolders(){
         if(Busy)return;
-        var chosen=new HashSet<int>(List.Items.Cast<CheckBox>().Where(b=>b.IsChecked==true)
-            .Select(b=>((KeyValuePair<int,string>)b.Tag).Key));
+        var chosen=selected.ToArray();
         ResetList();
         if(Many.IsChecked!=true||String.IsNullOrWhiteSpace(Folder.Text)){
             Report.Text=Many.IsChecked==true?"Укажите каталог с исправлениями.":"Один каталог Client.";
@@ -160,15 +192,13 @@ public partial class BuilderView:UserControl {
         try{
             var folders=await Task.Run(()=>FindFolders(folder,token),token);
             token.ThrowIfCancellationRequested();
-            foreach(var item in folders){
-                var box=new CheckBox{Content="Исправление "+item.Key,Tag=item,Margin=new Thickness(4),IsChecked=chosen.Contains(item.Key)};
-                box.Click+=(o,e)=>CountSelection();
-                List.Items.Add(box);
-            }
+            this.folders=folders;
+            selected.UnionWith(chosen.Where(folders.ContainsKey));
+            RefreshLists();
             Guide.Visibility=folders.Count==0?Visibility.Visible:Visibility.Collapsed;
             GuideText.Text="Нет папок вида 1\\Client, 2\\Client.";
-            All.IsEnabled=None.IsEnabled=folders.Count>0;
-            CountSelection();
+
+
             Report.Text="Доступно исправлений • "+folders.Count;
             SetActivity("Поиск завершён");
         }catch(OperationCanceledException){SetActivity("Поиск отменён");}
@@ -196,10 +226,9 @@ public partial class BuilderView:UserControl {
         try{
             var job=new Package{Version=VersionBox.Text.Trim(),Delay=Delay.Text.Trim(),Duration=Duration.Text.Trim(),Token=token};
             if(Many.IsChecked==true){
-                foreach(CheckBox box in List.Items)if(box.IsChecked==true){
-                    var pair=(KeyValuePair<int,string>)box.Tag;
-                    job.Numbers.Add(pair.Key);
-                    job.Sources.Add(Path.Combine(pair.Value,"Client"));
+                foreach(int n in selected){
+                    job.Numbers.Add(n);
+                    job.Sources.Add(Path.Combine(folders[n],"Client"));
                 }
             }else job.Sources.Add(Folder.Text.Trim().TrimEnd('\\','/'));
             var warnings=await Task.Run(()=>job.Inspect(),token);
@@ -223,9 +252,9 @@ public partial class BuilderView:UserControl {
             string hash=await Task.Run(()=>job.Build(output,progress),token);
             Note("Создано • "+output+"\nSHA-256 • "+hash);
             SetActivity("Пакет создан");
-            Desktop.Save("Source",Folder.Text);Desktop.Save("BuildVersion",job.Version);
+            try{SaveConfig(job);}catch(Exception ex){Note("Не удалось сохранить FixBuilder.xml • "+ex.Message);}
             Desktop.Save("BuildMultiple",Many.IsChecked==true?"1":"0");
-            Desktop.Save("Delay",job.Delay);Desktop.Save("Duration",job.Duration);
+
             Desktop.Log("FixBuilder • "+job.Version+" • "+String.Join(",",job.Numbers)+" • "+Path.GetFileName(output)+" • SHA-256 "+hash);
         }catch(OperationCanceledException){SetActivity("Операция отменена");Note("Отменено.");}
          catch(Exception ex){SetActivity("Ошибка");Note("Ошибка • "+ex.Message);if(build)Desktop.Log("FixBuilder • ошибка "+ex.GetType().Name);}
@@ -304,17 +333,19 @@ internal class Package {
         Directory.CreateDirectory(work);
         try{
             progress.Report("Подготовка файлов…");
-            foreach(var file in files){
-                Token.ThrowIfCancellationRequested();
-                var path=Path.Combine(work,"Client",file.Key);
-                Directory.CreateDirectory(Path.GetDirectoryName(path));File.Copy(file.Value,path);
-                File.SetAttributes(path,FileAttributes.Normal);
-            }
             var enc=Encoding.GetEncoding(1251);
             File.WriteAllText(Path.Combine(work,"install.bat"),Script(),enc);
             if(Numbers.Count>0)File.WriteAllText(Path.Combine(work,"FixBuilder.Info.conf"),"[FixInfo]\r\nversion="+Version+"\r\nInstalled_fix="+String.Join(",",Numbers)+"\r\n",enc);
-            progress.Report("Создание архива…");
-            Seven(work,"a -mx5 bundle.7z Client install.bat"+(Numbers.Count>0?" FixBuilder.Info.conf":""));
+            // VS2022 updates one archive per Client, adding metadata only on the last pass.
+            for(int i=0;i<Sources.Count;i++){
+                progress.Report("Упаковка Client • "+(i+1)+" / "+Sources.Count);
+                string args="a -mx5 -r0 bundle.7z \""+Path.GetFullPath(Sources[i])+"\"";
+                if(i==Sources.Count-1){
+                    if(Numbers.Count>0)args+=" FixBuilder.Info.conf";
+                    args+=" install.bat";
+                }
+                Seven(work,args);
+            }
             progress.Report("Проверка архива…");Seven(work,"t bundle.7z");
             string hash;
             using(var stream=new FileStream(part,FileMode.CreateNew,FileAccess.ReadWrite,FileShare.None)){
@@ -334,23 +365,48 @@ internal class Package {
             catch(UnauthorizedAccessException){progress.Report("Нет доступа для очистки "+work);}
         }
     }
+    // Keep the Windows-1251 batch file compatible with the VS2022 FixBuilder.
     string Script(){
-        string[] script={
-            "@echo off","chcp 1251 >nul","cd /d \"%~dp0\" || exit /b 1",
-            "set \"APP=%ProgramFiles%\\Ais3Prom\"","if defined ProgramFiles(x86) set \"APP=%ProgramFiles(x86)%\\Ais3Prom\"",
-            "set \"CLIENT=%APP%\\Client\"",
-            "findstr /L /C:\""+Version+"\" \"%CLIENT%\\ApplicationProfilingSettings.xml\" >nul || exit /b 2",
-            "set \"NOTIFY=msg.exe\"","if exist \"%SystemRoot%\\Sysnative\\msg.exe\" set \"NOTIFY=%SystemRoot%\\Sysnative\\msg.exe\"",
-            "\"%NOTIFY%\" console /time:"+Duration+" \"Через "+Delay+" с начнётся установка обновления АИС "+Version+". Сохраните документы и закройте клиент.\"",
-            "timeout /t "+Delay+" /nobreak >nul || exit /b 3",
-            "\"%NOTIFY%\" console /time:"+Duration+" \"Идёт установка. Дождитесь завершения.\"",
-            "taskkill /f /t /im CommonComponents.UnifiedClient.exe 2>nul",
-            "taskkill /f /t /im CommonComponents.Distribution.DeploymentAgent.exe 2>nul",
-            "xcopy Client \"%CLIENT%\\\" /Y /R /H /E >nul || exit /b 4",
-            "\"%CLIENT%\\CommonComponents.Catalog.IndexationUtility.exe\" || exit /b 5",
-            Numbers.Count>0?"copy /Y FixBuilder.Info.conf \"%APP%\\FixBuilder.Info.conf\" >nul || exit /b 6":"rem Single Client",
-            "\"%NOTIFY%\" console /time:"+Duration+" \"Обновление установлено. Можно запустить АИС.\"","exit /b 0"};
-        return String.Join("\r\n",script)+"\r\n";
+        var script=new StringBuilder();
+        script.AppendLine("@ECHO OFF");
+        script.AppendLine("CHCP 1251");
+        script.AppendLine("SET VERSION=\""+Version+"\"");
+        script.AppendLine("SET DIRECTORY=c:\\Program Files");
+        script.AppendLine("IF DEFINED PROGRAMFILES(x86) SET DIRECTORY=c:\\Program Files (x86)");
+        script.AppendLine("IF EXIST \"%DIRECTORY%\\Ais3Prom\\Client\\ApplicationProfilingSettings.xml\" (");
+        script.AppendLine("FINDSTR %VERSION% \"%DIRECTORY%\\Ais3Prom\\Client\\ApplicationProfilingSettings.xml\" && GOTO INSTALLING");
+        script.AppendLine(")");
+        script.AppendLine("GOTO CLEAN");
+        script.AppendLine(":INSTALLING");
+        script.AppendLine("SET NATIVEMSG=%SYSTEMROOT%\\SYSNATIVE\\MSG.EXE");
+        script.AppendLine("SET MSGINFO=CONSOLE /TIME:"+Duration+" \"ЧЕРЕЗ "+Delay+" СЕКУНД НАЧНЁТСЯ УСТАНОВКА HOTFIX'А ДЛЯ АИС НАЛОГ-3 ВЕРСИИ %VERSION%. НЕОБХОДИМО ЗАКРЫТЬ ВСЕ ОТКРЫТЫЕ ДОКУМЕНТЫ, А ТАКЖЕ САМ КЛИЕНТ АИС НАЛОГ-3.\"");
+        script.AppendLine("SET MSGINSTALL=CONSOLE /TIME:"+Duration+" \"ПРОИЗВОДИТСЯ УСТАНОВКА HOTFIX'А ДЛЯ АИС НАЛОГ-3 ВЕРСИИ %VERSION%. ДО ЗАВЕРШЕНИЯ УСТАНОВКИ КЛИЕНТ АИС НАЛОГ-3 НЕ ЗАПУСКАТЬ! ОБЯЗАТЕЛЬНО ДОЖДИТЕСЬ СООБЩЕНИЯ О ЗАВЕРШЕНИИ УСТАНОВКИ HOTFIX'А.\"");
+        script.AppendLine("SET MSGEND=CONSOLE /TIME:"+Duration+" \"HOTFIX ДЛЯ АИС НАЛОГ-3 ВЕРСИИ %VERSION% УСПЕШНО УСТАНОВЛЕН. ДЛЯ НАЧАЛА РАБОТЫ В АИС НАЛОГ-3 ЗАПУСТИТЕ ЯРЛЫК ''КЛИЕНТ АИС НАЛОГ-3 ПРОМ'' НА РАБОЧЕМ СТОЛЕ.\"");
+        script.AppendLine("IF EXIST %NATIVEMSG% (");
+        script.AppendLine("%NATIVEMSG% %MSGINFO%");
+        script.AppendLine(") ELSE (");
+        script.AppendLine("MSG %MSGINFO%");
+        script.AppendLine(")");
+        script.AppendLine("TIMEOUT /T "+Delay+" /NOBREAK");
+        script.AppendLine("IF EXIST %NATIVEMSG% (");
+        script.AppendLine("%NATIVEMSG% %MSGINSTALL%");
+        script.AppendLine(") ELSE (");
+        script.AppendLine("MSG %MSGINSTALL%");
+        script.AppendLine(")");
+        script.AppendLine("TASKKILL /F /T /IM CommonComponents.UnifiedClient.exe 2>NUL");
+        script.AppendLine("TASKKILL /F /T /IM CommonComponents.Distribution.DeploymentAgent.exe 2>NUL");
+        script.AppendLine("XCOPY Client \"%DIRECTORY%\\Ais3Prom\\Client\\\"  /Y /R /H /E  2>&1>NUL");
+        script.AppendLine("\"%DIRECTORY%\\Ais3Prom\\Client\\CommonComponents.Catalog.IndexationUtility.exe\"  2>&1>NUL");
+        if(Numbers.Count>0)script.AppendLine("XCOPY \"FixBuilder.Info.conf\" \"%DIRECTORY%\\Ais3Prom\"  /Y /R 2>&1>NUL");
+        script.AppendLine("IF EXIST %NATIVEMSG% (");
+        script.AppendLine("%NATIVEMSG% %MSGEND%");
+        script.AppendLine(") ELSE (");
+        script.AppendLine("MSG %MSGEND%");
+        script.AppendLine(")");
+        script.AppendLine(":CLEAN");
+        script.AppendLine("CD /D %TEMP%\\ais3fix && RD /Q /S %TEMP%\\ais3fix");
+        script.AppendLine("EXIT");
+        return script.ToString();
     }
 }
 }

@@ -3,19 +3,18 @@
  <DockPanel Margin="20">
   <DockPanel DockPanel.Dock="Top" Margin="0,0,0,17">
    <Border Width="52" Height="52" CornerRadius="16" Background="{DynamicResource Selected}" Margin="0,0,13,0">
-    <TextBlock Text="&#xE770;" FontFamily="Segoe MDL2 Assets" FontSize="23" Foreground="{DynamicResource Accent}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+    <Image Source="{StaticResource Glyph.Monitor}" Width="27" Height="27" Margin="0" VerticalAlignment="Center" IsHitTestVisible="False"/>
    </Border>
-   <Button Name="Refresh" DockPanel.Dock="Right" Content="Обновить" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" VerticalAlignment="Center"/>
-   <Button Name="PCNotes" DockPanel.Dock="Right" Content="Заметки" Style="{StaticResource Quiet}" VerticalAlignment="Center"/>
-   <Button Name="Copy" DockPanel.Dock="Right" Content="Сводка для заявки" Style="{StaticResource Quiet}" ToolTip="Копировать техническую сводку без ФИО, логина и групп AD" VerticalAlignment="Center"/>
+   <Button Name="Refresh" ContentTemplate="{StaticResource Action.Refresh}" DockPanel.Dock="Right" Content="Обновить" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}" VerticalAlignment="Center"/>
+   <Button Name="PCNotes" ContentTemplate="{StaticResource Action.Note}" DockPanel.Dock="Right" Content="Заметки" Style="{StaticResource Quiet}" VerticalAlignment="Center"/>
+   <Button Name="Copy" ContentTemplate="{StaticResource Action.Copy}" DockPanel.Dock="Right" Content="Сводка для заявки" Style="{StaticResource Quiet}" ToolTip="Копировать техническую сводку без ФИО, логина и групп AD" VerticalAlignment="Center"/>
    <StackPanel><TextBlock Name="Hostname" FontSize="24" FontWeight="SemiBold"/><TextBlock Name="Person" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,4,0,0"/></StackPanel>
   </DockPanel>
   <TextBlock Name="Status" DockPanel.Dock="Bottom" Margin="3,12,0,0" TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource Muted}"/>
   <DockPanel DockPanel.Dock="Bottom" LastChildFill="False" Margin="0,14,0,0">
-   <Button Name="Restart" DockPanel.Dock="Right" Content="Перезагрузить ПК…" Style="{StaticResource RestartButton}"/>
-   <Button Name="Connect" Style="{StaticResource Primary}" Content="Configuration Manager"/>
-   <Button Name="Vnc" Content="VNC" ToolTip="Открыть VNC Viewer для этого компьютера" Background="{DynamicResource Card}" BorderBrush="{DynamicResource Line}"/>
-   <Button Name="Files" Content="Файлообменник" Foreground="{DynamicResource Accent}" Background="{DynamicResource Selected}"/>
+   <Button Name="Restart" ContentTemplate="{StaticResource Action.Power}" DockPanel.Dock="Right" Content="Перезагрузить ПК…" Style="{StaticResource RestartButton}"/>
+   <Button Name="Connect" ContentTemplate="{StaticResource Action.Connect}" Style="{StaticResource Primary}" Content="Configuration Manager"/>
+   <Button Name="Files" ContentTemplate="{StaticResource Action.Files}" Content="Файлообменник" Foreground="{DynamicResource Accent}" Background="{DynamicResource Selected}"/>
   </DockPanel>
   <UniformGrid Name="Vitals" DockPanel.Dock="Top" Rows="1" Columns="3" Margin="-4,0,-4,15">
    <Border Style="{StaticResource Panel}" Padding="14" Margin="4,0"><StackPanel>
@@ -40,8 +39,8 @@
   <Border Style="{StaticResource Panel}" Padding="14">
    <DockPanel>
     <WrapPanel DockPanel.Dock="Top">
-     <Button Name="Overview" Content="Обзор" Style="{StaticResource Nav}"/><Button Name="Account" Content="Пользователь AD" Style="{StaticResource Nav}"/><Button Name="Hardware" Content="Оборудование" Style="{StaticResource Nav}"/><Button Name="Software" Content="Программы" Style="{StaticResource Nav}"/>
-     <Button Name="Additional" Content="Дополнительная информация" Style="{StaticResource Nav}"/>
+     <Button Name="Overview" ContentTemplate="{StaticResource Action.Grid}" Content="Обзор" Style="{StaticResource Nav}"/><Button Name="Account" ContentTemplate="{StaticResource Action.User}" Content="Пользователь AD" Style="{StaticResource Nav}"/><Button Name="Hardware" ContentTemplate="{StaticResource Action.Chip}" Content="Оборудование" Style="{StaticResource Nav}"/><Button Name="Software" ContentTemplate="{StaticResource Action.Box}" Content="Программы" Style="{StaticResource Nav}"/>
+     <Button Name="Additional" ContentTemplate="{StaticResource Action.Info}" Content="Дополнительная информация" Style="{StaticResource Nav}"/>
     </WrapPanel>
     <Border DockPanel.Dock="Top" Background="{DynamicResource Line}" Height="1" Margin="0,10"/>
     <Grid>
@@ -76,8 +75,8 @@
      <ScrollViewer Name="ExtraPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
       <StackPanel Margin="6,0,10,4">
        <DockPanel>
-        <Button Name="Inspect" DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="Проверить всё"/>
-        <Button Name="CopyDiagnostics" DockPanel.Dock="Right" Style="{StaticResource Quiet}" Content="Копировать" IsEnabled="False"/>
+        <Button Name="Inspect" ContentTemplate="{StaticResource Action.All}" DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="Проверить всё"/>
+        <Button Name="CopyDiagnostics" ContentTemplate="{StaticResource Action.Copy}" DockPanel.Dock="Right" Style="{StaticResource Quiet}" Content="Копировать" IsEnabled="False"/>
         <StackPanel VerticalAlignment="Center">
          <TextBlock Style="{StaticResource Caption}" Text="Сейчас в системе  ·  локальная консоль"/>
          <TextBlock Text="{Binding Text,ElementName=SessionUser}" Foreground="{DynamicResource Accent}" FontWeight="SemiBold" FontSize="17"/>

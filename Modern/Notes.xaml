@@ -21,7 +21,7 @@
                Background="{DynamicResource DeskPanel}" RowBackground="{DynamicResource DeskPanel}" HorizontalGridLinesBrush="{DynamicResource DeskRule}"
                AutomationProperties.Name="Список заметок">
       <DataGrid.Columns>
-       <DataGridTextColumn Header="Компьютер" Binding="{Binding Computer}" Width="1.25*" MinWidth="115" MaxWidth="230" ElementStyle="{StaticResource ReportText}"/>
+       <DataGridTextColumn Header="Компьютер" Binding="{Binding Label}" Width="1.25*" MinWidth="115" MaxWidth="230" ElementStyle="{StaticResource ReportText}"/>
        <DataGridTextColumn Header="Заметка" Binding="{Binding Preview}" Width="2.4*" MinWidth="145" ElementStyle="{StaticResource ReportText}"/>
        <DataGridTextColumn Header="Домен" Binding="{Binding Domain}" Width="1.2*" MinWidth="110" ElementStyle="{StaticResource ReportText}"/>
        <DataGridTextColumn Header="Изменено" Binding="{Binding Changed}" Width="165" ElementStyle="{StaticResource ReportText}"/>
@@ -42,21 +42,21 @@
     </StackPanel>
     <DockPanel Name="Reader" Visibility="Collapsed">
      <DockPanel DockPanel.Dock="Top">
-      <Button Name="CopyName" DockPanel.Dock="Right" ToolTip="Копировать имя ПК" AutomationProperties.Name="Копировать имя ПК" Style="{StaticResource Quiet}" FontFamily="Segoe MDL2 Assets" Content="&#xE8C8;"/>
+      <Button Name="CopyName" DockPanel.Dock="Right" ToolTip="Копировать имя ПК" AutomationProperties.Name="Копировать имя ПК" Style="{StaticResource Quiet}" Content="Копировать" ContentTemplate="{StaticResource Only.Copy}"/>
       <TextBlock Name="SelectedPC" Style="{StaticResource Heading}" VerticalAlignment="Center"/>
      </DockPanel>
      <TextBlock Name="SelectedDomain" DockPanel.Dock="Top" Foreground="{DynamicResource Muted}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}"/>
      <TextBlock Name="Timestamp" DockPanel.Dock="Top" Margin="0,5,0,14" FontSize="12" Foreground="{DynamicResource Muted}"/>
      <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" LastChildFill="False">
-      <Button Name="Edit" Content="Изменить" Background="{DynamicResource DeskActive}" Foreground="{DynamicResource Accent}"/>
-      <Button Name="Remove" DockPanel.Dock="Right" Content="Удалить" Foreground="{DynamicResource Danger}" Style="{StaticResource Quiet}"/>
+      <Button Name="Edit" ContentTemplate="{StaticResource Action.Edit}" Content="Изменить" Background="{DynamicResource DeskActive}" Foreground="{DynamicResource Accent}"/>
+      <Button Name="Remove" ContentTemplate="{StaticResource Action.Delete}" DockPanel.Dock="Right" Content="Удалить" Foreground="{DynamicResource Danger}" Style="{StaticResource Quiet}"/>
      </DockPanel>
      <TextBox Name="Body" AutomationProperties.Name="Текст заметки" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Background="{DynamicResource DeskField}" BorderThickness="0" Margin="0" Padding="12" FontSize="15"/>
     </DockPanel>
     <DockPanel Name="EditorPanel" Visibility="Collapsed">
      <TextBlock Name="EditorTitle" DockPanel.Dock="Top" Style="{StaticResource Heading}" Margin="0,0,0,12"/>
      <StackPanel DockPanel.Dock="Top">
-      <TextBlock Text="Имя ПК" Style="{StaticResource Caption}"/>
+      <TextBlock Name="HostCaption" Text="Имя ПК" Style="{StaticResource Caption}"/>
       <TextBox Name="Host" AutomationProperties.Name="Имя ПК" MaxLength="150" Margin="0,0,0,10"/>
       <TextBlock Text="Домен" Style="{StaticResource Caption}"/>
       <TextBox Name="Domain" AutomationProperties.Name="Домен" MaxLength="150" Margin="0,0,0,10"/>
@@ -66,7 +66,7 @@
       <TextBlock Name="Error" Foreground="{DynamicResource Danger}" TextWrapping="Wrap" MaxHeight="48" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}"/>
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
        <Button Name="Cancel" Style="{StaticResource Quiet}" Content="Отмена"/>
-       <Button Name="Save" Style="{StaticResource Primary}" Content="Сохранить" ToolTip="Сохранить (Ctrl+Enter)"/>
+       <Button Name="Save" ContentTemplate="{StaticResource Action.Save}" Style="{StaticResource Primary}" Content="Сохранить" ToolTip="Сохранить (Ctrl+Enter)"/>
       </StackPanel>
      </StackPanel>
      <TextBox Name="Draft" MaxLength="6000" Margin="0" AutomationProperties.Name="Текст заметки" VerticalScrollBarVisibility="Auto" TextWrapping="Wrap" AcceptsReturn="True" Background="{DynamicResource DeskField}"/>

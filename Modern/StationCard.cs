@@ -15,6 +15,7 @@ namespace Modern {
         internal StationCard(Station station) {
             pc=station.Copy();
             InitializeComponent();
+        WindowButtons.Frame(this);
             Width=Math.Min(Width,SystemParameters.WorkArea.Width);
             Height=Math.Min(Height,SystemParameters.WorkArea.Height);
             Title="Карточка • "+pc.Name;
@@ -32,10 +33,9 @@ namespace Modern {
                 shell.OpenNotes(pc);
             };
             Files.Click+=(o,e)=>new Exchange(pc).Show();
-            Connect.Click+=(o,e)=>Desktop.Connect(pc,false);
+            Connect.Click+=(o,e)=>Desktop.Connect(pc);
             Inspect.Click+=async(o,e)=>await InspectPC();
             CopyDiagnostics.Click+=(o,e)=>Clipboard.SetText(diagnosticSummary);
-            Vnc.Click+=(o,e)=>Desktop.Connect(pc,true);
             Copy.Click+=(o,e)=>{
                 Clipboard.SetText(String.Join(Environment.NewLine,
                     "ПК   "+pc.Name,"Проверка   "+checkedAt,"ОС   "+SystemName.Text,

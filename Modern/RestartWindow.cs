@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Threading.Tasks;
@@ -28,17 +28,18 @@ namespace Modern {
                 if(active.WindowState==WindowState.Minimized)active.WindowState=WindowState.Normal;
                 active.Activate();
                 if(station!=null&&!String.Equals(station.DnsName,active.target.DnsName,StringComparison.OrdinalIgnoreCase))
-                    MessageBox.Show(active,"Уже открыта перезагрузка для "+active.target.Name+". Выбранный ПК не изменён.","Перезагрузка ПК");
+                    Dialog.Show(active,"Уже открыта перезагрузка для "+active.target.Name+". Выбранный ПК не изменён.","Перезагрузка ПК");
                 return;
             }
             string restriction=RestartService.Restriction(station);
-            if(restriction!=null){MessageBox.Show(restriction);return;}
+            if(restriction!=null){Dialog.Show(restriction);return;}
             active=new RestartWindow(station.Copy());
             active.Show();
         }
         private RestartWindow(Station station){
             target=station;
             InitializeComponent();
+        WindowButtons.Frame(this);
             Title="Перезагрузка • "+target.Name;
             HostLabel.Text=target.DnsName;
             Description.Text=String.IsNullOrWhiteSpace(target.Owner)?"Не заполнено":target.Owner;
@@ -56,7 +57,7 @@ namespace Modern {
             CloseDialog.Click+=(o,e)=>Close();
             Closing+=(o,e)=>{
                 if(sending){e.Cancel=true;return;}
-                if(pending&&MessageBox.Show(this,"На "+target.Name+" отправлен запрос. Закрытие окна не отменит перезагрузку. После закрытия кнопка отмены станет недоступна. Закрыть окно?",
+                if(pending&&Dialog.Show(this,"На "+target.Name+" отправлен запрос. Закрытие окна не отменит перезагрузку. После закрытия кнопка отмены станет недоступна. Закрыть окно?",
                     Title,MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes)e.Cancel=true;
             };
             Closed+=(o,e)=>{timer.Stop();active=null;};
@@ -130,7 +131,7 @@ namespace Modern {
         }
         async Task Withdraw(){
             if(!pending||sending)return;
-            if(MessageBox.Show(this,"Отменить ожидающую перезагрузку "+target.Name+"? Windows отменяет текущий отсчёт на ПК, даже если другой администратор заменил его.",
+            if(Dialog.Show(this,"Отменить ожидающую перезагрузку "+target.Name+"? Windows отменяет текущий отсчёт на ПК, даже если другой администратор заменил его.",
                 Title,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes||!pending)return;
             sending=true;Abort.IsEnabled=CloseDialog.IsEnabled=false;
             Result.Text="Ожидание ответа Windows…";
