@@ -74,7 +74,7 @@ public partial class SessionJournal:UserControl {
         var lines=Rows.Items.Cast<PingEntry>().Where(selected.Contains).Select(x=>x.Line);
         try{Clipboard.SetText(String.Join(Environment.NewLine,lines));}
         catch(System.Runtime.InteropServices.ExternalException){
-            MessageBox.Show("Буфер обмена занят. Повторите копирование.","Log");
+            MessageBox.Show(Ui.T("Буфер обмена занят. Повторите копирование."),"Log");
         }
     }
 

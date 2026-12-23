@@ -19,9 +19,30 @@ internal static class Desktop {
     static XElement settings=new XElement("settings");
     internal static string Get(string key,string fallback="") { return (string)settings.Element(key)??(string)defaults.Element(key)??fallback; }
     internal static void Save(string key,string value) {
-        settings.SetElementValue(key,value);
-        try { Directory.CreateDirectory(Store); settings.Save(Path.Combine(Store,"settings.xml")); }
-        catch(Exception ex) { Dialog.Show(ex.Message,"Не удалось сохранить настройки"); }
+        try { SaveSettings(new Dictionary<string,string>{{key,value}}); }
+        catch(Exception ex) { Dialog.Show(ex.Message,Ui.T("Не удалось сохранить настройки")); }
+    }
+    // Publish the in-memory settings only after the entire file has been committed.
+    internal static void SaveSettings(IDictionary<string,string> changes){
+        var next=new XElement(settings);
+        foreach(var pair in changes)next.SetElementValue(pair.Key,pair.Value);
+        WriteSettings(next,Path.Combine(Store,"settings.xml"));
+        settings=next;
+    }
+    static void WriteSettings(XElement data,string file){
+        file=Path.GetFullPath(file);
+        Directory.CreateDirectory(Path.GetDirectoryName(file));
+        string temp=file+"."+Guid.NewGuid().ToString("N")+".tmp";
+        try{
+            using(var output=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None)){
+                data.Save(output);
+                output.Flush(true);
+            }
+            if(File.Exists(file))File.Replace(temp,file,null);
+            else File.Move(temp,file);
+        }finally{
+            try{File.Delete(temp);}catch(IOException){}catch(UnauthorizedAccessException){}
+        }
     }
     internal static void LoadSettings(string file,string local){
         settings=File.Exists(file)?XElement.Load(file):new XElement("settings");
@@ -29,7 +50,7 @@ internal static class Desktop {
         var retired=settings.Elements().Where(x=>x.Name=="Remote"||x.Name=="VncPath").ToArray();
         if(retired.Length>0){
             foreach(var element in retired)element.Remove();
-            settings.Save(file);
+            WriteSettings(settings,file);
         }
     }
     static readonly object fileLock=new object();
@@ -40,19 +61,19 @@ internal static class Desktop {
         }
     }
     internal static void Log(string action) {
-        try { WriteLog(action); } catch(Exception ex) { Dialog.Show(ex.Message,"Журнал недоступен"); }
+        try { WriteLog(action); } catch(Exception ex) { Dialog.Show(ex.Message,Ui.T("Журнал недоступен")); }
     }
     internal static void Journal(bool builds=false,bool archive=false,bool ping=false) {
-        var history=WindowFor(ping?"Журнал пинга":archive?"Архив действий":"Журнал действий",790,510);
+        var history=WindowFor(ping?Ui.T("Журнал пинга"):archive?Ui.T("Архив действий"):Ui.T("Журнал действий"),790,510);
         string path=Path.Combine(Store,ping?"ping.log":"actions.log");
-        lock(fileLock) history.Content=new TextBox{IsReadOnly=true,Text=File.Exists(path)?String.Join("\n",File.ReadLines(path).Where(line=>!builds||line.Contains("FixBuilder •")).Reverse().Skip(archive?500:0).Take(archive?Int32.MaxValue:500)):"Пока нет записей",TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+        lock(fileLock) history.Content=new TextBox{IsReadOnly=true,Text=File.Exists(path)?String.Join("\n",File.ReadLines(path).Where(line=>!builds||line.Contains("FixBuilder •")).Reverse().Skip(archive?500:0).Take(archive?Int32.MaxValue:500)):Ui.T("Пока нет записей"),TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         history.Show();
     }
     internal static void PingLog(Station pc){
         try{
             lock(fileLock){
                 Directory.CreateDirectory(Store);
-                File.AppendAllText(Path.Combine(Store,"ping.log"),DateTime.Now.ToString("s")+"   "+pc.Target+"   "+pc.Ip+"   "+pc.Online+(pc.Latency.HasValue?"   "+pc.Latency+" мс":"")+Environment.NewLine);
+                File.AppendAllText(Path.Combine(Store,"ping.log"),DateTime.Now.ToString("s")+"   "+pc.Target+"   "+pc.Ip+"   "+pc.Online+(pc.Latency.HasValue?"   "+pc.Latency+Ui.T(" мс"):"")+Environment.NewLine);
             }
         }catch(IOException){}catch(UnauthorizedAccessException){}
     }
@@ -76,6 +97,7 @@ internal static class Desktop {
         try {
             var file=Path.Combine(Store,"settings.xml");
             LoadSettings(file,Path.Combine(Home,"directory.local.xml"));
+            Ui.Initialize(Get("Language","ru"));
             ConfigurePaths(Home);
             Palette(Get("Theme")=="dark");
             string mode=args.Length==0?"":args[0].TrimStart('-').ToLowerInvariant();
@@ -85,7 +107,7 @@ internal static class Desktop {
                 app.ShutdownMode=ShutdownMode.OnMainWindowClose;
                 app.Run(new LaunchScreen());
             }
-        } catch(Exception e) { Dialog.Show(e.Message,"Ошибка запуска AD Manager"); }
+        } catch(Exception e) { Dialog.Show(e.Message,Ui.T("Ошибка запуска AD Manager")); }
     }
     static SolidColorBrush Brush(string hex) {return new SolidColorBrush((Color)ColorConverter.ConvertFromString("#"+hex));}
     internal static void Palette(bool dark) {
@@ -131,23 +153,45 @@ internal static class Desktop {
         return button;
     }
     static void Start(string file,string args,string action) {
-        if(!File.Exists(file)) throw new FileNotFoundException("Не найден файл "+file);
+        if(!File.Exists(file)) throw new FileNotFoundException(Ui.T("Не найден файл ")+file);
         using(Process.Start(new ProcessStartInfo(file,args){UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(file)})) {}
         Log(action);
     }
     internal static void Legacy(string mode) {
-        if(!HasClassic){Dialog.Show("Этот режим требует отдельной установки AD_manager.exe рядом с программой.","AD Manager");return;}
-        Start(Path.Combine(Home,"AD_manager.exe"),mode,"Классический AD Manager "+mode); }
+        if(!HasClassic){Dialog.Show(Ui.T("Этот режим требует отдельной установки AD_manager.exe рядом с программой."),"AD Manager");return;}
+        Start(Path.Combine(Home,"AD_manager.exe"),mode,Ui.T("Классический AD Manager ")+mode); }
     internal static event Action SettingsChanged;
+    internal static string ViewerPath(){
+        var paths=new List<string>{Get("CmViewer"),Path.Combine(Utils??Home,@"rct\CmRcViewer.exe"),
+            Path.Combine(Home,@"data\utils\rct\CmRcViewer.exe")};
+        var console=Environment.GetEnvironmentVariable("SMS_ADMIN_UI_PATH");
+        if(!String.IsNullOrWhiteSpace(console)){
+            paths.Add(Path.Combine(console,"CmRcViewer.exe"));
+            paths.Add(Path.Combine(console,@"..\i386\CmRcViewer.exe"));
+        }
+        foreach(var root in new[]{Environment.SpecialFolder.ProgramFilesX86,Environment.SpecialFolder.ProgramFiles})
+            foreach(var folder in new[]{"Microsoft Configuration Manager","Microsoft Endpoint Manager"})
+                foreach(var sub in new[]{@"i386\",@"x64\",""})
+                    paths.Add(Path.Combine(Environment.GetFolderPath(root),folder,@"AdminConsole\bin",sub+"CmRcViewer.exe"));
+        return paths.FirstOrDefault(x=>File.Exists(x)&&String.Equals(Path.GetFileName(x),"CmRcViewer.exe",StringComparison.OrdinalIgnoreCase))??"";
+    }
     internal static void Connect(Station s){
         if(s==null)return;
         try{
             string name=DirectoryReader.Host(s.Target);
-            Start(Path.Combine(Utils,@"rct\CmRcViewer.exe"),name,"Configuration Manager • "+name);
-        }catch(Exception ex){Dialog.Show(ex.Message,"Подключение • "+s.Name);}
+            var viewer=ViewerPath();
+            if(viewer==""){
+                if(Dialog.Show(Application.Current.MainWindow,Ui.T("Клиент Configuration Manager не найден. Указать расположение CmRcViewer.exe?"),Ui.T("Подключение"),MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+                var picker=new Microsoft.Win32.OpenFileDialog{Filter="Configuration Manager|CmRcViewer.exe"};
+                if(picker.ShowDialog()!=true)return;
+                if(!String.Equals(Path.GetFileName(picker.FileName),"CmRcViewer.exe",StringComparison.OrdinalIgnoreCase))return;
+                viewer=picker.FileName;Save("CmViewer",viewer);
+            }
+            Start(viewer,name,"Configuration Manager • "+name);
+        }catch(Exception ex){Dialog.Show(ex.Message,Ui.T("Подключение • ")+s.Name);}
     }
     internal static string[] Paths() {
-        return new[]{@"C:\",@"D:\",@"C:\Install",@"C:\Users","Профиль владельца","Рабочий стол","Документы","Загрузки",@"C:\Program Files (x86)\Ais3Prom",@"C:\Program Files (x86)\Ais3Prom\Client",@"C:\Windows\Temp"}
+        return new[]{@"C:\",@"D:\",@"C:\Install",@"C:\Users",Ui.T("Профиль владельца"),Ui.T("Рабочий стол"),Ui.T("Документы"),Ui.T("Загрузки"),@"C:\Program Files (x86)\Ais3Prom",@"C:\Program Files (x86)\Ais3Prom\Client",@"C:\Windows\Temp"}
             .Concat(Get("Quick").Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries)).Distinct().ToArray();
     }
     internal static bool ValidUrl(string value){
@@ -157,17 +201,17 @@ internal static class Desktop {
     internal static void PhoneBook(Window owner){
         string url=Get("PhoneUrl");
         if(!ValidUrl(url)){
-            if(Dialog.Show(owner,"Указать ссылку на телефонный справочник в настройках?","Телефонный справочник",
+            if(Dialog.Show(owner,Ui.T("Указать ссылку на телефонный справочник в настройках?"),Ui.T("Телефонный справочник"),
                 MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes)Preferences("book");
             return;
         }
         try{Process.Start(new ProcessStartInfo(url){UseShellExecute=true});}
-        catch(Exception ex){Dialog.Show(owner,ex.Message,"Телефонный справочник");}
+        catch(Exception ex){Dialog.Show(owner,ex.Message,Ui.T("Телефонный справочник"));}
     }
     internal static void DirectoryConsole(Window owner){
         string file=Path.Combine(Environment.SystemDirectory,"dsa.msc");
         if(!File.Exists(file)){
-            Dialog.Show(owner,"Оснастка dsa.msc не найдена на этом компьютере.","Active Directory");
+            Dialog.Show(owner,Ui.T("Оснастка dsa.msc не найдена на этом компьютере."),"Active Directory");
             return;
         }
         try{Start(Path.Combine(Environment.SystemDirectory,"mmc.exe"),"\""+file+"\"","Active Directory");}

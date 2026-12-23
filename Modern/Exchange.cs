@@ -18,7 +18,7 @@ public partial class Exchange:Window {
         InitializeComponent();
         WindowButtons.Frame(this);
         host=station.Target;
-        Title="Файлообменник • "+host;
+        Title=Ui.T("Файлообменник • ")+host;
         Subtitle.Text=Environment.MachineName+"   ⇄   "+host+"      "+station.Owner;
         active=LeftPane;
         LeftPane.GotKeyboardFocus+=(o,e)=>{active=LeftPane;Buttons();};
@@ -39,9 +39,9 @@ public partial class Exchange:Window {
         };
         Buttons();
     }
-    void Stop(){if(transfer!=null){transfer.Cancel();Message.Text="Остановка после текущего обращения к диску…";}}
+    void Stop(){if(transfer!=null){transfer.Cancel();Message.Text=Ui.T("Остановка после текущего обращения к диску…");}}
     void Buttons(){
-        SourceLabel.Text=active==LeftPane?"Источник • мой ПК":"Источник • "+host;
+        SourceLabel.Text=active==LeftPane?Ui.T("Источник • мой ПК"):Ui.T("Источник • ")+host;
         bool available=!busy&&transfer==null&&active.Confirmed;
         var rows=active.Selection;
         CreateButton.IsEnabled=available;
@@ -51,11 +51,11 @@ public partial class Exchange:Window {
         MoveButton.IsEnabled=CopyButton.IsEnabled&&ViewButton.IsEnabled;
     }
     string FolderName(string path){
-        var dialog=Desktop.WindowFor("Создать папку",490,220);
+        var dialog=Desktop.WindowFor(Ui.T("Создать папку"),490,220);
         dialog.Owner=this;
         var panel=new StackPanel{Margin=new Thickness(18)};
         var input=new TextBox{Margin=new Thickness(0,10,0,10)};
-        var ok=new Button{Content="Создать",IsDefault=true,Style=(Style)FindResource("Primary")};
+        var ok=new Button{Content=Ui.T("Создать"),IsDefault=true,Style=(Style)FindResource("Primary")};
         ok.Click+=(o,e)=>dialog.DialogResult=true;
         panel.Children.Add(new TextBlock{Text=path,TextTrimming=TextTrimming.CharacterEllipsis,ToolTip=path});
         panel.Children.Add(input);panel.Children.Add(ok);
@@ -63,7 +63,7 @@ public partial class Exchange:Window {
         if(dialog.ShowDialog()!=true)return null;
         string name=input.Text.Trim();
         if(name.Length==0||name.EndsWith(".")||name.IndexOfAny(Path.GetInvalidFileNameChars())>=0)
-            throw new IOException("Введите имя одной папки без пути.");
+            throw new IOException(Ui.T("Введите имя одной папки без пути."));
         return Path.Combine(path,name);
     }
     async Task Execute(Button button){
@@ -81,8 +81,8 @@ public partial class Exchange:Window {
                 await Task.Run(()=>{Transfer.CheckParents(path);Directory.CreateDirectory(folder);});
             }else{
                 if(button==MoveButton||button==DeleteButton){
-                    string question=button==MoveButton?"Переместить без замены?\n"+row.Path+"\n→ "+destination:
-                        "Удалить без корзины?\n"+row.Path+"\nМожно удалить только файл или пустую папку.";
+                    string question=button==MoveButton?Ui.T("Переместить без замены?\n")+row.Path+"\n→ "+destination:
+                        Ui.T("Удалить без корзины?\n")+row.Path+Ui.T("\nМожно удалить только файл или пустую папку.");
                     if(Dialog.Show(this,question,button.Content.ToString(),MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
                 }
                 await Task.Run(()=>{Transfer.CheckParents(path);Transfer.Ordinary(row.Path);});
@@ -91,7 +91,7 @@ public partial class Exchange:Window {
                         using(var reader=new StreamReader(row.Path)){
                             var buffer=new char[65536];
                             int count=reader.ReadBlock(buffer,0,buffer.Length);
-                            return new string(buffer,0,count)+(reader.EndOfStream?"":"\n… Показано начало файла");
+                            return new string(buffer,0,count)+(reader.EndOfStream?"":Ui.T("\n… Показано начало файла"));
                         }
                     });
                     var view=Desktop.WindowFor(row.Name,820,570);
@@ -112,8 +112,8 @@ public partial class Exchange:Window {
                     await Task.Run(()=>{if(row.Folder)Directory.Delete(row.Path,false);else File.Delete(row.Path);});
                 }
             }
-            Message.Text=button.Content+" • Готово";
-            Desktop.Log("Файлообменник • "+button.Content+" • "+path);
+            Message.Text=button.Content+Ui.T(" • Готово");
+            Desktop.Log(Ui.T("Файлообменник • ")+button.Content+" • "+path);
             await from.RefreshFolder();
         }catch(Exception ex){Dialog.Show(this,ex.Message,button.Content.ToString());}
         finally{busy=false;Panels.IsEnabled=Settings.IsEnabled=true;Buttons();}
@@ -124,13 +124,13 @@ public partial class Exchange:Window {
         var to=send?RightPane:LeftPane;
         var selected=from.Selection;
         string destination=to.Current;
-        if(Dialog.Show(this,"Выбрано объектов • "+selected.Length+"\n\nОткуда\n"+from.Current+"\n\nКуда\n"+destination+"\n\nСуществующие файлы будут пропущены. Начать копирование?",
-            "Копирование",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+        if(Dialog.Show(this,Ui.T("Выбрано объектов • ")+selected.Length+Ui.T("\n\nОткуда\n")+from.Current+Ui.T("\n\nКуда\n")+destination+Ui.T("\n\nСуществующие файлы будут пропущены. Начать копирование?"),
+            Ui.T("Копирование"),MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
         transfer=new CancellationTokenSource();
         var current=transfer;
         var job=new Transfer(current.Token);
         Panels.IsEnabled=Settings.IsEnabled=false;Cancel.IsEnabled=true;Buttons();
-        Bar.Value=0;Bar.IsIndeterminate=true;Message.Text="Проверка выбранных папок…";
+        Bar.Value=0;Bar.IsIndeterminate=true;Message.Text=Ui.T("Проверка выбранных папок…");
         string status="";
         try{
             var progress=new Progress<Transfer.Tick>(value=>{
@@ -138,15 +138,15 @@ public partial class Exchange:Window {
                 Bar.IsIndeterminate=false;Bar.Value=value.Percent;Message.Text=value.Label;
             });
             await Task.Run(()=>job.Run(selected,destination,progress));
-            status="Готово";Bar.Value=100;
-        }catch(OperationCanceledException){status="Остановлено";}
-        catch(Exception ex){status="Ошибка • "+ex.Message;}
+            status=Ui.T("Готово");Bar.Value=100;
+        }catch(OperationCanceledException){status=Ui.T("Остановлено");}
+        catch(Exception ex){status=Ui.T("Ошибка • ")+ex.Message;}
         finally{
             Cancel.IsEnabled=false;Bar.IsIndeterminate=false;
             transfer=null;current.Dispose();
             Panels.IsEnabled=Settings.IsEnabled=true;
             Message.Text=status+"   •   "+job.Totals;
-            Desktop.Log("Файлообменник • "+(send?"на ":"с ")+host+" • "+status.Split('•')[0]+" • "+job.Totals);
+            Desktop.Log(Ui.T("Файлообменник • ")+(send?Ui.T("на "):Ui.T("с "))+host+" • "+status.Split('•')[0]+" • "+job.Totals);
         }
         await to.RefreshFolder();Buttons();
     }
@@ -159,11 +159,11 @@ internal sealed class Transfer {
     readonly CancellationToken token;
     int copied,skipped;
     long total,done;
-    internal string Totals {get{return "Файлов скопировано "+copied+"   •   Пропущено "+skipped;}}
+    internal string Totals {get{return Ui.T("Файлов скопировано ")+copied+Ui.T("   •   Пропущено ")+skipped;}}
     internal Transfer(CancellationToken cancellation){token=cancellation;}
     internal static void Ordinary(string path){
         if((File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)
-            throw new IOException("Ссылки и точки подключения не копируются • "+path);
+            throw new IOException(Ui.T("Ссылки и точки подключения не копируются • ")+path);
     }
     internal static void CheckParents(string path){
         for(var dir=new DirectoryInfo(path);dir!=null;dir=dir.Parent)Ordinary(dir.FullName);
@@ -171,7 +171,7 @@ internal sealed class Transfer {
     void Plan(FileSystemInfo item,string parent){
         token.ThrowIfCancellationRequested();
         Ordinary(item.FullName);
-        if(item.Name.TrimEnd(' ','.')!=item.Name)throw new IOException("Недопустимое имя • "+item.Name);
+        if(item.Name.TrimEnd(' ','.')!=item.Name)throw new IOException(Ui.T("Недопустимое имя • ")+item.Name);
         string target=Path.Combine(parent,item.Name);
         var folder=item as DirectoryInfo;
         if(folder!=null){
@@ -215,7 +215,7 @@ internal sealed class Transfer {
                             timer.Restart();
                         }
                     }
-                    if(target.Length!=file.Bytes)throw new IOException("Размер файла изменился • "+file.Source);
+                    if(target.Length!=file.Bytes)throw new IOException(Ui.T("Размер файла изменился • ")+file.Source);
                 }
                 token.ThrowIfCancellationRequested();
                 File.SetLastWriteTimeUtc(temp,file.Time);

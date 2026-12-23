@@ -41,7 +41,7 @@ public partial class LaunchScreen : Window {
             main.Show();
             Close();
         }catch(Exception ex){
-            Dialog.Show(this,ex.Message,"Ошибка запуска AD Manager");
+            Dialog.Show(this,ex.Message,Ui.T("Ошибка запуска AD Manager"));
             Application.Current.Shutdown(1);
         }finally{
             sweep.BeginAnimation(TranslateTransform.XProperty,null);

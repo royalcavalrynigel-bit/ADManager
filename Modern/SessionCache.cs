@@ -7,7 +7,7 @@ internal sealed class Reading<T> {
     internal T Value;
     internal DateTime Time;
     internal bool Reused;
-    internal string Stamp {get{return (Reused?"кэш ":"")+Time.ToLocalTime().ToString("dd.MM HH:mm:ss");}}
+    internal string Stamp {get{return (Reused?Ui.T("кэш "):"")+Time.ToLocalTime().ToString("dd.MM HH:mm:ss");}}
 }
 
 // Only call Read from worker threads. A concurrent refresh joins an active read.

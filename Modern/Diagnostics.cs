@@ -23,7 +23,7 @@ C:\Portable\FineReaderPortable.exe";
         foreach(var path in text.Split(new[]{'\n','\r'},StringSplitOptions.RemoveEmptyEntries)){
             string p=path.Trim();
             if(!Regex.IsMatch(p,@"^[a-zA-Z]:\\[^:*?""<>|]+\.exe$",RegexOptions.IgnoreCase)||p.Split('\\').Contains(".."))
-                throw new InvalidDataException(@"Укажите путь к EXE на диске ПК, например C:\Portable\FineReader.exe.");
+                throw new InvalidDataException(Ui.T(@"Укажите путь к EXE на диске ПК, например C:\Portable\FineReader.exe."));
             yield return Path.GetFullPath(p);
         }
     }
@@ -34,7 +34,7 @@ C:\Portable\FineReaderPortable.exe";
     static IEnumerable<KeyValuePair<string,string>> ReadRegistry(Station pc,RegistryView view){
         using(var hive=RegistryKey.OpenRemoteBaseKey(RegistryHive.LocalMachine,pc.Target,view))
         using(var entries=hive.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall",false)){
-            if(entries==null)throw new IOException("Раздел установленных программ недоступен.");
+            if(entries==null)throw new IOException(Ui.T("Раздел установленных программ недоступен."));
             foreach(string key in entries.GetSubKeyNames())using(var item=entries.OpenSubKey(key,false)){
                 if(item==null)continue;
                 var name=item.GetValue("DisplayName") as string;
@@ -67,10 +67,10 @@ C:\Portable\FineReaderPortable.exe";
                 result.Stamps.Add(view+" "+registry.Stamp);
                 foreach(var pair in registry.Value){
                     int id=Match(pair.Key,pair.Value);
-                    if(id>=0)found[id].Add(String.IsNullOrWhiteSpace(pair.Value)?"Версия не указана":pair.Value);
+                    if(id>=0)found[id].Add(String.IsNullOrWhiteSpace(pair.Value)?Ui.T("Версия не указана"):pair.Value);
                     if(id==-2&&!Regex.IsMatch(pair.Value,@"^\d+\.\d+"))notesUnknown=true;
                 }
-            }catch(Exception ex){result.Errors.Add("Реестр "+view+" • "+ex.Message);}
+            }catch(Exception ex){result.Errors.Add(Ui.T("Реестр ")+view+" • "+ex.Message);}
         }
         bool incomplete=result.Errors.Count>0;
         string portable=null;
@@ -84,9 +84,9 @@ C:\Portable\FineReaderPortable.exe";
         }
         for(int i=0;i<Products.Length;i++){
             bool yes=found[i].Count>0,unknown=incomplete||(i==0&&result.Errors.Count>0)||(i>=4&&notesUnknown);
-            result.Rows.Add(new ProductStatus{Product=Products[i],Status=yes?"Да":unknown?"Нет данных":"Не найдено",
-                Version=yes?String.Join(", ",found[i]):"—",Source=i==0&&portable!=null?"Файл • "+portable:
-                i==0&&!yes?"Реестр и заданные пути":i>=4&&!yes&&notesUnknown?"Не определена версия Notes":"Реестр ПК"});
+            result.Rows.Add(new ProductStatus{Product=Ui.T(Products[i]),Status=yes?Ui.T("Да"):unknown?Ui.T("Нет данных"):Ui.T("Не найдено"),
+                Version=yes?String.Join(", ",found[i]):"—",Source=i==0&&portable!=null?Ui.T("Файл • ")+portable:
+                i==0&&!yes?Ui.T("Реестр и заданные пути"):i>=4&&!yes&&notesUnknown?Ui.T("Не определена версия Notes"):Ui.T("Реестр ПК")});
         }
         return result;
     }
@@ -97,7 +97,7 @@ C:\Portable\FineReaderPortable.exe";
                     File.GetAttributes(unc);
                     var info=FileVersionInfo.GetVersionInfo(unc);
                     if(!Regex.IsMatch((info.ProductName??"")+" "+Path.GetFileName(path),@"fine\s*reader",RegexOptions.IgnoreCase))continue;
-                    return new KeyValuePair<string,string>(path,String.IsNullOrWhiteSpace(info.FileVersion)?"Версия не указана":info.FileVersion);
+                    return new KeyValuePair<string,string>(path,String.IsNullOrWhiteSpace(info.FileVersion)?Ui.T("Версия не указана"):info.FileVersion);
                 }catch(FileNotFoundException){}catch(DirectoryNotFoundException){}
             }
             return default(KeyValuePair<string,string>);

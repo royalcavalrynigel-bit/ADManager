@@ -11,6 +11,7 @@ public sealed class SupplyEntry {
     public string Time {get;set;}
     public string Model {get;set;}
     public string Action {get;set;}
+    public string DisplayAction {get{return Ui.T(Action);}}
     public int Qty {get;set;}
     public string Memo {get;set;}
 }
@@ -38,12 +39,12 @@ internal sealed class PrinterBook {
     internal void Record(DeviceInfo info,bool receipt,int amount,string memo){
         string model=(info.Toner??"").Trim().ToUpperInvariant();
         if(model==""||amount<0||amount>100000||(receipt?amount==0:amount>1))
-            throw new InvalidOperationException("Проверьте модель и количество картриджей.");
+            throw new InvalidOperationException(Ui.T("Проверьте модель и количество картриджей."));
         using(var db=new LocalDb()){
             db.Transaction(()=>{
                 if(!receipt&&amount>0){
                     int left=Int32.Parse(db.Query("SELECT COALESCE(sum(quantity),0) FROM supplies WHERE scope=? AND model=?",scope,model)[0][0]);
-                    if(left<amount)throw new InvalidOperationException("Нет запаса. Внесите приход или отключите списание.");
+                    if(left<amount)throw new InvalidOperationException(Ui.T("Нет запаса. Внесите приход или отключите списание."));
                 }
                 db.Query("INSERT INTO supplies VALUES(?,?,?,?,?,?,?)",scope,info.Key.ToUpperInvariant(),model,receipt?"Приход":"Замена",
                     (receipt?amount:-amount).ToString(),LocalDb.Now,memo);

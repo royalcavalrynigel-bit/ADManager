@@ -1,4 +1,4 @@
-﻿<UserControl x:Class="Modern.BrowserPane" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Foreground="{DynamicResource Ink}">
+﻿<UserControl x:Class="Modern.BrowserPane" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:lang="clr-namespace:Modern" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Foreground="{DynamicResource Ink}">
 <Border Name="Frame" CornerRadius="15" BorderThickness="2" BorderBrush="{DynamicResource Card}" Background="{DynamicResource Card}" Padding="13">
 <DockPanel>
  <StackPanel DockPanel.Dock="Top">
@@ -7,17 +7,17 @@
    <StackPanel><TextBlock Name="Role" Foreground="{DynamicResource Muted}" FontSize="12"/><TextBlock Name="Machine" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/></StackPanel>
   </DockPanel>
   <DockPanel>
-   <Button Name="Up" FontFamily="Segoe MDL2 Assets" Content="&#xE74A;" ToolTip="На уровень выше (Backspace)"/>
-   <Button Name="Reload" DockPanel.Dock="Right" Content="Обновить" ContentTemplate="{StaticResource Only.Refresh}" ToolTip="Обновить (Ctrl+R)"/>
-   <Button Name="Go" DockPanel.Dock="Right" Content="Перейти"/>
-   <TextBox Name="Address" Background="{DynamicResource Stripe}" VerticalContentAlignment="Center" ToolTip="Введите путь и нажмите Enter"/>
+   <Button Name="Up" FontFamily="Segoe MDL2 Assets" Content="&#xE74A;" ToolTip="{lang:Tr 'На уровень выше (Backspace)'}"/>
+   <Button Name="Reload" DockPanel.Dock="Right" Content="{lang:Tr 'Обновить'}" ContentTemplate="{StaticResource Only.Refresh}" ToolTip="{lang:Tr 'Обновить (Ctrl+R)'}"/>
+   <Button Name="Go" DockPanel.Dock="Right" Content="{lang:Tr 'Перейти'}"/>
+   <TextBox Name="Address" Background="{DynamicResource Stripe}" VerticalContentAlignment="Center" ToolTip="{lang:Tr 'Введите путь и нажмите Enter'}"/>
   </DockPanel>
   <DockPanel Margin="0,4,0,8">
-   <Button Name="Disks" ContentTemplate="{StaticResource Action.Drive}" Content="Диски ▾" MinWidth="76"/>
-   <Button Name="Places" ContentTemplate="{StaticResource Action.Star}" Content="Быстрый доступ ▾"/>
+   <Button Name="Disks" ContentTemplate="{StaticResource Action.Drive}" Content="{lang:Tr 'Диски ▾'}" MinWidth="76"/>
+   <Button Name="Places" ContentTemplate="{StaticResource Action.Star}" Content="{lang:Tr 'Быстрый доступ ▾'}"/>
    <Grid>
-    <TextBox Name="SearchBox" Background="{DynamicResource Stripe}" ToolTip="Фильтр по имени" VerticalContentAlignment="Center"/>
-    <TextBlock Text="Поиск в папке" Margin="11,0" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" IsHitTestVisible="False">
+    <TextBox Name="SearchBox" Background="{DynamicResource Stripe}" ToolTip="{lang:Tr 'Фильтр по имени'}" VerticalContentAlignment="Center"/>
+    <TextBlock Text="{lang:Tr 'Поиск в папке'}" Margin="11,0" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" IsHitTestVisible="False">
      <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding Text, ElementName=SearchBox}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
     </TextBlock>
    </Grid>
@@ -27,13 +27,13 @@
  <Grid>
   <DataGrid Name="Items" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" SelectionMode="Extended" SelectionUnit="FullRow" GridLinesVisibility="None" BorderThickness="0" Background="{DynamicResource Card}" RowBackground="{DynamicResource Card}" AlternatingRowBackground="{DynamicResource Stripe}" Foreground="{DynamicResource Ink}" RowHeight="34" ColumnHeaderHeight="36" CanUserAddRows="False" CanUserReorderColumns="False">
    <DataGrid.Columns>
-    <DataGridTemplateColumn Header="Имя" SortMemberPath="Name" Width="*" MinWidth="145">
+    <DataGridTemplateColumn Header="{lang:Tr 'Имя'}" SortMemberPath="Name" Width="*" MinWidth="145">
      <DataGridTemplateColumn.CellTemplate><DataTemplate>
       <DockPanel Margin="8,0" VerticalAlignment="Center"><TextBlock FontFamily="Segoe MDL2 Assets" Text="{Binding Icon}" Foreground="{Binding Tint}" Margin="0,0,9,0"/><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/></DockPanel>
      </DataTemplate></DataGridTemplateColumn.CellTemplate>
     </DataGridTemplateColumn>
-    <DataGridTextColumn Header="Размер" Binding="{Binding Size}" SortMemberPath="Bytes" Width="95"/>
-    <DataGridTextColumn Header="Изменён" Binding="{Binding Modified, StringFormat=dd.MM.yy HH:mm}" Width="130"/>
+    <DataGridTextColumn Header="{lang:Tr 'Размер'}" Binding="{Binding Size}" SortMemberPath="Bytes" Width="95"/>
+    <DataGridTextColumn Header="{lang:Tr 'Изменён'}" Binding="{Binding Modified, StringFormat=dd.MM.yy HH:mm}" Width="130"/>
    </DataGrid.Columns>
   </DataGrid>
   <TextBlock Name="Empty" VerticalAlignment="Center" HorizontalAlignment="Center" TextWrapping="Wrap" Margin="18" Foreground="{DynamicResource Muted}" IsHitTestVisible="False"/>

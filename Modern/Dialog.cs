@@ -28,12 +28,12 @@ internal static class Dialog {
         var answer=MessageBoxResult.No;
         bool confirm=buttons==MessageBoxButton.YesNo;
         if(confirm){
-            var no=new Button{Content="Нет",MinWidth=96,IsDefault=true,IsCancel=true};
+            var no=new Button{Content=Ui.T("Нет"),MinWidth=96,IsDefault=true,IsCancel=true};
             no.Click+=(o,e)=>window.DialogResult=false;
             actions.Children.Add(no);
             window.Loaded+=(o,e)=>no.Focus();
         }
-        var yes=new Button{Content=confirm?"Да":"OK",MinWidth=96,IsDefault=!confirm,Style=(Style)app.FindResource("Primary")};
+        var yes=new Button{Content=confirm?Ui.T("Да"):"OK",MinWidth=96,IsDefault=!confirm,Style=(Style)app.FindResource("Primary")};
         yes.Click+=(o,e)=>{answer=confirm?MessageBoxResult.Yes:MessageBoxResult.OK;window.DialogResult=true;};
         actions.Children.Add(yes);
         panel.Children.Add(new ScrollViewer{VerticalScrollBarVisibility=ScrollBarVisibility.Auto,

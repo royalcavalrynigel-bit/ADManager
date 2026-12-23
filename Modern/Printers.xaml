@@ -1,5 +1,5 @@
-﻿<Window x:Class="Modern.Printers" xmlns:local="clr-namespace:Modern" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- Title="PrintManager • Принтеры подразделения" Width="1400" Height="735" MinWidth="1000" MinHeight="480" WindowStartupLocation="CenterScreen" Background="{DynamicResource DeskBase}" Foreground="{DynamicResource Ink}" FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True">
+﻿<Window x:Class="Modern.Printers" xmlns:local="clr-namespace:Modern" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:lang="clr-namespace:Modern" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="{lang:Tr 'PrintManager • Принтеры подразделения'}" Width="1400" Height="735" MinWidth="1000" MinHeight="480" WindowStartupLocation="CenterScreen" Background="{DynamicResource DeskBase}" Foreground="{DynamicResource Ink}" FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True">
  <WindowChrome.WindowChrome>
   <WindowChrome CaptionHeight="49" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
  </WindowChrome.WindowChrome>
@@ -24,13 +24,15 @@
    <DockPanel>
     <local:WindowButtons x:Name="CaptionButtons" DockPanel.Dock="Right" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True"/>
     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0" WindowChrome.IsHitTestVisibleInChrome="True">
-     <Button Name="Add" Style="{StaticResource Quiet}" Foreground="{DynamicResource Accent}" Content="+  Добавить принтер" Margin="0,0,10,0"/>
-     <Button Name="Scan" ContentTemplate="{StaticResource Action.Refresh}" Style="{StaticResource Primary}" MinWidth="132" Content="Обновить"/>
+     <Button Name="PoolSettings" Style="{StaticResource Quiet}" Content="{lang:Tr 'Пул IP'}" ToolTip="{lang:Tr 'Настройки сети и принтеров'}"/>
+     <Button Name="Discover" Style="{StaticResource Primary}" Content="{lang:Tr 'Сканировать сеть'}" Margin="4,0,8,0"/>
+     <Button Name="Add" Style="{StaticResource Quiet}" Foreground="{DynamicResource Accent}" Content="{lang:Tr '+ Карточка'}" ToolTip="{lang:Tr 'Ручной учёт. В инвентаризацию устройство попадёт после подтверждения.'}" Margin="0,0,10,0"/>
+     <Button Name="Scan" ContentTemplate="{StaticResource Action.Refresh}" Style="{StaticResource Primary}" MinWidth="132" Content="{lang:Tr 'Обновить'}"/>
     </StackPanel>
     <Border Background="{DynamicResource DeskActive}" Width="34" Height="34" CornerRadius="9" Margin="0,0,10,0">
      <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE749;" FontSize="19" Foreground="{DynamicResource Accent}" VerticalAlignment="Center" HorizontalAlignment="Center"/>
     </Border>
-    <TextBlock FontSize="19" FontWeight="SemiBold" Text="Принтеры" VerticalAlignment="Center"/>
+    <TextBlock FontSize="19" FontWeight="SemiBold" Text="{lang:Tr 'Принтеры'}" VerticalAlignment="Center"/>
     <Border Width="1" Height="20" Background="{DynamicResource DeskEdge}" Margin="16,0"/>
     <TextBlock Name="Scope" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
    </DockPanel>
@@ -48,12 +50,13 @@
      <DockPanel>
       <StackPanel DockPanel.Dock="Top" Margin="14,12,14,10">
        <DockPanel Margin="2,0,0,6">
-        <CheckBox Name="NetworkOnly" Template="{StaticResource DeskCheck}" Cursor="Hand" IsChecked="True" DockPanel.Dock="Right" Content="Только сетевые" VerticalAlignment="Center" ToolTip="Оставить TCP/IP-порты и общие очереди с сетевым путём"/>
+        <CheckBox Name="NetworkOnly" Template="{StaticResource DeskCheck}" Cursor="Hand" IsChecked="False" DockPanel.Dock="Right" Content="{lang:Tr 'Только в сети'}" VerticalAlignment="Center" ToolTip="{lang:Tr 'Результат последней проверки'}"/>
+        <CheckBox Name="Ledger" Template="{StaticResource DeskCheck}" DockPanel.Dock="Right" Content="{lang:Tr 'Ручной учёт'}" Margin="0,0,16,0" ToolTip="{lang:Tr 'Отдельный реестр сохранённых карточек'}"/>
         <TextBlock Name="Total" Style="{StaticResource Heading}"/>
        </DockPanel>
        <Grid>
-        <TextBox Name="Search" Background="{DynamicResource DeskField}" BorderBrush="{DynamicResource InputEdge}" AutomationProperties.Name="Поиск принтеров" Padding="10,7"/>
-        <TextBlock Text="IP, модель, кабинет, ПК, картридж или комментарий" IsHitTestVisible="False" VerticalAlignment="Center" Margin="14,0" Foreground="{DynamicResource Muted}">
+        <TextBox Name="Search" Background="{DynamicResource DeskField}" BorderBrush="{DynamicResource InputEdge}" AutomationProperties.Name="{lang:Tr 'Поиск принтеров'}" Padding="10,7"/>
+        <TextBlock Text="{lang:Tr 'IP, модель, кабинет, ПК, картридж или комментарий'}" IsHitTestVisible="False" VerticalAlignment="Center" Margin="14,0" Foreground="{DynamicResource Muted}">
          <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding Text,ElementName=Search}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
         </TextBlock>
        </Grid>
@@ -61,23 +64,13 @@
       <Grid>
        <DataGrid Name="List" Style="{StaticResource PrinterGrid}" RowHeight="58">
         <DataGrid.Columns>
-         <DataGridTemplateColumn Header="Принтер и модель" Width="1.6*" MinWidth="152" SortMemberPath="Name">
-          <DataGridTemplateColumn.CellTemplate><DataTemplate><StackPanel>
-           <TextBlock Style="{StaticResource ReportText}" FontWeight="SemiBold" Text="{Binding Name}"/>
-           <TextBlock Style="{StaticResource ReportText}" FontSize="12" Foreground="{DynamicResource Muted}" Text="{Binding Model}" Margin="0,3,0,0"/>
-          </StackPanel></DataTemplate></DataGridTemplateColumn.CellTemplate>
+         <DataGridTextColumn Header="{lang:Tr 'Модель принтера'}" Width="*" MinWidth="145" Binding="{Binding Model}" ElementStyle="{StaticResource ReportText}"/>
+         <DataGridTextColumn Header="{lang:Tr 'IP-адрес'}" Width="126" Binding="{Binding Endpoint}"/>
+         <DataGridTemplateColumn Header="{lang:Tr 'Связь'}" Width="115" SortMemberPath="Connection">
+          <DataGridTemplateColumn.CellTemplate><DataTemplate><TextBlock Foreground="{Binding Indicator}" Text="{Binding Connection}" FontWeight="SemiBold" VerticalAlignment="Center"/></DataTemplate></DataGridTemplateColumn.CellTemplate>
          </DataGridTemplateColumn>
-         <DataGridTextColumn Header="IP-адрес" Width="140" MinWidth="120" Binding="{Binding Endpoint}" ElementStyle="{StaticResource ReportText}"/>
-         <DataGridTemplateColumn Header="Кабинет" Width="114" MinWidth="92" SortMemberPath="Room">
-          <DataGridTemplateColumn.CellTemplate><DataTemplate><StackPanel ToolTip="{Binding RoomHint}">
-           <TextBlock FontWeight="SemiBold" Text="{Binding Room}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Accent}"/>
-           <TextBlock Text="{Binding Source}" TextTrimming="CharacterEllipsis" FontSize="11" Margin="0,3,0,0" Foreground="{DynamicResource Muted}"/>
-          </StackPanel></DataTemplate></DataGridTemplateColumn.CellTemplate>
-         </DataGridTemplateColumn>
-         <DataGridTextColumn Header="ПК" Width="52" Binding="{Binding Count}"/>
-         <DataGridTextColumn Header="Картридж" Width="*" MinWidth="104" Binding="{Binding Toner}" ElementStyle="{StaticResource ReportText}"/>
-         <DataGridTextColumn Header="Склад" Width="70" Binding="{Binding DisplayStock}"/>
-         <DataGridTemplateColumn Header="Опрос" Width="109" MinWidth="98" SortMemberPath="Seen">
+         <DataGridTextColumn Header="{lang:Tr 'АРМ'}" Width="54" Binding="{Binding Count}"/>
+         <DataGridTemplateColumn Header="{lang:Tr 'Последний раз в сети'}" Width="158" SortMemberPath="Seen">
           <DataGridTemplateColumn.CellTemplate><DataTemplate><StackPanel ToolTip="{Binding Seen}">
            <TextBlock Text="{Binding LastDay}" TextTrimming="CharacterEllipsis"/>
            <TextBlock Text="{Binding LastTime}" Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,3,0,0"/>
@@ -92,8 +85,8 @@
     <Border Name="PrinterDetails" Grid.Column="2" Style="{StaticResource PrinterPanel}" Padding="0,0,0,10">
      <DockPanel>
       <DockPanel DockPanel.Dock="Top" Margin="16,12,14,12" MinHeight="68">
-       <Button Name="Edit" ContentTemplate="{StaticResource Action.Edit}" DockPanel.Dock="Right" VerticalAlignment="Center" Style="{StaticResource Quiet}" Foreground="{DynamicResource Accent}" Content="Изменить"/>
-       <Button Name="Copy" ContentTemplate="{StaticResource Action.Copy}" DockPanel.Dock="Right" VerticalAlignment="Center" Style="{StaticResource Quiet}" Content="Копировать"/>
+       <Button Name="Edit" ContentTemplate="{StaticResource Action.Edit}" DockPanel.Dock="Right" VerticalAlignment="Center" Style="{StaticResource Quiet}" Foreground="{DynamicResource Accent}" Content="{lang:Tr 'Изменить'}"/>
+       <Button Name="Copy" ContentTemplate="{StaticResource Action.Copy}" DockPanel.Dock="Right" VerticalAlignment="Center" Style="{StaticResource Quiet}" Content="{lang:Tr 'Копировать'}"/>
        <StackPanel VerticalAlignment="Center">
         <TextBlock Name="SelectedName" TextWrapping="NoWrap" Style="{StaticResource Heading}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}"/>
         <TextBlock Name="SelectedAddress" Foreground="{DynamicResource Accent}" FontWeight="SemiBold" Margin="0,6,0,0" TextTrimming="CharacterEllipsis"/>
@@ -108,49 +101,49 @@
        </StackPanel>
       </Border>
       <WrapPanel DockPanel.Dock="Top" Margin="12,0,0,8">
-       <Button Name="Computers" ContentTemplate="{StaticResource Action.Monitor}" Style="{StaticResource Nav}" Content="Компьютеры"/>
-       <Button Name="Supplies" Style="{StaticResource Nav}" Content="Картриджи"/>
-       <Button Name="RefreshKnown" Style="{StaticResource Quiet}" Content="Проверить эти ПК" ToolTip="Опросить только ранее найденные компьютеры этого принтера"/>
+       <Button Name="Computers" ContentTemplate="{StaticResource Action.Monitor}" Style="{StaticResource Nav}" Content="{lang:Tr 'Компьютеры'}"/>
+       <Button Name="Supplies" Style="{StaticResource Nav}" Content="{lang:Tr 'Картриджи'}"/>
+       <Button Name="RefreshKnown" Style="{StaticResource Quiet}" Content="{lang:Tr 'Проверить эти ПК'}" ToolTip="{lang:Tr 'Опросить только ранее найденные компьютеры этого принтера'}"/>
       </WrapPanel>
       <TextBlock Name="Help" DockPanel.Dock="Bottom" Margin="16,10,12,4" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
       <Grid>
        <DockPanel Name="StockPage" Visibility="Collapsed">
         <TextBlock Name="Stock" DockPanel.Dock="Top" Margin="16,8" FontWeight="SemiBold" TextWrapping="Wrap"/>
         <WrapPanel DockPanel.Dock="Top" Margin="12,2,0,12">
-         <Button Name="Receive" Content="+  Приход" Background="{DynamicResource GoodBg}" Foreground="{DynamicResource Good}"/>
-         <Button Name="Replace" Content="Записать замену" Background="{DynamicResource Selected}" Foreground="{DynamicResource Accent}"/>
+         <Button Name="Receive" Content="{lang:Tr '+  Приход'}" Background="{DynamicResource GoodBg}" Foreground="{DynamicResource Good}"/>
+         <Button Name="Replace" Content="{lang:Tr 'Записать замену'}" Background="{DynamicResource Selected}" Foreground="{DynamicResource Accent}"/>
         </WrapPanel>
         <DataGrid Name="History" Style="{StaticResource PrinterGrid}">
          <DataGrid.Columns>
-          <DataGridTextColumn Header="Дата" Binding="{Binding Time}" Width="158" ElementStyle="{StaticResource ReportText}"/>
-          <DataGridTextColumn Header="Событие" Binding="{Binding Action}" Width="92"/>
-          <DataGridTextColumn Header="Модель" Binding="{Binding Model}" Width="98" ElementStyle="{StaticResource ReportText}"/>
-          <DataGridTextColumn Header="Шт." Binding="{Binding Qty}" Width="56"/>
-          <DataGridTextColumn Header="Комментарий" Binding="{Binding Memo}" Width="*" MinWidth="112" ElementStyle="{StaticResource ReportText}"/>
+          <DataGridTextColumn Header="{lang:Tr 'Дата'}" Binding="{Binding Time}" Width="158" ElementStyle="{StaticResource ReportText}"/>
+          <DataGridTextColumn Header="{lang:Tr 'Событие'}" Binding="{Binding DisplayAction}" Width="114"/>
+          <DataGridTextColumn Header="{lang:Tr 'Модель'}" Binding="{Binding Model}" Width="98" ElementStyle="{StaticResource ReportText}"/>
+          <DataGridTextColumn Header="{lang:Tr 'Шт.'}" Binding="{Binding Qty}" Width="56"/>
+          <DataGridTextColumn Header="{lang:Tr 'Комментарий'}" Binding="{Binding Memo}" Width="*" MinWidth="112" ElementStyle="{StaticResource ReportText}"/>
          </DataGrid.Columns>
         </DataGrid>
        </DockPanel>
       <DataGrid Name="DetailsGrid" Style="{StaticResource PrinterGrid}" RowHeight="54">
        <DataGrid.Columns>
-        <DataGridTemplateColumn Header="Компьютер" Width="1.15*" MinWidth="140" SortMemberPath="PC.Name">
+        <DataGridTemplateColumn Header="{lang:Tr 'Компьютер'}" Width="1.15*" MinWidth="140" SortMemberPath="PC.Name">
          <DataGridTemplateColumn.CellTemplate><DataTemplate><StackPanel>
           <TextBlock Style="{StaticResource ReportText}" Text="{Binding PC.Name}" FontWeight="SemiBold"/>
           <TextBlock Style="{StaticResource ReportText}" Text="{Binding PC.Owner}" Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,2,0,0"/>
          </StackPanel></DataTemplate></DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
-        <DataGridTemplateColumn Header="Кабинет" Width="86" MinWidth="78" SortMemberPath="PC.Location">
+        <DataGridTemplateColumn Header="{lang:Tr 'Кабинет'}" Width="86" MinWidth="78" SortMemberPath="PC.Location">
          <DataGridTemplateColumn.CellTemplate><DataTemplate><StackPanel ToolTip="{Binding PC.Location}">
           <TextBlock Text="{Binding RoomNumber}" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" TextTrimming="CharacterEllipsis"/>
           <TextBlock Text="{Binding Building}" Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
          </StackPanel></DataTemplate></DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
-        <DataGridTemplateColumn Header="Очередь и драйвер" Width="1.25*" MinWidth="135" SortMemberPath="Name">
+        <DataGridTemplateColumn Header="{lang:Tr 'Очередь и драйвер'}" Width="1.25*" MinWidth="135" SortMemberPath="Name">
          <DataGridTemplateColumn.CellTemplate><DataTemplate><StackPanel>
           <TextBlock Style="{StaticResource ReportText}" Text="{Binding Name}"/>
           <TextBlock Style="{StaticResource ReportText}" Text="{Binding Driver}" Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,2,0,0"/>
          </StackPanel></DataTemplate></DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
-        <DataGridTemplateColumn Header="Опрос" Width="112" MinWidth="100" SortMemberPath="Seen">
+        <DataGridTemplateColumn Header="{lang:Tr 'Опрос'}" Width="112" MinWidth="100" SortMemberPath="Seen">
          <DataGridTemplateColumn.CellTemplate><DataTemplate><StackPanel ToolTip="{Binding LastCheck}">
           <TextBlock Text="{Binding CheckDay}"/>
           <TextBlock Text="{Binding Origin}" Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,2,0,0"/>

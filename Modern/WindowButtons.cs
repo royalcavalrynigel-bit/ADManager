@@ -45,7 +45,7 @@ public partial class WindowButtons:UserControl {
             // Windows places the invisible resize frame outside the work area when maximized.
             workspace.Margin=full?MaximizedFrame(window):new Thickness(0);
             MaximizeWindow.Content=full?"\uE923":"\uE922";
-            MaximizeWindow.ToolTip=full?"Восстановить":"Развернуть";
+            MaximizeWindow.ToolTip=full?Ui.T("Восстановить"):Ui.T("Развернуть");
         };
     }
 

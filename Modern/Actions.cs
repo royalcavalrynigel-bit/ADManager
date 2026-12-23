@@ -18,10 +18,10 @@ public partial class Shell {
         FavoriteEntry saved;
         bool remove=favorites.TryGetValue(item.Key,out saved);
         try{item.Starred(!remove);}
-        catch(Exception ex){ReloadFavorites();Dialog.Show(this,ex.Message,"Избранное");}
+        catch(Exception ex){ReloadFavorites();Dialog.Show(this,ex.Message,Ui.T("Избранное"));}
     }
     static string NetworkText(Station pc){
-        return pc.Online+(pc.Latency.HasValue?"  ·  "+pc.Latency+" мс":"");
+        return pc.Online+(pc.Latency.HasValue?"  ·  "+pc.Latency+Ui.T(" мс"):"");
     }
     async Task CheckNetwork(Station pc){
         if(pc==null||checking||scan!=null)return;
@@ -51,14 +51,14 @@ public partial class Shell {
     ContextMenu QuickMenu(FavoriteEntry item){
         var pc=item.PC;
         var menu=new ContextMenu();
-        menu.Items.Add(Command("Проверить доступность",async()=>await CheckNetwork(pc),pc!=null&&!checking&&scan==null,"Ping"));
-        menu.Items.Add(Command("Подключиться",()=>Desktop.Connect(pc),pc!=null,"Monitor"));
+        menu.Items.Add(Command(Ui.T("Проверить доступность"),async()=>await CheckNetwork(pc),pc!=null&&!checking&&scan==null,"Ping"));
+        menu.Items.Add(Command(Ui.T("Подключиться"),()=>Desktop.Connect(pc),pc!=null,"Monitor"));
         FavoriteEntry saved;
         favorites.TryGetValue(item.Key,out saved);
         System.Net.IPAddress address;
-        menu.Items.Add(Command("Скопировать IP-адрес",()=>Clipboard.SetText(pc.Ip),pc!=null&&System.Net.IPAddress.TryParse(pc.Ip,out address),"Copy"));
-        menu.Items.Add(Command("Скопировать имя компьютера",()=>Clipboard.SetText(pc.Name),pc!=null&&!String.IsNullOrWhiteSpace(pc.Name),"Monitor"));
-        menu.Items.Add(Command(saved==null?"В избранное":"Убрать из избранного",()=>Toggle(item),true,saved==null?"StarOutline":"Star"));
+        menu.Items.Add(Command(Ui.T("Скопировать IP-адрес"),()=>Clipboard.SetText(pc.Ip),pc!=null&&System.Net.IPAddress.TryParse(pc.Ip,out address),"Copy"));
+        menu.Items.Add(Command(Ui.T("Скопировать имя компьютера"),()=>Clipboard.SetText(pc.Name),pc!=null&&!String.IsNullOrWhiteSpace(pc.Name),"Monitor"));
+        menu.Items.Add(Command(saved==null?Ui.T("В избранное"):Ui.T("Убрать из избранного"),()=>Toggle(item),true,saved==null?"StarOutline":"Star"));
         return menu;
     }
     void BindRows(DataGrid grid){
@@ -83,7 +83,7 @@ public partial class Shell {
             var current=FavoriteEntry.From(pc);n=current;
         }
         return new DirectoryRow{Entry=n,Name=n.User?n.Person:n.Computer,Domain=n.Domain,Login=n.Login,
-            Description=n.User?"":n.Person,Type=n.User?"Пользователь":"ПК",PC=pc,LinkHint=linked==null?"ПК не найден":linked.LinkHint};
+            Description=n.User?"":n.Person,Type=n.User?Ui.T("Пользователь"):Ui.T("ПК"),PC=pc,LinkHint=linked==null?Ui.T("ПК не найден"):linked.LinkHint};
     }
     void ShowList(string text){
         var previous=FavoriteEntry.From(Record);
@@ -92,7 +92,7 @@ public partial class Shell {
         list=list.Where(r=>MatchesFields(r.PC,r)).ToList();
         Records.ItemsSource=list;
         if(previous!=null)Records.SelectedItem=list.FirstOrDefault(r=>{var entry=FavoriteEntry.From(r);return entry!=null&&entry.Key==previous.Key;});
-        Counts.Text="Показано "+Records.Items.Count+" из "+(favorite?favorites.Count:records.Count);
+        Counts.Text=Ui.T("Показано ")+Records.Items.Count+Ui.T(" из ")+(favorite?favorites.Count:records.Count);
         UpdateResults(Records.Items.Count);
         Describe();
     }

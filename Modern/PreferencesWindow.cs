@@ -20,7 +20,7 @@ public partial class PreferencesWindow:Window {
         profile=String.Equals(current.Domain,domain,StringComparison.OrdinalIgnoreCase)?current:DirectoryScope.Profile(domain);
         revision++;
         Catalog.Items.Clear();
-        TreeInfo.Text="Откройте дерево для выбора ветки.";
+        TreeInfo.Text=Ui.T("Откройте дерево для выбора ветки.");
         BranchRows.Children.Clear();
         string draft;
         if(drafts.TryGetValue(domain,out draft)){
@@ -37,7 +37,7 @@ public partial class PreferencesWindow:Window {
         int id=revision;
         string host=profile.Domain;
         BrowseDomain.IsEnabled=Catalog.IsEnabled=false;
-        TreeInfo.Text="Загрузка одного уровня…";
+        TreeInfo.Text=Ui.T("Загрузка одного уровня…");
         try{
             var paths=await Task.Run(()=>DirectoryScope.Children(host,path));
             if(id!=revision)return;
@@ -50,7 +50,7 @@ public partial class PreferencesWindow:Window {
                 };
                 parent.Items.Add(node);
             }
-            TreeInfo.Text="Доступно веток на уровне: "+paths.Count;
+            TreeInfo.Text=Ui.T("Доступно веток на уровне: ")+paths.Count;
         }catch(Exception ex){
             if(id==revision){
                 TreeInfo.Text=ex.Message;
@@ -62,10 +62,10 @@ public partial class PreferencesWindow:Window {
     static readonly string[] types={"pc","server","user"};
     void AddRow(string path,string kind){
         var row=new DockPanel();
-        var name=new TextBox{Text=path,ToolTip="Путь ветки AD"};
-        var type=new ComboBox{ItemsSource=new[]{"Компьютеры","Серверы","Пользователи"},SelectedIndex=Array.IndexOf(types,kind),Width=162};
-        var remove=new Button{Content="×",ToolTip="Удалить ветку",Style=(Style)FindResource("Quiet"),FontSize=17};
-        var up=new Button{Content="↑",ToolTip="Переместить выше",Style=(Style)FindResource("Quiet")};
+        var name=new TextBox{Text=path,ToolTip=Ui.T("Путь ветки AD")};
+        var type=new ComboBox{ItemsSource=new[]{Ui.T("Компьютеры"),Ui.T("Серверы"),Ui.T("Пользователи")},SelectedIndex=Array.IndexOf(types,kind),Width=162};
+        var remove=new Button{Content="×",ToolTip=Ui.T("Удалить ветку"),Style=(Style)FindResource("Quiet"),FontSize=17};
+        var up=new Button{Content="↑",ToolTip=Ui.T("Переместить выше"),Style=(Style)FindResource("Quiet")};
         remove.Click+=(o,e)=>BranchRows.Children.Remove(row);
         up.Click+=(o,e)=>{
             int i=BranchRows.Children.IndexOf(row);
@@ -83,16 +83,35 @@ public partial class PreferencesWindow:Window {
         return String.Join("\n",BranchRows.Children.Cast<DockPanel>().Select(row=>((Func<string>)row.Tag)()));
     }
     internal void SelectSection(string section){
-        var button=DirectoryTab;
+        var button=section=="printers"?NetworkTab:DirectoryTab;
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         if(section=="book"){PhoneUrl.Focus();PhoneUrl.BringIntoView();}
     }
     public PreferencesWindow(){
         InitializeComponent();WindowButtons.Frame(this);
+        int savedLanguage=Desktop.Get("Language","ru")=="en"?1:0;
+        LanguageChoice.SelectedIndex=savedLanguage;
+        LanguageChoice.SelectionChanged+=(o,e)=>{
+            LanguageHint.SetResourceReference(TextBlock.ForegroundProperty,
+                LanguageChoice.SelectedIndex!=savedLanguage?"Accent":"Muted");
+        };
+        Catalog.SelectedItemChanged+=(o,e)=>{
+            var item=Catalog.SelectedItem as TreeViewItem;
+            SelectedBranch.Text=item==null?"":Convert.ToString(item.Tag);
+            UseNode.IsEnabled=item!=null;
+        };
         Width=Math.Min(Width,SystemParameters.WorkArea.Width);
         Height=Math.Min(Height,SystemParameters.WorkArea.Height);
-        var tabs=new[]{DirectoryTab,SoftwareTab,FilesTab};
-        var pages=new[]{DirectoryPage,SoftwarePage,FilesPage};
+        var tabs=new[]{DirectoryTab,SoftwareTab,FilesTab,NetworkTab};
+        var pages=new[]{DirectoryPage,SoftwarePage,FilesPage,NetworkPage};
+        PrinterPool.Text=Desktop.Get("PrinterPool");
+        Community.Password=NetworkPrinter.Community;
+        CmPath.Text=Desktop.Get("CmViewer");
+        CmPath.ToolTip=Desktop.ViewerPath();
+        BrowseCm.Click+=(o,e)=>{
+            var file=new Microsoft.Win32.OpenFileDialog{Filter="Configuration Manager|CmRcViewer.exe"};
+            if(file.ShowDialog(this)==true)CmPath.Text=file.FileName;
+        };
         DirectoryTab.Tag="active";
         foreach(var tab in tabs)tab.Click+=(o,e)=>{
             for(int i=0;i<tabs.Length;i++){
@@ -112,8 +131,8 @@ public partial class PreferencesWindow:Window {
         BrowseDomain.Click+=async(o,e)=>{SwitchDomain(scope);Catalog.Items.Clear();await Expand(Catalog,"");};
         UseNode.Click+=(o,e)=>{
             var node=Catalog.SelectedItem as TreeViewItem;
-            if(node==null){Error.Text="Выберите ветку в дереве.";return;}
-            if(Legacy.IsChecked==true){Error.Text="Снимите отметку прежних путей и задайте ветки от домена.";return;}
+            if(node==null){Error.Text=Ui.T("Выберите ветку в дереве.");return;}
+            if(Legacy.IsChecked==true){Error.Text=Ui.T("Снимите отметку прежних путей и задайте ветки от домена.");return;}
             string path=(string)node.Tag;
             AddRow(path,path.EndsWith("Users",StringComparison.OrdinalIgnoreCase)?"user":"pc");
             Error.Text="";
@@ -122,7 +141,7 @@ public partial class PreferencesWindow:Window {
         PhoneUrl.Text=Desktop.Get("PhoneUrl");
         Abbyy.Text=Desktop.Get("AbbyyPaths",Diagnostics.DefaultPaths);
         LocalPath.Text=Desktop.Get("Left",@"C:\");Quick.Text=Desktop.Get("Quick");
-        RightPath.ItemsSource=Desktop.Paths();RightPath.Text=Desktop.Get("Right",@"C:\");
+        RightPath.ItemsSource=Desktop.Paths();RightPath.Text=Ui.T(Ui.PathKey(Desktop.Get("Right",@"C:\")));
         PickLeft.Click+=(o,e)=>{
             using(var dlg=new System.Windows.Forms.FolderBrowserDialog()){
                 dlg.SelectedPath=LocalPath.Text;dlg.ShowNewFolderButton=false;
@@ -141,16 +160,31 @@ public partial class PreferencesWindow:Window {
                 foreach(var p in Quick.Text.Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries))BrowserPane.Resolve(p,null);
                 if(!Desktop.Paths().Contains(RightPath.Text))BrowserPane.Resolve(RightPath.Text,null);
                 string url=PhoneUrl.Text.Trim();
-                if(url!=""&&!Desktop.ValidUrl(url))throw new InvalidDataException("Укажите корректную ссылку HTTP или HTTPS.");
-                if(!String.Equals(scope.Domain,next.Domain,StringComparison.OrdinalIgnoreCase))scope.Remember();
+                if(url!=""&&!Desktop.ValidUrl(url))throw new InvalidDataException(Ui.T("Укажите корректную ссылку HTTP или HTTPS."));
+                NetworkPrinter.Pool(PrinterPool.Text);
+                var viewer=CmPath.Text.Trim().Trim('"');
+                if(viewer!=""&&(!Path.IsPathRooted(viewer)||!String.Equals(Path.GetFileName(viewer),"CmRcViewer.exe",StringComparison.OrdinalIgnoreCase)||!File.Exists(viewer)))
+                    throw new InvalidDataException(Ui.T("Укажите существующий CmRcViewer.exe или очистите путь."));
+                if(System.Text.Encoding.UTF8.GetByteCount(Community.Password)>64)throw new InvalidDataException(Ui.T("Community: до 64 байт."));
+                string language=LanguageChoice.SelectedIndex==1?"en":"ru";
+                bool changed=LanguageChoice.SelectedIndex!=savedLanguage;
+                var changes=new Dictionary<string,string>{
+                    {"PrinterPool",PrinterPool.Text.Trim()},{"CmViewer",viewer},
+                    {"Domains",String.Join("|",domains.Concat(new[]{next.Domain}).Distinct(StringComparer.OrdinalIgnoreCase))},
+                    {"Domain",next.Domain},{"Branches",branches},{"PhoneUrl",url},
+                    {"Left",local},{"Right",Ui.PathKey(RightPath.Text)},{"Quick",Quick.Text},
+                    {"Language",language},{"AbbyyPaths",Abbyy.Text}
+                };
+                Action<string,string> remember=(key,value)=>changes[key]=value;
+                if(!String.Equals(scope.Domain,next.Domain,StringComparison.OrdinalIgnoreCase))scope.Remember(remember);
                 next.Branches=branches;
-                next.Remember();
-                Desktop.Save("Domains",String.Join("|",domains.Concat(new[]{next.Domain}).Distinct(StringComparer.OrdinalIgnoreCase)));
-                Desktop.Save("Domain",next.Domain);
-                Desktop.Save("Branches",branches);
-                Desktop.Save("PhoneUrl",url);
-                Desktop.Save("Left",local);Desktop.Save("Right",RightPath.Text);Desktop.Save("Quick",Quick.Text);
-                Desktop.Save("AbbyyPaths",Abbyy.Text);
+                next.Remember(remember);
+                Desktop.SaveSettings(changes);
+                NetworkPrinter.Community=Community.Password;
+                if(changed){
+                    Dialog.Show(this,Ui.T("Выбранный язык интерфейса будет применён после перезапуска AD Manager."),
+                        Ui.T("Требуется перезапуск"),MessageBoxButton.OK,MessageBoxImage.Information);
+                }
                 DialogResult=true;
             }catch(Exception ex){Error.Text=ex.Message;}
         };
