@@ -46,14 +46,15 @@ internal partial class Smoke {
         Click(prefs.UseNode);
         Check(prefs.BranchRows.Children.Count==before+1,"Tree adds selected AD branch");
     }
-    static void SaveLanguage(int index,bool expectPrompt,bool fail=false){
+    static void SaveLanguage(int index,bool expectPrompt,bool fail=false,bool canceled=false){
         var picker=new PreferencesWindow{ShowInTaskbar=false,ShowActivated=false,
             WindowStartupLocation=WindowStartupLocation.Manual,Left=-5000,Top=-5000};
-        string title=null,body=null;
+        string title=null,body=null,hint=null;
         var store=Desktop.Store;
         string previous=Desktop.Get("Language","ru");
         picker.ContentRendered+=(s,e)=>{
             picker.LanguageChoice.SelectedIndex=index;
+            hint=picker.LanguageHint.Text;
             var watch=picker.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle,new Action(()=>{
                 var prompt=picker.OwnedWindows.OfType<Window>().FirstOrDefault(w=>w.IsVisible);
                 if(prompt==null)return;
@@ -74,7 +75,14 @@ internal partial class Smoke {
         bool saved=picker.ShowDialog()==true;
         Check(saved!=fail&&Desktop.Get("Language","ru")==(fail?previous:index==1?"en":"ru"),
             "Language save outcome "+index+" failure="+fail+" "+picker.Error.Text);
+        if(canceled){
+            string phrase=Ui.English?"No restart is needed":"Перезапуск не нужен";
+            Check(title==(Ui.English?"Interface language":"Язык интерфейса")&&body!=null&&body.Contains(phrase)&&hint.Contains(phrase),
+                "Pending language change canceled with visible confirmation "+title+" "+body);
+            return;
+        }
         Check(expectPrompt?title==(Ui.English?"Restart required":"Требуется перезапуск")&&body!=null&&
+            hint.Contains(Ui.English?"restart AD Manager":"перезапустите AD Manager")&&
             body.Contains(Ui.English?"reopen AD Manager":"снова запустите AD Manager"):title==null,
             "Restart prompt "+(Ui.English?"EN":"RU")+" expected="+expectPrompt+" "+title+" "+body);
     }
@@ -93,7 +101,7 @@ internal partial class Smoke {
         SaveLanguage(1,false,true);
         SaveLanguage(1,true);
         SaveLanguage(1,false);
-        SaveLanguage(0,false);
+        SaveLanguage(0,true,canceled:true);
         SaveLanguage(1,true);
         Check(!Ui.English,"Language only applies on next launch");
         Desktop.LoadSettings(Path.Combine(Desktop.Store,"settings.xml"),Path.Combine(Desktop.Store,"directory.local.xml"));
@@ -127,6 +135,9 @@ internal partial class Smoke {
         Render(builder,"EnglishBuilder",990,690);
         Render(new Printers(new List<Station>(),"Office","LANGUAGE"),"EnglishPrinters",1180,720);
         Render(new StationCard(new Station{Name="PC-001",Domain="office.example",Owner="Support",Ip="192.0.2.3",Online="Online"}),"EnglishCard",1110,730);
+        SaveLanguage(0,true);
+        SaveLanguage(0,false);
+        SaveLanguage(1,true,canceled:true);
         SaveLanguage(0,true);
         Ui.Initialize("ru");
         Check(NetworkHistory.Load(saved).Single().Kind=="Ноутбук","Russian snapshot after language change");

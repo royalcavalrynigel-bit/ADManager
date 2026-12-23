@@ -27,7 +27,7 @@
    <ComboBox Name="LanguageChoice" AutomationProperties.Name="{lang:Tr 'Язык интерфейса'}">
     <ComboBoxItem Content="Русский"/><ComboBoxItem Content="English"/>
    </ComboBox>
-   <TextBlock Text="{lang:Tr 'После сохранения перезапустите AD Manager.'}" FontSize="12" Margin="4,5" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
+   <TextBlock Name="LanguageHint" Text="{lang:Tr 'После сохранения перезапустите AD Manager.'}" FontSize="12" Margin="4,5" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
   </StackPanel>
   <Border Style="{StaticResource Panel}" Padding="18,14">
    <ScrollViewer Name="Scroll" VerticalScrollBarVisibility="Auto">

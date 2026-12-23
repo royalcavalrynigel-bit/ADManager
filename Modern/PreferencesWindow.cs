@@ -89,7 +89,16 @@ public partial class PreferencesWindow:Window {
     }
     public PreferencesWindow(){
         InitializeComponent();WindowButtons.Frame(this);
-        LanguageChoice.SelectedIndex=Desktop.Get("Language","ru")=="en"?1:0;
+        int savedLanguage=Desktop.Get("Language","ru")=="en"?1:0;
+        LanguageChoice.SelectedIndex=savedLanguage;
+        LanguageChoice.SelectionChanged+=(o,e)=>{
+            bool pending=(LanguageChoice.SelectedIndex==1)!=Ui.English;
+            LanguageHint.Text=pending?Ui.T("После сохранения перезапустите AD Manager."):
+                Ui.T("Сейчас используется этот язык. Перезапуск не нужен.");
+            LanguageHint.SetResourceReference(TextBlock.ForegroundProperty,
+                LanguageChoice.SelectedIndex!=savedLanguage?"Accent":"Muted");
+        };
+        if((savedLanguage==1)==Ui.English)LanguageHint.Text=Ui.T("Сейчас используется этот язык. Перезапуск не нужен.");
         Catalog.SelectedItemChanged+=(o,e)=>{
             var item=Catalog.SelectedItem as TreeViewItem;
             SelectedBranch.Text=item==null?"":Convert.ToString(item.Tag);
@@ -162,7 +171,8 @@ public partial class PreferencesWindow:Window {
                     throw new InvalidDataException(Ui.T("Укажите существующий CmRcViewer.exe или очистите путь."));
                 if(System.Text.Encoding.UTF8.GetByteCount(Community.Password)>64)throw new InvalidDataException(Ui.T("Community: до 64 байт."));
                 string language=LanguageChoice.SelectedIndex==1?"en":"ru";
-                bool restart=(language=="en")!=Ui.English&&language!=Desktop.Get("Language","ru");
+                bool changed=LanguageChoice.SelectedIndex!=savedLanguage;
+                bool restart=(language=="en")!=Ui.English;
                 var changes=new Dictionary<string,string>{
                     {"PrinterPool",PrinterPool.Text.Trim()},{"CmViewer",viewer},
                     {"Domains",String.Join("|",domains.Concat(new[]{next.Domain}).Distinct(StringComparer.OrdinalIgnoreCase))},
@@ -176,8 +186,13 @@ public partial class PreferencesWindow:Window {
                 next.Remember(remember);
                 Desktop.SaveSettings(changes);
                 NetworkPrinter.Community=Community.Password;
-                if(restart)Dialog.Show(this,Ui.T("Язык интерфейса сохранён. Чтобы изменения вступили в силу, закройте и снова запустите AD Manager."),
-                    Ui.T("Требуется перезапуск"),MessageBoxButton.OK,MessageBoxImage.Information);
+                if(changed){
+                    string message=restart
+                        ?Ui.T("Язык интерфейса сохранён. Чтобы изменения вступили в силу, закройте и снова запустите AD Manager.")
+                        :Ui.T("Смена языка отменена. Сохранён текущий язык интерфейса. Перезапуск не нужен.");
+                    Dialog.Show(this,message,restart?Ui.T("Требуется перезапуск"):Ui.T("Язык интерфейса"),
+                        MessageBoxButton.OK,MessageBoxImage.Information);
+                }
                 DialogResult=true;
             }catch(Exception ex){Error.Text=ex.Message;}
         };
