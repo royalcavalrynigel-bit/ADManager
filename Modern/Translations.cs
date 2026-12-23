@@ -4,9 +4,7 @@ internal static partial class Ui {
     static readonly Dictionary<string,string> EnglishText=new Dictionary<string,string>{
             {"Язык интерфейса","Interface language"},
             {"Требуется перезапуск","Restart required"},
-            {"Сейчас используется этот язык. Перезапуск не нужен.","This language is already in use. No restart is needed."},
-            {"Смена языка отменена. Сохранён текущий язык интерфейса. Перезапуск не нужен.","The pending language change was canceled. Your current language is saved. No restart is needed."},
-            {"Язык интерфейса сохранён. Чтобы изменения вступили в силу, закройте и снова запустите AD Manager.","Your language preference has been saved. Close and reopen AD Manager for the change to take effect."},
+            {"Выбранный язык интерфейса будет применён после перезапуска AD Manager.","The selected interface language will take effect after you restart AD Manager."},
             {"После сохранения перезапустите AD Manager.","Save and restart AD Manager to apply."},
             {"Дерево каталога","Directory tree"},
             {"Здесь появятся ветки домена","Domain branches will appear here"},
