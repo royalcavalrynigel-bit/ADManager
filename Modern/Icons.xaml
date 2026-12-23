@@ -12,6 +12,20 @@
 <LinearGradientBrush x:Key="Paint.Metal" StartPoint="0.3,0" EndPoint="0.7,1"><GradientStop Offset="0" Color="#EAF2FF"/><GradientStop Offset="1" Color="#617FAB"/></LinearGradientBrush>
 <LinearGradientBrush x:Key="Paint.Indigo" StartPoint="0.3,0" EndPoint="0.7,1"><GradientStop Offset="0" Color="#ACBCFF"/><GradientStop Offset="1" Color="#3544AB"/></LinearGradientBrush>
 
+ <DrawingImage x:Key="Glyph.Network">
+  <DrawingImage.Drawing><DrawingGroup>
+   <GeometryDrawing Brush="Transparent" Geometry="M0,0 H24 V24 H0 Z"/>
+   <GeometryDrawing Geometry="M12,7 V12 M5,17 V12 H19 V17">
+    <GeometryDrawing.Pen><Pen Brush="{StaticResource Paint.Azure}" Thickness="2.4" LineJoin="Round"/></GeometryDrawing.Pen>
+   </GeometryDrawing>
+   <GeometryDrawing Brush="{StaticResource Paint.Indigo}"><GeometryDrawing.Geometry><RectangleGeometry Rect="6,1,12,8" RadiusX="2" RadiusY="2"/></GeometryDrawing.Geometry></GeometryDrawing>
+   <GeometryDrawing Brush="{StaticResource Paint.Blue}" Geometry="M7,2 H17 V7 H7Z"/>
+   <GeometryDrawing Brush="#BBEDFF" Geometry="M7,6 L12,2 H16 L10,7 H7Z"/>
+   <GeometryDrawing Brush="{StaticResource Paint.Turquoise}"><GeometryDrawing.Geometry><RectangleGeometry Rect="0,15,10,8" RadiusX="2" RadiusY="2"/></GeometryDrawing.Geometry></GeometryDrawing>
+   <GeometryDrawing Brush="{StaticResource Paint.Violet}"><GeometryDrawing.Geometry><RectangleGeometry Rect="14,15,10,8" RadiusX="2" RadiusY="2"/></GeometryDrawing.Geometry></GeometryDrawing>
+   <GeometryDrawing Brush="#BFFFFFFF" Geometry="M1,20 L6,16 H9 L3,21 H1Z M15,20 L20,16 H23 L17,21 H15Z"/>
+  </DrawingGroup></DrawingImage.Drawing>
+ </DrawingImage>
  <DrawingImage x:Key="Glyph.Monitor">
   <DrawingImage.Drawing><DrawingGroup>
    <GeometryDrawing Brush="Transparent" Geometry="M0,0 H24 V24 H0 Z"/>

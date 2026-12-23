@@ -35,8 +35,8 @@ public class Station : System.ComponentModel.INotifyPropertyChanged {
     internal string NetworkStamp,AisStamp;
     internal bool NetworkReused,AisReused;
     public string NetworkHint {
-        get { return Latency.HasValue ? "Ответ ICMP за "+Latency+" мс" :
-            Online=="Нет ICMP" ? "Нет ответа на ping. Другие службы могут быть доступны." : Online; }
+        get { return Latency.HasValue ? Ui.T("Ответ ICMP за ")+Latency+Ui.T(" мс") :
+            Online==Ui.T("Нет ICMP") ? Ui.T("Нет ответа на ping. Другие службы могут быть доступны.") : Online; }
     }
     internal Station Copy() {
         var snapshot=(Station)MemberwiseClone();
@@ -54,7 +54,7 @@ public class Station : System.ComponentModel.INotifyPropertyChanged {
 internal static class DirectoryReader {
     internal static string Host(string name) {
         if (String.IsNullOrEmpty(name) || !Regex.IsMatch(name,@"\A[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}(\.[a-zA-Z0-9][a-zA-Z0-9_-]{0,62})*\z"))
-            throw new InvalidDataException("Некорректное имя компьютера.");
+            throw new InvalidDataException(Ui.T("Некорректное имя компьютера."));
         return name;
     }
     static string Value(SearchResult r,string key) {
@@ -76,13 +76,13 @@ internal static class DirectoryReader {
                 int flags;
                 bool eligible=computers&&!disabled&&Int32.TryParse(Value(r,"userAccountControl"),out flags)&&(flags&0x2002)==0;
                 list.Add(new Station{Domain=path.Split('/')[0],Workstation=eligible,DnsName=Value(r,"dNSHostName"),Name=Value(r,"cn"),Owner=Value(r,"description"),Location=Value(r,"location"),
-                    Os=(Value(r,"operatingSystem")+" "+Value(r,"operatingSystemVersion")).Trim(),Users=users,Online="Ожидание"});
+                    Os=(Value(r,"operatingSystem")+" "+Value(r,"operatingSystemVersion")).Trim(),Users=users,Online=Ui.T("Ожидание")});
             }
         }
         return list.OrderBy(s=>s.Name).ToList();
     }
     internal static string Account(Station s,bool full) {
-        if(String.IsNullOrWhiteSpace(s.Owner)) return full?"Описание компьютера не заполнено.":"";
+        if(String.IsNullOrWhiteSpace(s.Owner)) return full?Ui.T("Описание компьютера не заполнено."):"";
         string[] fields={"displayName","sAMAccountName","telephoneNumber","mail","title","department","company",
             "physicalDeliveryOfficeName","manager","whenCreated","pwdLastSet","lastLogonTimestamp","memberOf","userAccountControl",
             "msDS-User-Account-Control-Computed","msDS-UserPasswordExpiryTimeComputed","accountExpires"};
@@ -92,15 +92,15 @@ internal static class DirectoryReader {
             search.SizeLimit=2;
             search.ClientTimeout=TimeSpan.FromSeconds(8);
             using(var matches=search.FindAll()) {
-                if(matches.Count!=1) return full?(matches.Count==0?"Нет совпадения в AD.":"Найдено несколько пользователей. Уточните ФИО."):"";
+                if(matches.Count!=1) return full?(matches.Count==0?Ui.T("Нет совпадения в AD."):Ui.T("Найдено несколько пользователей. Уточните ФИО.")):"";
                 var r=matches[0];
                 if(!full){
                     s.Person=Value(r,"displayName");s.Login=Value(r,"sAMAccountName");
                     if(String.IsNullOrWhiteSpace(s.Location))s.Location=Value(r,"physicalDeliveryOfficeName");
                     return Value(r,"telephoneNumber");
                 }
-                string[] captions={"ФИО","Логин","Телефон","Почта","Должность","Отдел","Организация","Кабинет","Руководитель","Создана","Смена пароля","Вход (приблизительно)"};
-                var lines=new List<string>{"Активная учётная запись • совпадение по началу ФИО"};
+                string[] captions={Ui.T("ФИО"),Ui.T("Логин"),Ui.T("Телефон"),Ui.T("Почта"),Ui.T("Должность"),Ui.T("Отдел"),Ui.T("Организация"),Ui.T("Кабинет"),Ui.T("Руководитель"),Ui.T("Создана"),Ui.T("Смена пароля"),Ui.T("Вход (приблизительно)")};
+                var lines=new List<string>{Ui.T("Активная учётная запись • совпадение по началу ФИО")};
                 for(int i=0;i<captions.Length;i++) {
                     string val=Value(r,fields[i]); long number;
                     if(i>=10 && Int64.TryParse(val,out number)) val=number>0?DateTime.FromFileTime(number).ToString():"—";
@@ -108,34 +108,34 @@ internal static class DirectoryReader {
                 }
                 long bits;
                 if(Int64.TryParse(Value(r,"msDS-User-Account-Control-Computed"),out bits))
-                    lines.Add("Блокировка    "+((bits&16)!=0?"Да":"Нет"));
+                    lines.Add(Ui.T("Блокировка    ")+((bits&16)!=0?Ui.T("Да"):Ui.T("Нет")));
                 foreach(var key in new[]{"accountExpires","msDS-UserPasswordExpiryTimeComputed"}){
                     long ticks;
                     if(!Int64.TryParse(Value(r,key),out ticks))continue;
-                    var date=ticks==Int64.MaxValue||ticks==0&&key=="accountExpires"?"Бессрочно":
-                        ticks<=0?"Требуется смена":DateTime.FromFileTime(ticks).ToString();
-                    lines.Add((key=="accountExpires"?"Срок учётной записи    ":"Срок пароля    ")+date);
+                    var date=ticks==Int64.MaxValue||ticks==0&&key=="accountExpires"?Ui.T("Бессрочно"):
+                        ticks<=0?Ui.T("Требуется смена"):DateTime.FromFileTime(ticks).ToString();
+                    lines.Add((key=="accountExpires"?Ui.T("Срок учётной записи    "):Ui.T("Срок пароля    "))+date);
                 }
-                if(r.Properties.Contains("memberOf")) lines.Add("Прямое членство\n"+String.Join("\n",r.Properties["memberOf"].Cast<string>().Select(x=>x.Split(',')[0])));
+                if(r.Properties.Contains("memberOf")) lines.Add(Ui.T("Прямое членство\n")+String.Join("\n",r.Properties["memberOf"].Cast<string>().Select(x=>x.Split(',')[0])));
                 return String.Join("\n",lines);
             }
         }
     }
     internal static string Profile(Station s) {
         Host(s.Target);
-        if(String.IsNullOrWhiteSpace(s.Owner))throw new InvalidDataException("Нет владельца в AD.");
+        if(String.IsNullOrWhiteSpace(s.Owner))throw new InvalidDataException(Ui.T("Нет владельца в AD."));
         string sid;
         using(var root=new DirectoryEntry("LDAP://"+s.Users))
         using(var search=new DirectorySearcher(root,"(&(objectCategory=person)(objectClass=user)(displayName="+Escape(s.Owner)+"*)(!(userAccountControl:1.2.840.113556.1.4.803:=2)))",new[]{"objectSid"})){
             search.SizeLimit=2;
             using(var matches=search.FindAll()){
-                if(matches.Count!=1)throw new InvalidDataException("Для открытия профиля нужен один однозначно определённый пользователь.");
+                if(matches.Count!=1)throw new InvalidDataException(Ui.T("Для открытия профиля нужен один однозначно определённый пользователь."));
                 sid=new System.Security.Principal.SecurityIdentifier((byte[])matches[0].Properties["objectSid"][0],0).Value;
             }
         }
         using(var query=new ManagementObjectSearcher(@"\\"+s.Target+@"\root\cimv2","SELECT LocalPath FROM Win32_UserProfile WHERE SID='"+sid+"'"))
         using(var result=query.Get())foreach(ManagementBaseObject row in result)using(row)return (string)row["LocalPath"];
-        throw new DirectoryNotFoundException("На этом компьютере не найден локальный профиль владельца.");
+        throw new DirectoryNotFoundException(Ui.T("На этом компьютере не найден локальный профиль владельца."));
     }
     internal static Reading<string> Software(Station s,bool force) {
         var result=new SortedSet<string>(StringComparer.CurrentCultureIgnoreCase);
@@ -143,29 +143,38 @@ internal static class DirectoryReader {
             .Select(view=>Diagnostics.Installed(s,view,force)).ToArray();
         foreach(var entry in readings.SelectMany(x=>x.Value))result.Add(entry.Key+"    "+entry.Value);
         return new Reading<string>{Time=readings.Min(x=>x.Time),Reused=readings.Any(x=>x.Reused),
-            Value="Программы из реестра компьютера • "+result.Count+"\n\n"+String.Join("\n",result)};
+            Value=Ui.T("Программы из реестра компьютера • ")+result.Count+"\n\n"+String.Join("\n",result)};
     }
-    internal static string Inventory(Station s) {
+    internal static HardwareInventory Inventory(Station s) {
+        var result=new HardwareInventory();
         var scope=new ManagementScope(@"\\"+s.Target+@"\root\cimv2",new ConnectionOptions{Timeout=TimeSpan.FromSeconds(10)});
         var lines=new List<string>();
         Action<string,Action<ManagementBaseObject>> query=(sql,read)=>{
             using(var q=new ManagementObjectSearcher(scope,new ObjectQuery(sql),new EnumerationOptions{Timeout=TimeSpan.FromSeconds(10),ReturnImmediately=true}))
             using(var rows=q.Get()) foreach(ManagementBaseObject row in rows) using(row) read(row);
         };
-        query("SELECT UserName,Model,TotalPhysicalMemory FROM Win32_ComputerSystem",r=>{
-            lines.Add("Пользователь консоли    "+r["UserName"]);
-            lines.Add("Модель    "+r["Model"]);
-            lines.Add("ОЗУ    "+Gb(r["TotalPhysicalMemory"]));
+        query("SELECT UserName,Manufacturer,Model,TotalPhysicalMemory FROM Win32_ComputerSystem",r=>{
+            lines.Add(Ui.T("Пользователь консоли    ")+r["UserName"]);
+            result.Vendor=Convert.ToString(r["Manufacturer"]);
+            result.Model=Convert.ToString(r["Model"]);
+            lines.Add(Ui.T("Производитель    ")+result.Vendor);
+            lines.Add(Ui.T("Модель    ")+r["Model"]);
+            lines.Add(Ui.T("ОЗУ    ")+Gb(r["TotalPhysicalMemory"]));
         });
-        query("SELECT SerialNumber FROM Win32_BIOS",r=>lines.Add("Серийный номер    "+r["SerialNumber"]));
-        query("SELECT Name FROM Win32_Processor",r=>lines.Add("Процессор    "+r["Name"]));
-        query("SELECT LastBootUpTime FROM Win32_OperatingSystem",r=>lines.Add("Загрузка    "+ManagementDateTimeConverter.ToDateTime((string)r["LastBootUpTime"])));
-        query("SELECT DeviceID,FreeSpace,Size FROM Win32_LogicalDisk WHERE DriveType=3",r=>lines.Add(r["DeviceID"]+"    свободно "+Gb(r["FreeSpace"])+" из "+Gb(r["Size"])));
-        query("SELECT MACAddress FROM Win32_NetworkAdapterConfiguration WHERE IPEnabled=True",r=>lines.Add("MAC    "+r["MACAddress"]));
-        query("SELECT Name FROM Win32_Printer",r=>lines.Add("Принтер    "+r["Name"]));
-        return String.Join("\n",lines);
+        query("SELECT SerialNumber FROM Win32_BIOS",r=>lines.Add(Ui.T("Серийный номер    ")+r["SerialNumber"]));
+        query("SELECT Name FROM Win32_Processor",r=>lines.Add(Ui.T("Процессор    ")+r["Name"]));
+        query("SELECT LastBootUpTime FROM Win32_OperatingSystem",r=>lines.Add(Ui.T("Загрузка    ")+ManagementDateTimeConverter.ToDateTime((string)r["LastBootUpTime"])));
+        query("SELECT DeviceID,FreeSpace,Size FROM Win32_LogicalDisk WHERE DriveType=3",r=>lines.Add(r["DeviceID"]+Ui.T("    свободно ")+Gb(r["FreeSpace"])+Ui.T(" из ")+Gb(r["Size"])));
+        query("SELECT MACAddress,IPAddress FROM Win32_NetworkAdapterConfiguration WHERE IPEnabled=True",r=>{
+            lines.Add("MAC    "+r["MACAddress"]);
+            foreach(var ip in (r["IPAddress"] as string[])??new string[0])
+                if(NetworkDevice.ValidIp(ip))result.Record(ip,Convert.ToString(r["MACAddress"]));
+        });
+        query("SELECT Name FROM Win32_Printer",r=>lines.Add(Ui.T("Принтер    ")+r["Name"]));
+        result.Details=String.Join("\n",lines);
+        return result;
     }
-    static string Gb(object value) { return (Convert.ToDouble(value)/1073741824).ToString("0.0")+" ГБ"; }
+    static string Gb(object value) { return (Convert.ToDouble(value)/1073741824).ToString("0.0")+Ui.T(" ГБ"); }
     // A timed-out synchronous LDAP or UNC call can outlive the UI deadline.
     // Its permit stays occupied until the OS actually returns.
     static readonly SemaphoreSlim devices=new SemaphoreSlim(10),versions=new SemaphoreSlim(10);
@@ -175,7 +184,7 @@ internal static class DirectoryReader {
         if(ais&&!token.IsCancellationRequested){pc.Version=pc.Error=pc.AisStamp="";pc.AisReused=false;}
         var copy=pc.Copy();
         if(!await pool.WaitAsync(1200,token)){
-            pc.Online="Тайм-аут";pc.Error="Заняты сетевые запросы";pc.Notify();return;
+            pc.Online=Ui.T("Тайм-аут");pc.Error=Ui.T("Заняты сетевые запросы");pc.Notify();return;
         }
         using(var stop=CancellationTokenSource.CreateLinkedTokenSource(token)){
             var ct=stop.Token;
@@ -190,9 +199,9 @@ internal static class DirectoryReader {
                         if(!String.IsNullOrEmpty(copy.Error))return;
                     }
                     if((!ais||includeAccount)&&!ct.IsCancellationRequested){
-                        try{CachedContact(copy,force,ct);}catch{copy.Phone="Ошибка AD";}
+                        try{CachedContact(copy,force,ct);}catch{copy.Phone=Ui.T("Ошибка AD");}
                     }
-                }catch(Exception ex){copy.Online="Ошибка";copy.Error=ex.Message;}
+                }catch(Exception ex){copy.Online=Ui.T("Ошибка");copy.Error=ex.Message;}
                 finally{pool.Release();}
             });
             if(await Task.WhenAny(work,Task.Delay(deadline,ct))==work){
@@ -201,7 +210,7 @@ internal static class DirectoryReader {
             }else{
                 stop.Cancel();
                 if(token.IsCancellationRequested)return;
-                pc.Error="Истекло время ожидания";pc.Online="Тайм-аут";pc.Latency=null;pc.Notify();
+                pc.Error=Ui.T("Истекло время ожидания");pc.Online=Ui.T("Тайм-аут");pc.Latency=null;pc.Notify();
             }
         }
     }
@@ -217,7 +226,7 @@ internal static class DirectoryReader {
     internal static void CachedNetwork(Station pc,bool force,CancellationToken token){
         var result=SessionCache.Shared.Read(pc,"network",10,force,()=>{
             var data=pc.Copy();Network(data);return data;
-        },data=>!token.IsCancellationRequested&&data.Online=="В сети");
+        },data=>!token.IsCancellationRequested&&data.Online==Ui.T("В сети"));
         pc.Online=result.Value.Online;pc.Ip=result.Value.Ip;pc.Latency=result.Value.Latency;
         pc.NetworkStamp=result.Stamp;pc.NetworkReused=result.Reused;
     }
@@ -226,7 +235,7 @@ internal static class DirectoryReader {
             var data=pc.Copy();
             if(checkPort&&!CanReadAis(data,SmbAvailable)){
                 data.Version="";
-                data.Error=String.IsNullOrEmpty(data.Ip)?"Ошибка DNS":"SMB недоступен (445)";
+                data.Error=String.IsNullOrEmpty(data.Ip)?Ui.T("Ошибка DNS"):Ui.T("SMB недоступен (445)");
             }else if(!token.IsCancellationRequested)ReadAis(data);
             else throw new OperationCanceledException(token);
             return data;
@@ -259,10 +268,10 @@ internal static class DirectoryReader {
             s.Ip=ip.ToString();
             using(var ping=new Ping()) {
                 var reply=ping.Send(ip,800);
-                s.Online=reply.Status==IPStatus.Success?"В сети":"Нет ICMP";
+                s.Online=reply.Status==IPStatus.Success?Ui.T("В сети"):Ui.T("Нет ICMP");
                 if(reply.Status==IPStatus.Success)s.Latency=reply.RoundtripTime;
             }
-        } catch { s.Online=s.Ip==""?"Ошибка DNS":"Нет ICMP"; }
+        } catch { s.Online=s.Ip==""?Ui.T("Ошибка DNS"):Ui.T("Нет ICMP"); }
         Desktop.PingLog(s);
     }
     internal static void ReadAis(Station s){
@@ -278,12 +287,12 @@ internal static class DirectoryReader {
                 var xml=XDocument.Load(reader);
                 s.Version=xml.Descendants("var").Where(v=>(string)v.Attribute("name")=="CSC.Client.Version").Select(v=>v.Value.Trim()).FirstOrDefault();
             }
-            if(String.IsNullOrEmpty(s.Version)) s.Error="Нет версии";
-        } catch(UnauthorizedAccessException) { s.Error="Нет доступа"; }
-          catch(FileNotFoundException) { s.Error="Нет файла"; }
-          catch(DirectoryNotFoundException) { s.Error="Нет каталога"; }
-          catch(System.Xml.XmlException) { s.Error="Ошибка XML"; }
-          catch(IOException) { s.Error="Ошибка SMB"; }
+            if(String.IsNullOrEmpty(s.Version)) s.Error=Ui.T("Нет версии");
+        } catch(UnauthorizedAccessException) { s.Error=Ui.T("Нет доступа"); }
+          catch(FileNotFoundException) { s.Error=Ui.T("Нет файла"); }
+          catch(DirectoryNotFoundException) { s.Error=Ui.T("Нет каталога"); }
+          catch(System.Xml.XmlException) { s.Error=Ui.T("Ошибка XML"); }
+          catch(IOException) { s.Error=Ui.T("Ошибка SMB"); }
     }
 }
 }

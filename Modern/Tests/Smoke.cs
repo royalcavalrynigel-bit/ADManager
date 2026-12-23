@@ -14,6 +14,9 @@ using System.Windows.Threading;
 namespace Modern {
 public partial class Printers {
     internal void Demo(List<PrintReport> samples){
+        foreach(var ip in new[]{"192.0.2.45","192.0.2.21"})
+            devices[ip]=new NetworkPrinter{Ip=ip,Online=ip.EndsWith(".45"),Seen=LocalDb.Now,
+                Model=ip.EndsWith(".45")?"HP LaserJet M404":"Kyocera ECOSYS M2040",Manufacturer=ip.EndsWith(".45")?"HP":"Kyocera"};
         foreach(var s in samples)Accept(s);RefreshList();
         Progress.Value=reports.Count;
         Status.Text="Опрошено 4 из 4";
@@ -192,7 +195,7 @@ public partial class Shell {
         Status.Text="Демонстрационные данные";
     }
 }
-internal class Smoke {
+internal partial class Smoke {
     internal static void Check(bool condition,string name){
         if(!condition)throw new InvalidOperationException(name);
         Console.WriteLine("OK "+name);
@@ -219,7 +222,10 @@ internal class Smoke {
             foreach(var button in new[]{shell.Machines,shell.Builder,shell.Theme,shell.Prefs,shell.Extra,shell.CaptionButtons.MinimizeWindow,shell.CaptionButtons.MaximizeWindow,shell.CaptionButtons.CloseWindow})
                 Check(System.Windows.Shell.WindowChrome.GetIsHitTestVisibleInChrome(button)&&button.ActualWidth>0&&
                     button.TranslatePoint(new Point(button.ActualWidth,0),panel).X<=width,"Interactive caption "+button.Name);
-            if(shell.BuilderHost.Visibility==Visibility.Visible){
+            if(shell.NetworkHost.Visibility==Visibility.Visible){
+                var view=(NetworkView)shell.NetworkHost.Content;
+                Check(view.Devices.ActualHeight>=200&&view.Devices.ActualWidth>=550&&shell.NetworkTab.ActualWidth>50,"Network fits "+width);
+            }else if(shell.BuilderHost.Visibility==Visibility.Visible){
                 var builder=(BuilderView)shell.BuilderHost.Content;
                 Check(shell.DirectoryPanel.Visibility==Visibility.Collapsed&&builder.List.ActualHeight>=90&&
                     builder.Report.ActualHeight>=100&&builder.Create.ActualWidth>=110,"FixBuilder fits "+width);
@@ -550,7 +556,82 @@ internal class Smoke {
             Check(FavoriteEntry.Favorites().Count==1,"One-time migration");
         }finally{File.Delete(LocalDb.FilePath);LocalDb.FilePath=path;}
     }
+    static void TestPrinterMib(){
+        using(var udp=new System.Net.Sockets.UdpClient(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback,0))){
+            udp.Client.ReceiveTimeout=3000;
+            int port=((System.Net.IPEndPoint)udp.Client.LocalEndPoint).Port;
+            var server=Task.Run(()=>{
+                System.Net.IPEndPoint sender=null;
+                foreach(string value in new[]{"","SN123","Office","HP LaserJet"}){
+                    byte[] req=udp.Receive(ref sender);
+                    int pdu=7+req[6],list=pdu+14,oid=list+4;
+                    bool first=value=="";
+                    if(req[pdu]!=(first?161:160)||req[oid]!=6||req.Last()!=0)throw new InvalidDataException();
+                    var reply=req.Take(req.Length-2).ToList();
+                    reply[pdu]=162;
+                    if(first){reply[oid+1]++;reply.Add(7);reply.AddRange(new byte[]{2,1,3});}
+                    else{
+                        if(reply.Last()!=7)throw new InvalidDataException();
+                        reply.Add(4);reply.Add((byte)value.Length);reply.AddRange(System.Text.Encoding.ASCII.GetBytes(value));
+                    }
+                    foreach(int i in new[]{1,pdu+1,list+1,list+3})reply[i]+=(byte)(reply.Count-req.Length);
+                    udp.Send(reply.ToArray(),reply.Count,sender);
+                }
+            });
+            var p=new NetworkPrinter{Ip="127.0.0.1"};
+            bool identified=PrinterMib.Read(p,"fixture",CancellationToken.None,port);
+            server.Wait();
+            Check(identified&&p.Serial=="SN123"&&p.Model=="HP LaserJet","Loopback SNMP GETNEXT and indexed GET");
+        }
+    }
     static void TestInventory(){
+        TestPrinterMib();
+        Check(NetworkPrinter.Pool("192.0.2.0/30;192.0.2.2-192.0.2.4").Count==4,"CIDR and overlapping ranges");
+        var printer=new NetworkPrinter{Ip="192.0.2.45",Model="LaserJet"};
+        printer.Classify(true,true,true);
+        Check(!printer.Online,"Workstation excluded");
+        printer.Classify(false,false,false);
+        Check(!printer.Online,"Ports alone insufficient");
+        printer.Classify(false,true,false);
+        Check(printer.Online,"Printer MIB and host resources");
+        var packet=new List<byte>{1,1,0,0,0,0,0,1,4,68};
+        foreach(var field in new[]{"printer-device-id","MFG:Example;MDL:Laser;SN:12345;"}){
+            packet.Add(0);packet.Add((byte)field.Length);packet.AddRange(System.Text.Encoding.ASCII.GetBytes(field));
+        }
+        packet.Add(3);
+        var ipp=new NetworkPrinter();
+        using(var reader=new BinaryReader(new MemoryStream(packet.ToArray())))
+            ipp.Classify(false,false,PrinterIpp.Parse(reader,ipp));
+        Check(ipp.Online&&ipp.Model=="Laser"&&ipp.Serial=="12345","IPP without SNMP");
+        foreach(var bad in new[]{"MFG:Example;MDL:Laser;SN:UNKNOWN;","MFG:Example;MDL:Virtual;SN:12345;","MFG:Example;MDL:Laser;"}){
+            var bytes=packet.Take(10).ToList();
+            foreach(var field in new[]{"printer-device-id",bad}){
+                bytes.Add(0);bytes.Add((byte)field.Length);bytes.AddRange(System.Text.Encoding.ASCII.GetBytes(field));
+            }
+            bytes.Add(3);
+            using(var reader=new BinaryReader(new MemoryStream(bytes.ToArray())))
+                Check(!PrinterIpp.Parse(reader,new NetworkPrinter()),"Reject incomplete or virtual IPP identity");
+        }
+        foreach(var port in new[]{"USB001:","LPT1:","FILE:","COM3","NUL:"})
+            Check(NetworkPrinter.Address(new PrintQueueInfo{Port=port,Address=printer.Ip})=="","Reject local port "+port);
+        Check(NetworkPrinter.Address(new PrintQueueInfo{Port="https://printer.example/admin"})=="","Not an IPP endpoint");
+        Check(NetworkPrinter.Address(new PrintQueueInfo{Port="IP_192.0.2.45"})=="","Untrusted port label");
+        Check(NetworkPrinter.Address(new PrintQueueInfo{Port="WSD-123"})=="","Unresolved WSD");
+        Check(NetworkPrinter.Address(new PrintQueueInfo{Port="ipp://printer.example/ipp/print"})=="printer.example","IPP address");
+        Check(NetworkPrinter.Address(new PrintQueueInfo{Address=printer.Ip,Name="Microsoft Print to PDF"})=="","Virtual device");
+        var server=new PrintReport{PC=new Station{Name="PRINT"}};
+        server.Items.Add(new PrintQueueInfo{PC=server.PC,Published="Laser",Address=printer.Ip});
+        var client=new PrintReport{PC=new Station{Name="CLIENT"}};
+        client.Items.Add(new PrintQueueInfo{PC=client.PC,Name=@"\\PRINT\Laser"});
+        Printers.ResolveShares(new[]{server,client});
+        Check(client.Items.Single().Address==printer.Ip,"Published queue");
+        const string inventoryScope="OFFICE.EXAMPLE/TEST";
+        NetworkPrinter.Save(inventoryScope,new[]{printer});
+        var devices=NetworkPrinter.Load(inventoryScope);
+        new NetworkPrinter{Ip=printer.Ip}.Merge(devices);
+        NetworkPrinter.Save(inventoryScope,devices.Values);
+        var previous=NetworkPrinter.Load(inventoryScope)[printer.Ip];
+        Check(!previous.Online&&previous.Seen==printer.Seen,"Offline history retained");
         var list=Enumerable.Range(1,7).Select(i=>new Station{Name="61001-W0010040"+i,Owner="Сотрудник "+i,
             Domain="office.example",Location=i==7?"61001, 204":i%2==0?"61001,203":"61001, 203"}).ToList();
         var reports=list.Select(pc=>new PrintReport{PC=pc}).ToList();
@@ -559,6 +640,8 @@ internal class Smoke {
         }
         reports[6].Items.Add(new PrintQueueInfo{PC=list[6],Name="Запасная очередь",Address="192.0.2.45",Seen="2026-12-17 09:40:01"});
         var group=PrinterGroup.Group(reports).Single();
+        var physical=PrinterGroup.Confirmed(reports,new PrinterBook(inventoryScope),devices).Single();
+        Check(physical.Count==7&&physical.ByComputer().Count()==7,"One physical device, seven distinct PCs");
         Check(group.Count==7&&group.Room=="203"&&group.Estimate=="6 из 7","Cabinet majority, duplicate");
         Check(PrinterGroup.Group(new[]{reports[0],reports[6]}).Single().Room=="203 / 204","Tie");
         Check(group.ByComputer().Count()==7,"Duplicate queues on same PC");
@@ -654,6 +737,12 @@ internal class Smoke {
             Check(DirectoryScope.Ini("domain","default")=="default","No configuration required");
             Desktop.ConfigurePaths(args.Length==0?@"bin\Release":args[0]);
             var builderUtils=Desktop.Utils;
+            var bundled=Path.Combine(builderUtils,@"rct\CmRcViewer.exe");
+            if(File.Exists(bundled)){
+                Check(Path.GetFullPath(Desktop.ViewerPath())==Path.GetFullPath(bundled),"Configuration Manager viewer path");
+                foreach(var file in new[]{"RdpCoreSccm.dll","sviewdll.dll",@"00000419\CmRcViewerRes.dll"})
+                    Check(File.Exists(Path.Combine(builderUtils,"rct",file)),"Configuration Manager dependency "+file);
+            }
             Check(File.Exists(Path.Combine(Desktop.Home,"path.xml"))&&File.Exists(Path.Combine(Desktop.Config,"optiones.ini")),"Standalone output");
             Desktop.ConfigurePaths(@"Tests\fixtures");
             Desktop.Palette(false);
@@ -800,8 +889,13 @@ internal class Smoke {
             ((TranslateTransform)splash.Light.RenderTransform).X=148;
             Render(splash,"LaunchScreen",836,471);
             RenderIcons();
+            NetworkTests.CheckCore();
+            Desktop.Palette(true);Render(NetworkTests.Screen(false),"NetworkDark",1380,780);
+            Render(NetworkTests.Screen(true),"NetworkComparison",1120,680);
+            Desktop.Palette(false);Render(NetworkTests.Screen(false),"NetworkLight",990,630);
             TestTools(true);TestTools(false);
             TestSettings();
+            TestLanguages();
             File.Delete(LocalDb.FilePath);
             return 0;
         }catch(Exception ex){Console.WriteLine(ex);return 1;}

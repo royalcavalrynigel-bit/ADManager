@@ -28,7 +28,12 @@
 </ItemGroup>
 <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets"/>
 <!-- Seed a new output directory without overwriting local deployment settings. -->
+<ItemGroup>
+  <CmFiles Include="..\portable\data\utils\rct\**\*" />
+</ItemGroup>
 <Target Name="AfterBuild">
+  <Copy SourceFiles="@(CmFiles)" DestinationFolder="$(TargetDir)data\utils\rct\%(CmFiles.RecursiveDir)"
+        Condition="!Exists('$(TargetDir)data\utils\rct\%(CmFiles.RecursiveDir)%(CmFiles.Filename)%(CmFiles.Extension)')" />
   <Copy SourceFiles="..\portable\path.xml" DestinationFolder="$(TargetDir)"
         Condition="!Exists('$(TargetDir)path.xml')" />
   <Copy SourceFiles="..\portable\data\config\optiones.ini" DestinationFolder="$(TargetDir)data\config"

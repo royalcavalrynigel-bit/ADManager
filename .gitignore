@@ -11,6 +11,7 @@ obj/
 *.zip
 *.7z
 *.rar
+*.bak
 
 # Резервные копии
 MigrationBackup/

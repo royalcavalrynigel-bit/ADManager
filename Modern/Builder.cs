@@ -16,7 +16,7 @@ namespace Modern {
 // The -fix command-line mode and the main tab share exactly one implementation.
 public sealed class BuilderWindow:Window {
     public BuilderWindow(){
-        Title="FixBuilder • АИС Налог-3";
+        Title=Ui.T("FixBuilder • АИС Налог-3");
         WindowStartupLocation=WindowStartupLocation.CenterScreen;
         Width=890;Height=710;MinWidth=730;MinHeight=580;
         SetResourceReference(BackgroundProperty,"DeskBase");
@@ -53,17 +53,17 @@ public partial class BuilderView:UserControl {
         } catch(Exception e){Report.Text=e.Message;}
         Many.IsChecked=Desktop.Get("BuildMultiple","0")=="1";
         ChooseZip.Click+=(o,e)=>{
-            var pick=new Microsoft.Win32.OpenFileDialog{Title="Выберите 7z.exe из комплекта FixBuilder",Filter="7-Zip|7z.exe"};
+            var pick=new Microsoft.Win32.OpenFileDialog{Title=Ui.T("Выберите 7z.exe из комплекта FixBuilder"),Filter="7-Zip|7z.exe"};
             if(pick.ShowDialog(Window.GetWindow(this))!=true)return;
             string dir=Path.GetDirectoryName(pick.FileName);
             try{
                 if(!String.Equals(Path.GetFileName(pick.FileName),"7z.exe",StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidDataException("Выберите именно 7z.exe.");
+                    throw new InvalidDataException(Ui.T("Выберите именно 7z.exe."));
                 Package.CheckTools(dir);
                 Desktop.Save("FixBuilderTools",dir);
-                Report.Text="Комплект найден • "+dir+"\nПовторите создание EXE.";
+                Report.Text=Ui.T("Комплект найден • ")+dir+Ui.T("\nПовторите создание EXE.");
                 ChooseZip.Visibility=Visibility.Collapsed;
-                SetActivity("7-Zip найден");
+                SetActivity(Ui.T("7-Zip найден"));
             }catch(Exception ex){Report.Text=ex.Message;}
         };
         Folder.TextChanged+=(o,e)=>ResetList();
@@ -135,11 +135,11 @@ public partial class BuilderView:UserControl {
         Discover.IsEnabled=many;
         SelectionBar.Visibility=many?Visibility.Visible:Visibility.Collapsed;
         Guide.Visibility=Visibility.Visible;
-        GuideText.Text=many?"Нажмите «Найти», чтобы выбрать исправления.":"Один каталог Client";
-        Hint.Text=many?"Слева — доступные номера, справа — включённые в пакет. При совпадении файлов используется больший номер.":"Выберите саму папку Client. Для папок вида 1\\Client включите режим по номерам.";
+        GuideText.Text=many?Ui.T("Нажмите «Найти», чтобы выбрать исправления."):Ui.T("Один каталог Client");
+        Hint.Text=many?Ui.T("Слева — доступные номера, справа — включённые в пакет. При совпадении файлов используется больший номер."):Ui.T("Выберите саму папку Client. Для папок вида 1\\Client включите режим по номерам.");
     }
     void MarkChanged(){
-        if(!Busy&&(Activity.Text=="Проверка завершена"||Activity.Text=="Пакет создан"))SetActivity("Параметры изменены. Повторите проверку.");
+        if(!Busy&&(Activity.Text==Ui.T("Проверка завершена")||Activity.Text==Ui.T("Пакет создан")))SetActivity(Ui.T("Параметры изменены. Повторите проверку."));
     }
     void SetActivity(string text){
         Activity.Text=text;
@@ -169,12 +169,12 @@ public partial class BuilderView:UserControl {
     void RequestCancel(){
         if(!Busy)return;
         Cancel.IsEnabled=false;
-        SetActivity("Остановка…");
+        SetActivity(Ui.T("Остановка…"));
         cancel.Cancel();
     }
     internal bool CanClose(){
         if(!Busy)return true;
-        if(!closeAfterCancel&&MessageBox.Show(Window.GetWindow(this),"FixBuilder ещё работает. Отменить операцию и закрыть окно?",
+        if(!closeAfterCancel&&MessageBox.Show(Window.GetWindow(this),Ui.T("FixBuilder ещё работает. Отменить операцию и закрыть окно?"),
             "FixBuilder",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes){
             closeAfterCancel=true;
             RequestCancel();
@@ -187,7 +187,7 @@ public partial class BuilderView:UserControl {
             token.ThrowIfCancellationRequested();
             int n;
             if(Int32.TryParse(Path.GetFileName(path),out n)&&n>=0&&Directory.Exists(Path.Combine(path,"Client"))){
-                if(folders.ContainsKey(n))throw new InvalidDataException("Повторяется номер "+n);
+                if(folders.ContainsKey(n))throw new InvalidDataException(Ui.T("Повторяется номер ")+n);
                 folders.Add(n,path);
             }
         }
@@ -198,11 +198,11 @@ public partial class BuilderView:UserControl {
         var chosen=selected.ToArray();
         ResetList();
         if(Many.IsChecked!=true||String.IsNullOrWhiteSpace(Folder.Text)){
-            Report.Text=Many.IsChecked==true?"Укажите каталог с исправлениями.":"Один каталог Client.";
-            SetActivity("Ожидание");return;
+            Report.Text=Many.IsChecked==true?Ui.T("Укажите каталог с исправлениями."):Ui.T("Один каталог Client.");
+            SetActivity(Ui.T("Ожидание"));return;
         }
         string folder=Folder.Text.Trim();
-        StartWork("Поиск исправлений…");
+        StartWork(Ui.T("Поиск исправлений…"));
         var token=cancel.Token;
         try{
             var folders=await Task.Run(()=>FindFolders(folder,token),token);
@@ -211,20 +211,20 @@ public partial class BuilderView:UserControl {
             selected.UnionWith(chosen.Where(folders.ContainsKey));
             RefreshLists();
             Guide.Visibility=folders.Count==0?Visibility.Visible:Visibility.Collapsed;
-            GuideText.Text="Нет папок вида 1\\Client, 2\\Client.";
+            GuideText.Text=Ui.T("Нет папок вида 1\\Client, 2\\Client.");
 
 
-            Report.Text="Доступно исправлений • "+folders.Count;
-            SetActivity("Поиск завершён");
-        }catch(OperationCanceledException){SetActivity("Поиск отменён");}
-         catch(Exception ex){SetActivity("Ошибка поиска");Report.Text=ex.Message;}
+            Report.Text=Ui.T("Доступно исправлений • ")+folders.Count;
+            SetActivity(Ui.T("Поиск завершён"));
+        }catch(OperationCanceledException){SetActivity(Ui.T("Поиск отменён"));}
+         catch(Exception ex){SetActivity(Ui.T("Ошибка поиска"));Report.Text=ex.Message;}
         finally{EndWork();}
     }
     // Do not open a modal dialog over a different workspace while inspection finishes.
     async Task WaitForTab(CancellationToken token){
         token.ThrowIfCancellationRequested();
         if(IsVisible)return;
-        SetActivity("Вернитесь в FixBuilder для продолжения");
+        SetActivity(Ui.T("Вернитесь в FixBuilder для продолжения"));
         var ready=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         DependencyPropertyChangedEventHandler changed=(o,e)=>{if(IsVisible)ready.TrySetResult(true);};
         IsVisibleChanged+=changed;
@@ -236,7 +236,7 @@ public partial class BuilderView:UserControl {
     void Note(string text){Report.AppendText(text+Environment.NewLine);Report.ScrollToEnd();}
     internal async Task Run(bool build){
         if(Busy)return;
-        StartWork("Проверка состава…");
+        StartWork(Ui.T("Проверка состава…"));
         var token=cancel.Token;
         try{
             var job=new Package{Version=VersionBox.Text.Trim(),Delay=Delay.Text.Trim(),Duration=Duration.Text.Trim(),Token=token};
@@ -250,11 +250,11 @@ public partial class BuilderView:UserControl {
             token.ThrowIfCancellationRequested();
             Note(job.Summary);
             foreach(var warning in warnings.Take(30))Note(warning);
-            if(warnings.Count>30)Note("Ещё предупреждений • "+(warnings.Count-30));
-            if(!build){SetActivity("Проверка завершена");return;}
+            if(warnings.Count>30)Note(Ui.T("Ещё предупреждений • ")+(warnings.Count-30));
+            if(!build){SetActivity(Ui.T("Проверка завершена"));return;}
             try{job.RequireTools();}
             catch(FileNotFoundException ex){
-                SetActivity("Нет полного комплекта 7-Zip");
+                SetActivity(Ui.T("Нет полного комплекта 7-Zip"));
                 Note(ex.Message);
                 ChooseZip.Visibility=Visibility.Visible;
                 Desktop.Log("FixBuilder • "+ex.Message);
@@ -263,24 +263,24 @@ public partial class BuilderView:UserControl {
             Note("7-Zip • "+job.ToolFolder);
             await WaitForTab(token);
             var owner=Window.GetWindow(this);
-            SetActivity("Выбор файла");
-            if(warnings.Count>0&&MessageBox.Show(owner,"Предупреждений • "+warnings.Count+". Продолжить сборку?","FixBuilder",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes){
-                SetActivity("Сборка отменена");return;
+            SetActivity(Ui.T("Выбор файла"));
+            if(warnings.Count>0&&MessageBox.Show(owner,Ui.T("Предупреждений • ")+warnings.Count+Ui.T(". Продолжить сборку?"),"FixBuilder",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes){
+                SetActivity(Ui.T("Сборка отменена"));return;
             }
-            var dialog=new Microsoft.Win32.SaveFileDialog{Filter="Программа установки|*.exe",FileName="AIS3_"+job.Version+(job.Numbers.Count==0?"":"_FIX_"+String.Join("-",job.Numbers.Take(12)))+".exe"};
-            if(dialog.ShowDialog(owner)!=true){SetActivity("Сборка отменена");return;}
+            var dialog=new Microsoft.Win32.SaveFileDialog{Filter=Ui.T("Программа установки|*.exe"),FileName="AIS3_"+job.Version+(job.Numbers.Count==0?"":"_FIX_"+String.Join("-",job.Numbers.Take(12)))+".exe"};
+            if(dialog.ShowDialog(owner)!=true){SetActivity(Ui.T("Сборка отменена"));return;}
             var output=dialog.FileName;
-            SetActivity("Сборка пакета…");
+            SetActivity(Ui.T("Сборка пакета…"));
             IProgress<string> progress=new Progress<string>(Note);
             string hash=await Task.Run(()=>job.Build(output,progress),token);
-            Note("Создано • "+output+"\nSHA-256 • "+hash);
-            SetActivity("Пакет создан");
-            try{SaveConfig(job);}catch(Exception ex){Note("Не удалось сохранить FixBuilder.xml • "+ex.Message);}
+            Note(Ui.T("Создано • ")+output+"\nSHA-256 • "+hash);
+            SetActivity(Ui.T("Пакет создан"));
+            try{SaveConfig(job);}catch(Exception ex){Note(Ui.T("Не удалось сохранить FixBuilder.xml • ")+ex.Message);}
             Desktop.Save("BuildMultiple",Many.IsChecked==true?"1":"0");
 
             Desktop.Log("FixBuilder • "+job.Version+" • "+String.Join(",",job.Numbers)+" • "+Path.GetFileName(output)+" • SHA-256 "+hash);
-        }catch(OperationCanceledException){SetActivity("Операция отменена");Note("Отменено.");}
-         catch(Exception ex){SetActivity("Ошибка");Note("Ошибка • "+ex.Message);if(build)Desktop.Log("FixBuilder • ошибка "+ex.GetType().Name);}
+        }catch(OperationCanceledException){SetActivity(Ui.T("Операция отменена"));Note(Ui.T("Отменено."));}
+         catch(Exception ex){SetActivity(Ui.T("Ошибка"));Note(Ui.T("Ошибка • ")+ex.Message);if(build)Desktop.Log(Ui.T("FixBuilder • ошибка ")+ex.GetType().Name);}
         finally{EndWork();}
     }
 }
@@ -296,7 +296,7 @@ internal class Package {
     long bytes;
     internal static void CheckTools(string dir){
         var missing=new[]{"7z.exe","7z.dll","7zS.sfx"}.Where(f=>!File.Exists(Path.Combine(dir,f))).ToArray();
-        if(missing.Length!=0)throw new FileNotFoundException(dir+"\nОтсутствуют или недоступны • "+String.Join(", ",missing));
+        if(missing.Length!=0)throw new FileNotFoundException(dir+Ui.T("\nОтсутствуют или недоступны • ")+String.Join(", ",missing));
     }
     internal void RequireTools(){
         if(ToolFolder!=null){CheckTools(ToolFolder);return;}
@@ -306,43 +306,43 @@ internal class Package {
             try{CheckTools(dir);ToolFolder=dir;return;}
             catch(FileNotFoundException ex){errors.Add(ex.Message);}
         }
-        throw new FileNotFoundException(String.Join("\n\n",errors)+"\nРаспакуйте папку portable целиком или укажите 7z.exe из полного комплекта.");
+        throw new FileNotFoundException(String.Join("\n\n",errors)+Ui.T("\nРаспакуйте папку portable целиком или укажите 7z.exe из полного комплекта."));
     }
     internal List<string> Inspect(){
         Token.ThrowIfCancellationRequested();
         files.Clear();bytes=0;Summary="";
-        if(!Regex.IsMatch(Version,@"\A[0-9]{1,8}(\.[0-9]{1,8}){1,5}\z"))throw new InvalidDataException("Проверьте версию АИС.");
-        if(!Regex.IsMatch(Delay,@"\A[0-9]{1,5}\z")||!Regex.IsMatch(Duration,@"\A[1-9][0-9]{0,4}\z"))throw new InvalidDataException("Проверьте интервалы в секундах.");
-        if(Sources.Count==0)throw new InvalidDataException("Выберите исправления.");
+        if(!Regex.IsMatch(Version,@"\A[0-9]{1,8}(\.[0-9]{1,8}){1,5}\z"))throw new InvalidDataException(Ui.T("Проверьте версию АИС."));
+        if(!Regex.IsMatch(Delay,@"\A[0-9]{1,5}\z")||!Regex.IsMatch(Duration,@"\A[1-9][0-9]{0,4}\z"))throw new InvalidDataException(Ui.T("Проверьте интервалы в секундах."));
+        if(Sources.Count==0)throw new InvalidDataException(Ui.T("Выберите исправления."));
         var warnings=new List<string>();
-        for(int i=1;i<Numbers.Count;i++)if(Numbers[i]-Numbers[i-1]>1)warnings.Add("Пропуск между "+Numbers[i-1]+" и "+Numbers[i]);
+        for(int i=1;i<Numbers.Count;i++)if(Numbers[i]-Numbers[i-1]>1)warnings.Add(Ui.T("Пропуск между ")+Numbers[i-1]+Ui.T(" и ")+Numbers[i]);
         foreach(string source in Sources){
             if(!String.Equals(Path.GetFileName(source),"Client",StringComparison.OrdinalIgnoreCase)||!Path.IsPathRooted(source))
-                throw new InvalidDataException("Укажите полный путь к папке Client.");
+                throw new InvalidDataException(Ui.T("Укажите полный путь к папке Client."));
             var root=new DirectoryInfo(source);
-            if(!root.Exists)throw new DirectoryNotFoundException("Папка не найдена или недоступна • "+source);
+            if(!root.Exists)throw new DirectoryNotFoundException(Ui.T("Папка не найдена или недоступна • ")+source);
             int count=0;
             foreach(var file in Walk(root)){
                 string rel=file.FullName.Substring(root.FullName.Length+1);
-                if(files.ContainsKey(rel))warnings.Add("Замена • "+rel);
+                if(files.ContainsKey(rel))warnings.Add(Ui.T("Замена • ")+rel);
                 files[rel]=file.FullName;count++;
             }
-            if(count==0)throw new InvalidDataException("Нет файлов • "+source);
+            if(count==0)throw new InvalidDataException(Ui.T("Нет файлов • ")+source);
         }
         foreach(var file in files.Values){
             Token.ThrowIfCancellationRequested();
             bytes+=new FileInfo(file).Length;
         }
-        string size=bytes<1024?bytes+" Б":bytes<1048576?(bytes/1024.0).ToString("F1")+" КБ":(bytes/1048576.0).ToString("F1")+" МБ";
-        Summary=String.Format("Файлов • {0}    Размер • {1}    Предупреждений • {2}",files.Count,size,warnings.Count);
+        string size=bytes<1024?bytes+Ui.T(" Б"):bytes<1048576?(bytes/1024.0).ToString("F1")+Ui.T(" КБ"):(bytes/1048576.0).ToString("F1")+Ui.T(" МБ");
+        Summary=String.Format(Ui.T("Файлов • {0}    Размер • {1}    Предупреждений • {2}"),files.Count,size,warnings.Count);
         return warnings;
     }
     IEnumerable<FileInfo> Walk(DirectoryInfo dir){
         Token.ThrowIfCancellationRequested();
-        if((dir.Attributes&FileAttributes.ReparsePoint)!=0)throw new InvalidDataException("Ссылка в исходных данных • "+dir.Name);
+        if((dir.Attributes&FileAttributes.ReparsePoint)!=0)throw new InvalidDataException(Ui.T("Ссылка в исходных данных • ")+dir.Name);
         foreach(var file in dir.EnumerateFiles()){
             Token.ThrowIfCancellationRequested();
-            if((file.Attributes&FileAttributes.ReparsePoint)!=0)throw new InvalidDataException("Ссылка • "+file.Name);
+            if((file.Attributes&FileAttributes.ReparsePoint)!=0)throw new InvalidDataException(Ui.T("Ссылка • ")+file.Name);
             yield return file;
         }
         foreach(var sub in dir.EnumerateDirectories())foreach(var file in Walk(sub))yield return file;
@@ -354,7 +354,7 @@ internal class Package {
                 if(!proc.HasExited)proc.Kill();
                 proc.WaitForExit();Token.ThrowIfCancellationRequested();
             }
-            if(proc.ExitCode!=0)throw new IOException("7-Zip • код "+proc.ExitCode);
+            if(proc.ExitCode!=0)throw new IOException(Ui.T("7-Zip • код ")+proc.ExitCode);
         }
     }
     internal string Build(string output,IProgress<string> progress){
@@ -362,19 +362,19 @@ internal class Package {
         RequireTools();
         if(!String.Equals(Path.GetExtension(output),".exe",StringComparison.OrdinalIgnoreCase)||
             Sources.Any(x=>output.StartsWith(Path.GetFullPath(x)+"\\",StringComparison.OrdinalIgnoreCase)))
-            throw new InvalidDataException("Сохраните EXE вне исходных папок.");
+            throw new InvalidDataException(Ui.T("Сохраните EXE вне исходных папок."));
         string id=Guid.NewGuid().ToString("N"),work=Path.Combine(Path.GetTempPath(),"ADFix-"+id);
         string part=Path.Combine(Path.GetDirectoryName(output),id+".partial");
-        if(new DriveInfo(Path.GetPathRoot(work)).AvailableFreeSpace<bytes*2+10485760)throw new IOException("Недостаточно места во временной папке.");
+        if(new DriveInfo(Path.GetPathRoot(work)).AvailableFreeSpace<bytes*2+10485760)throw new IOException(Ui.T("Недостаточно места во временной папке."));
         Directory.CreateDirectory(work);
         try{
-            progress.Report("Подготовка файлов…");
+            progress.Report(Ui.T("Подготовка файлов…"));
             var enc=Encoding.GetEncoding(1251);
             File.WriteAllText(Path.Combine(work,"install.bat"),Script(),enc);
             if(Numbers.Count>0)File.WriteAllText(Path.Combine(work,"FixBuilder.Info.conf"),"[FixInfo]\r\nversion="+Version+"\r\nInstalled_fix="+String.Join(",",Numbers)+"\r\n",enc);
             // VS2022 updates one archive per Client, adding metadata only on the last pass.
             for(int i=0;i<Sources.Count;i++){
-                progress.Report("Упаковка Client • "+(i+1)+" / "+Sources.Count);
+                progress.Report(Ui.T("Упаковка Client • ")+(i+1)+" / "+Sources.Count);
                 string args="a -mx5 -r0 bundle.7z \""+Path.GetFullPath(Sources[i])+"\"";
                 if(i==Sources.Count-1){
                     if(Numbers.Count>0)args+=" FixBuilder.Info.conf";
@@ -382,7 +382,7 @@ internal class Package {
                 }
                 Seven(work,args);
             }
-            progress.Report("Проверка архива…");Seven(work,"t bundle.7z");
+            progress.Report(Ui.T("Проверка архива…"));Seven(work,"t bundle.7z");
             string hash;
             using(var stream=new FileStream(part,FileMode.CreateNew,FileAccess.ReadWrite,FileShare.None)){
                 using(var src=File.OpenRead(stub))src.CopyTo(stream);
@@ -397,8 +397,8 @@ internal class Package {
             return hash;
         }finally{
             try{if(File.Exists(part))File.Delete(part);Directory.Delete(work,true);}
-            catch(IOException){progress.Report("Проверьте временную папку "+work);}
-            catch(UnauthorizedAccessException){progress.Report("Нет доступа для очистки "+work);}
+            catch(IOException){progress.Report(Ui.T("Проверьте временную папку ")+work);}
+            catch(UnauthorizedAccessException){progress.Report(Ui.T("Нет доступа для очистки ")+work);}
         }
     }
     // Keep the Windows-1251 batch file compatible with the VS2022 FixBuilder.
@@ -415,9 +415,9 @@ internal class Package {
         script.AppendLine("GOTO CLEAN");
         script.AppendLine(":INSTALLING");
         script.AppendLine("SET NATIVEMSG=%SYSTEMROOT%\\SYSNATIVE\\MSG.EXE");
-        script.AppendLine("SET MSGINFO=CONSOLE /TIME:"+Duration+" \"ЧЕРЕЗ "+Delay+" СЕКУНД НАЧНЁТСЯ УСТАНОВКА HOTFIX'А ДЛЯ АИС НАЛОГ-3 ВЕРСИИ %VERSION%. НЕОБХОДИМО ЗАКРЫТЬ ВСЕ ОТКРЫТЫЕ ДОКУМЕНТЫ, А ТАКЖЕ САМ КЛИЕНТ АИС НАЛОГ-3.\"");
-        script.AppendLine("SET MSGINSTALL=CONSOLE /TIME:"+Duration+" \"ПРОИЗВОДИТСЯ УСТАНОВКА HOTFIX'А ДЛЯ АИС НАЛОГ-3 ВЕРСИИ %VERSION%. ДО ЗАВЕРШЕНИЯ УСТАНОВКИ КЛИЕНТ АИС НАЛОГ-3 НЕ ЗАПУСКАТЬ! ОБЯЗАТЕЛЬНО ДОЖДИТЕСЬ СООБЩЕНИЯ О ЗАВЕРШЕНИИ УСТАНОВКИ HOTFIX'А.\"");
-        script.AppendLine("SET MSGEND=CONSOLE /TIME:"+Duration+" \"HOTFIX ДЛЯ АИС НАЛОГ-3 ВЕРСИИ %VERSION% УСПЕШНО УСТАНОВЛЕН. ДЛЯ НАЧАЛА РАБОТЫ В АИС НАЛОГ-3 ЗАПУСТИТЕ ЯРЛЫК ''КЛИЕНТ АИС НАЛОГ-3 ПРОМ'' НА РАБОЧЕМ СТОЛЕ.\"");
+        script.AppendLine("SET MSGINFO=CONSOLE /TIME:"+Duration+Ui.T(" \"ЧЕРЕЗ ")+Delay+Ui.T(" СЕКУНД НАЧНЁТСЯ УСТАНОВКА HOTFIX'А ДЛЯ АИС НАЛОГ-3 ВЕРСИИ %VERSION%. НЕОБХОДИМО ЗАКРЫТЬ ВСЕ ОТКРЫТЫЕ ДОКУМЕНТЫ, А ТАКЖЕ САМ КЛИЕНТ АИС НАЛОГ-3.\""));
+        script.AppendLine("SET MSGINSTALL=CONSOLE /TIME:"+Duration+Ui.T(" \"ПРОИЗВОДИТСЯ УСТАНОВКА HOTFIX'А ДЛЯ АИС НАЛОГ-3 ВЕРСИИ %VERSION%. ДО ЗАВЕРШЕНИЯ УСТАНОВКИ КЛИЕНТ АИС НАЛОГ-3 НЕ ЗАПУСКАТЬ! ОБЯЗАТЕЛЬНО ДОЖДИТЕСЬ СООБЩЕНИЯ О ЗАВЕРШЕНИИ УСТАНОВКИ HOTFIX'А.\""));
+        script.AppendLine("SET MSGEND=CONSOLE /TIME:"+Duration+Ui.T(" \"HOTFIX ДЛЯ АИС НАЛОГ-3 ВЕРСИИ %VERSION% УСПЕШНО УСТАНОВЛЕН. ДЛЯ НАЧАЛА РАБОТЫ В АИС НАЛОГ-3 ЗАПУСТИТЕ ЯРЛЫК ''КЛИЕНТ АИС НАЛОГ-3 ПРОМ'' НА РАБОЧЕМ СТОЛЕ.\""));
         script.AppendLine("IF EXIST %NATIVEMSG% (");
         script.AppendLine("%NATIVEMSG% %MSGINFO%");
         script.AppendLine(") ELSE (");

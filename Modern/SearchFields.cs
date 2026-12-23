@@ -19,21 +19,21 @@ public partial class Shell {
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),@"QVPTools\qvptools.exe")};
             var file=paths.FirstOrDefault(p=>Path.IsPathRooted(p)&&File.Exists(p));
             if(file==null){
-                var pick=new Microsoft.Win32.OpenFileDialog{Title="Укажите qvptools.exe",Filter="QVPTools|qvptools.exe"};
+                var pick=new Microsoft.Win32.OpenFileDialog{Title=Ui.T("Укажите qvptools.exe"),Filter="QVPTools|qvptools.exe"};
                 if(pick.ShowDialog(this)!=true)return;
                 file=pick.FileName;
                 if(!String.Equals(Path.GetFileName(file),"qvptools.exe",StringComparison.OrdinalIgnoreCase))return;
                 Desktop.Save("QvpTools",file);
             }
             using(Process.Start(new ProcessStartInfo(file){UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(file)})){}
-        }catch(Exception ex){Dialog.Show(this,ex.Message,"IP-телефония");}
+        }catch(Exception ex){Dialog.Show(this,ex.Message,Ui.T("IP-телефония"));}
     }
     void AddSearchField(){
         var line=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(0,0,10,7)};
-        var choices=new[]{"Имя","Логин","Компьютер","Кабинет","IP-адрес","Телефон","Описание","Домен","ОС","Версия АИС","Статус","Тип","Должность (AD)","Отдел (AD)"};
+        var choices=new[]{Ui.T("Имя"),Ui.T("Логин"),Ui.T("Компьютер"),Ui.T("Кабинет"),Ui.T("IP-адрес"),Ui.T("Телефон"),Ui.T("Описание"),Ui.T("Домен"),Ui.T("ОС"),Ui.T("Версия АИС"),Ui.T("Статус"),Ui.T("Тип"),Ui.T("Должность (AD)"),Ui.T("Отдел (AD)")};
         var key=new ComboBox{Width=168,ItemsSource=choices.Take(Compact&&!favorite?14:12).ToArray(),SelectedIndex=0};
         var value=new TextBox{Width=160,Margin=new Thickness(4,0,4,0),VerticalContentAlignment=VerticalAlignment.Center};
-        var remove=new Button{Content="×",ToolTip="Убрать условие",Padding=new Thickness(9,3,9,3)};
+        var remove=new Button{Content="×",ToolTip=Ui.T("Убрать условие"),Padding=new Thickness(9,3,9,3)};
         line.Children.Add(key);line.Children.Add(value);line.Children.Add(remove);
         Fields.Children.Add(line);
         key.SelectionChanged+=(o,e)=>Filter();
@@ -60,7 +60,7 @@ public partial class Shell {
                 case 10:field=row!=null?row.State:pc.Online;break;
                 case 12:field=row==null?null:row.Role;break;
                 case 13:field=row==null?null:row.Department;break;
-                case 11:field=row!=null?row.Type:"ПК";break;
+                case 11:field=row!=null?row.Type:Ui.T("ПК");break;
             }
             if((field??"").IndexOf(term,StringComparison.CurrentCultureIgnoreCase)<0)return false;
         }
@@ -99,7 +99,7 @@ public partial class Shell {
             }));
             if(!token.IsCancellationRequested){Filter();Describe();}
         }catch(OperationCanceledException){}
-        catch(Exception ex){Status.Text="Автопроверка • "+ex.Message;}
+        catch(Exception ex){Status.Text=Ui.T("Автопроверка • ")+ex.Message;}
         finally{autoRunning=false;}
     }
 }

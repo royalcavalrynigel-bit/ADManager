@@ -15,11 +15,11 @@ public sealed class DirectoryRow {
     public string Domain {get;set;}
     public string Machine {get{return PC==null?"":PC.Name;}}
     public string Reachability {get{return PC==null?LinkHint:PC.Online;}}
-    internal string LinkHint="ПК не найден";
+    internal string LinkHint=Ui.T("ПК не найден");
     internal static void Link(List<DirectoryRow> entries,IEnumerable<Station> machines){
         // Mirror the displayName prefix lookup in DirectoryReader.Account, rejecting ambiguity in either direction.
         var users=entries.Where(r=>r.Type=="user"&&!String.IsNullOrWhiteSpace(r.Name)).ToList();
-        foreach(var user in users){user.PC=null;user.LinkHint="ПК не найден";}
+        foreach(var user in users){user.PC=null;user.LinkHint=Ui.T("ПК не найден");}
         var names=new Dictionary<string,DirectoryRow>(StringComparer.OrdinalIgnoreCase);
         foreach(var user in users){
             for(int i=1;i<=user.Name.Length;i++){
@@ -32,7 +32,7 @@ public sealed class DirectoryRow {
             DirectoryRow user;
             if(String.IsNullOrWhiteSpace(machine.Owner)||!names.TryGetValue(machine.Owner.Trim(),out user)||user==null)continue;
             if(user.PC!=null||ambiguous.Contains(user)){
-                ambiguous.Add(user);user.PC=null;user.LinkHint="Несколько ПК";
+                ambiguous.Add(user);user.PC=null;user.LinkHint=Ui.T("Несколько ПК");
             }else user.PC=machine;
         }
     }
@@ -52,12 +52,12 @@ internal sealed class Branch {
             string[] parts=line.Split('|');
             string path=parts[0].Trim(),kind=parts.Length<2?"all":parts[1].Trim().ToLowerInvariant();
             if(path.Length==0||parts.Length>2||!new[]{"pc","server","user","all"}.Contains(kind))
-                throw new InvalidDataException("Укажите путь и тип ветки, например Workstations|pc.");
+                throw new InvalidDataException(Ui.T("Укажите путь и тип ветки, например Workstations|pc."));
             DirectoryScope.Nodes(path);
-            if(list.Any(b=>String.Equals(b.Path,path,StringComparison.OrdinalIgnoreCase)))throw new InvalidDataException("Повторяется ветка "+path);
+            if(list.Any(b=>String.Equals(b.Path,path,StringComparison.OrdinalIgnoreCase)))throw new InvalidDataException(Ui.T("Повторяется ветка ")+path);
             list.Add(new Branch{Path=path,Kind=kind=="all"?"pc":kind});
         }
-        if(list.Count==0)throw new InvalidDataException("Добавьте хотя бы одну ветку.");
+        if(list.Count==0)throw new InvalidDataException(Ui.T("Добавьте хотя бы одну ветку."));
         return list;
     }
 }
@@ -75,9 +75,10 @@ internal sealed class DirectoryScope {
     static string Attr(XElement node,string attr){return node==null?"":((string)node.Attribute(attr)??"").Trim();}
     internal static string LastCode(){return Desktop.Get("Office",Attr(Read("last.xml").FirstOrDefault(),"desc"));}
     static string Key(string domain){ return "AD_"+System.Xml.XmlConvert.EncodeLocalName(domain.ToLowerInvariant()); }
-    internal void Remember(){
+    internal void Remember(Action<string,string> save=null){
         if(String.IsNullOrEmpty(Domain))return;
-        Desktop.Save(Key(Domain),new XElement("profile",new XAttribute("root",Root),new XAttribute("pattern",Pattern),
+        if(save==null)save=Desktop.Save;
+        save(Key(Domain),new XElement("profile",new XAttribute("root",Root),new XAttribute("pattern",Pattern),
             new XAttribute("legacy",Legacy),Branches).ToString(SaveOptions.DisableFormatting));
     }
     internal static DirectoryScope Profile(string domain){
@@ -111,7 +112,7 @@ internal sealed class DirectoryScope {
             bool cn=value.StartsWith("CN=",StringComparison.OrdinalIgnoreCase);
             if(cn||value.StartsWith("OU=",StringComparison.OrdinalIgnoreCase))value=value.Substring(3).Trim();
             if(value.Length==0||value.StartsWith("#")||value.Any(Char.IsControl)||value.IndexOfAny(",+\"\\<>;={}".ToCharArray())>=0)
-                throw new InvalidDataException("Недопустимое имя ветки AD. Вложенные уровни разделяются через /.");
+                throw new InvalidDataException(Ui.T("Недопустимое имя ветки AD. Вложенные уровни разделяются через /."));
             return (cn?"CN=":"OU=")+value+",";
         }));
     }
@@ -138,10 +139,10 @@ internal sealed class DirectoryScope {
         return paths;
     }
     internal string Suffix(string code){
-        if(!Regex.IsMatch(Domain,@"\A[\p{L}0-9_-]+(\.[\p{L}0-9_-]+)*\z"))throw new InvalidDataException("Проверьте DNS-имя домена в настройках.");
-        if(code.Contains("/")||code.Contains("="))throw new InvalidDataException("Введите только код или имя подразделения.");
+        if(!Regex.IsMatch(Domain,@"\A[\p{L}0-9_-]+(\.[\p{L}0-9_-]+)*\z"))throw new InvalidDataException(Ui.T("Проверьте DNS-имя домена в настройках."));
+        if(code.Contains("/")||code.Contains("="))throw new InvalidDataException(Ui.T("Введите только код или имя подразделения."));
         string pattern=Pattern;
-        if(pattern.Contains("{код}")&&code.Length==0)throw new InvalidDataException("Введите код подразделения.");
+        if(pattern.Contains("{код}")&&code.Length==0)throw new InvalidDataException(Ui.T("Введите код подразделения."));
         string root=Root,unit=pattern.Replace("{код}",code),extra="";
         if(Legacy&&code.Length>0&&pattern.Contains("{код}")&&String.Equals(Domain,Ini("domain"),StringComparison.OrdinalIgnoreCase)){
             foreach(var entry in Read("code.xml")){
@@ -174,7 +175,7 @@ internal sealed class DirectoryScope {
                 result.Add(new DirectoryRow{Domain=domain,PC=type=="computer"?new Station{Domain=domain,Name=get("name"),Owner=get("description"),DnsName=get("dNSHostName")}:null,Name=get("displayName")==""?get("name"):get("displayName"),Login=get("sAMAccountName"),
                     Role=get("title"),Department=get("department"),Room=get("physicalDeliveryOfficeName"),Telephone=get("telephoneNumber"),
                     Type=type,Description=get("description"),
-                    State=Int32.TryParse(get("userAccountControl"),out flags)?((flags&2)==0?"Активна":"Отключена"):"—"});
+                    State=Int32.TryParse(get("userAccountControl"),out flags)?((flags&2)==0?Ui.T("Активна"):Ui.T("Отключена")):"—"});
             }
         }
         return result.OrderBy(r=>r.Name).ToList();

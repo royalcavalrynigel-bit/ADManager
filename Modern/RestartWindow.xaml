@@ -1,47 +1,47 @@
-<Window x:Class="Modern.RestartWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- Title="Перезагрузка компьютера" WindowStartupLocation="CenterScreen" Width="544" Height="646" MinWidth="462" MinHeight="440" Background="{DynamicResource Canvas}" Foreground="{DynamicResource Ink}" FontSize="14" FontFamily="Segoe UI" UseLayoutRounding="True">
+<Window x:Class="Modern.RestartWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:lang="clr-namespace:Modern" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="{lang:Tr 'Перезагрузка компьютера'}" WindowStartupLocation="CenterScreen" Width="544" Height="646" MinWidth="462" MinHeight="440" Background="{DynamicResource Canvas}" Foreground="{DynamicResource Ink}" FontSize="14" FontFamily="Segoe UI" UseLayoutRounding="True">
  <DockPanel Margin="22">
   <DockPanel DockPanel.Dock="Top" Margin="0,0,0,15">
    <Border CornerRadius="12" Background="{DynamicResource DangerBg}" Width="46" Height="46" Margin="0,0,12,0"><TextBlock Foreground="{DynamicResource Danger}" Text="&#xE777;" FontFamily="Segoe MDL2 Assets" FontSize="21" VerticalAlignment="Center" HorizontalAlignment="Center"/></Border>
    <StackPanel>
-    <TextBlock Text="Перезагрузка ПК" FontWeight="SemiBold" FontSize="22"/>
+    <TextBlock Text="{lang:Tr 'Перезагрузка ПК'}" FontWeight="SemiBold" FontSize="22"/>
     <TextBlock Name="HostLabel" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
    </StackPanel>
   </DockPanel>
   <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" LastChildFill="False">
-   <Button Name="CloseDialog" Content="Закрыть" DockPanel.Dock="Left"/>
-   <Button Name="Schedule" DockPanel.Dock="Right" Background="#B53229" Foreground="White" Content="Запланировать перезагрузку" IsEnabled="False"/>
-   <Button Name="Abort" DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="Отменить перезагрузку" Visibility="Collapsed"/>
-   <Button Name="VerifyBoot" DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="Проверить время загрузки" Visibility="Collapsed"/>
+   <Button Name="CloseDialog" Content="{lang:Tr 'Закрыть'}" DockPanel.Dock="Left"/>
+   <Button Name="Schedule" DockPanel.Dock="Right" Background="#B53229" Foreground="White" Content="{lang:Tr 'Запланировать перезагрузку'}" IsEnabled="False"/>
+   <Button Name="Abort" DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="{lang:Tr 'Отменить перезагрузку'}" Visibility="Collapsed"/>
+   <Button Name="VerifyBoot" DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="{lang:Tr 'Проверить время загрузки'}" Visibility="Collapsed"/>
   </DockPanel>
   <ScrollViewer VerticalScrollBarVisibility="Auto">
    <StackPanel>
     <Border Style="{StaticResource Panel}" Padding="15">
      <StackPanel>
-      <TextBlock Style="{StaticResource Caption}" Text="Описание компьютера в AD"/>
+      <TextBlock Style="{StaticResource Caption}" Text="{lang:Tr 'Описание компьютера в AD'}"/>
       <TextBlock Name="Description" TextWrapping="Wrap" Margin="2,0,0,12"/>
-      <TextBlock Style="{StaticResource Caption}" Text="Пользователь консоли по данным Windows"/>
+      <TextBlock Style="{StaticResource Caption}" Text="{lang:Tr 'Пользователь консоли по данным Windows'}"/>
       <TextBlock Name="ConsoleUser" TextWrapping="Wrap" Margin="2,0" FontWeight="SemiBold"/>
       <TextBlock Name="Boot" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="2,5,0,0"/>
      </StackPanel>
     </Border>
     <StackPanel Name="Inputs" Margin="0,17,0,0">
-     <TextBlock Style="{StaticResource Caption}" Text="Причина для пользователя и журнала"/>
+     <TextBlock Style="{StaticResource Caption}" Text="{lang:Tr 'Причина для пользователя и журнала'}"/>
      <ComboBox Name="Reason" SelectedIndex="0">
-      <ComboBoxItem>Плановое обслуживание</ComboBoxItem>
-      <ComboBoxItem>Завершение обновления</ComboBoxItem>
-      <ComboBoxItem>Перезагрузка по заявке пользователя</ComboBoxItem>
+      <ComboBoxItem Content="{lang:Tr 'Плановое обслуживание'}"/>
+      <ComboBoxItem Content="{lang:Tr 'Завершение обновления'}"/>
+      <ComboBoxItem Content="{lang:Tr 'Перезагрузка по заявке пользователя'}"/>
      </ComboBox>
-     <TextBlock Style="{StaticResource Caption}" Text="Время на сохранение документов" Margin="2,10,0,2"/>
+     <TextBlock Style="{StaticResource Caption}" Text="{lang:Tr 'Время на сохранение документов'}" Margin="2,10,0,2"/>
      <ComboBox Name="Delay" SelectedIndex="1">
-      <ComboBoxItem>1 минута</ComboBoxItem><ComboBoxItem>5 минут</ComboBoxItem><ComboBoxItem>10 минут</ComboBoxItem>
+      <ComboBoxItem Content="{lang:Tr '1 минута'}"/><ComboBoxItem Content="{lang:Tr '5 минут'}"/><ComboBoxItem Content="{lang:Tr '10 минут'}"/>
      </ComboBox>
-     <TextBlock Margin="2,11,2,9" LineHeight="20" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Text="Windows покажет предупреждение. Приложения могут задержать перезагрузку. В списке выше не видны отдельные сеансы RDP."/>
-     <CheckBox Name="Consent" Margin="2,3"><TextBlock TextWrapping="Wrap" Text="Я проверил имя ПК и согласовал перезагрузку"/></CheckBox>
+     <TextBlock Margin="2,11,2,9" LineHeight="20" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Text="{lang:Tr 'Windows покажет предупреждение. Приложения могут задержать перезагрузку. В списке выше не видны отдельные сеансы RDP.'}"/>
+     <CheckBox Name="Consent" Margin="2,3"><TextBlock TextWrapping="Wrap" Text="{lang:Tr 'Я проверил имя ПК и согласовал перезагрузку'}"/></CheckBox>
     </StackPanel>
     <TextBlock Name="Countdown" HorizontalAlignment="Center" FontSize="40" FontWeight="SemiBold" Margin="0,16,0,0" Visibility="Collapsed"/>
     <TextBlock Name="Result" Margin="2,13,2,3" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
-    <Button Name="Retry" Visibility="Collapsed" Content="Повторить проверку"/>
+    <Button Name="Retry" Visibility="Collapsed" Content="{lang:Tr 'Повторить проверку'}"/>
    </StackPanel>
   </ScrollViewer>
  </DockPanel>

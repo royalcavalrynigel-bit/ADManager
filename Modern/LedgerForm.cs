@@ -20,7 +20,7 @@ internal sealed class LedgerForm {
         var footer=new DockPanel{Margin=new Thickness(0,14,0,0)};
         DockPanel.SetDock(footer,Dock.Bottom);root.Children.Add(footer);
         save.Content=button;save.Style=(Style)win.FindResource("Primary");
-        var cancel=new Button{IsCancel=true,Content="Отмена",Style=(Style)win.FindResource("Quiet")};
+        var cancel=new Button{IsCancel=true,Content=Ui.T("Отмена"),Style=(Style)win.FindResource("Quiet")};
         DockPanel.SetDock(save,Dock.Right);footer.Children.Add(save);
         DockPanel.SetDock(cancel,Dock.Right);footer.Children.Add(cancel);
         error.SetResourceReference(TextBlock.ForegroundProperty,"Danger");footer.Children.Add(error);

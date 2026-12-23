@@ -23,7 +23,7 @@ public sealed class FileRow {
     internal static string Format(long bytes) {
         double n=bytes;int i=0;
         while(n>=1024 && i<4){n/=1024;i++;}
-        return n.ToString("0.#")+" "+new[]{"Б","КБ","МБ","ГБ","ТБ"}[i];
+        return n.ToString("0.#")+" "+new[]{Ui.T("Б"),Ui.T("КБ"),Ui.T("МБ"),Ui.T("ГБ"),Ui.T("ТБ")}[i];
     }
 }
 public partial class BrowserPane:UserControl {
@@ -39,13 +39,13 @@ public partial class BrowserPane:UserControl {
         path=path.Trim().Replace('/','\\');
         if(remote!=null&&path.StartsWith(@"\\")){
             string prefix=@"\\"+remote+@"\";
-            if(!path.StartsWith(prefix,StringComparison.OrdinalIgnoreCase))throw new IOException("Открывайте папки выбранного компьютера.");
+            if(!path.StartsWith(prefix,StringComparison.OrdinalIgnoreCase))throw new IOException(Ui.T("Открывайте папки выбранного компьютера."));
             path=path.Substring(prefix.Length);
-            if(!Regex.IsMatch(path,@"^[a-zA-Z]\$(\\|$)"))throw new IOException(@"Укажите диск, например D:\");
+            if(!Regex.IsMatch(path,@"^[a-zA-Z]\$(\\|$)"))throw new IOException(Ui.T(@"Укажите диск, например D:\"));
             path=path[0]+":"+path.Substring(2);
         }
         if(!Regex.IsMatch(path,@"^[a-zA-Z]:(\\|$)")||path.Substring(2).Contains(':'))
-            throw new IOException(@"Введите путь от корня диска, например D:\Работа");
+            throw new IOException(Ui.T(@"Введите путь от корня диска, например D:\Работа"));
         if(path.Length==2)path+=@"\";
         path=System.IO.Path.GetFullPath(path);
         return remote==null?path:@"\\"+remote+@"\"+path[0]+"$"+path.Substring(2);
@@ -85,9 +85,10 @@ public partial class BrowserPane:UserControl {
         station=target;
         host=target==null?null:target.Target;
         Machine.Text=host??Environment.MachineName;
-        Role.Text=host==null?"МОЙ КОМПЬЮТЕР":"УДАЛЁННЫЙ КОМПЬЮТЕР";
+        Role.Text=host==null?Ui.T("МОЙ КОМПЬЮТЕР"):Ui.T("УДАЛЁННЫЙ КОМПЬЮТЕР");
         if(host!=null){Badge.Background=Brushes.RoyalBlue;Glyph.Text="\uE839";}
         string first=Desktop.Get(host==null?"Left":"Right",@"C:\");
+        if(host!=null)first=Ui.T(Ui.PathKey(first));
         await Browse(first);
     }
     async Task OpenSelected(){
@@ -103,27 +104,27 @@ public partial class BrowserPane:UserControl {
     void Count(){
         Changed();
         if(!Ready)return;
-        if(!Confirmed){Info.Text="Enter — открыть путь. Esc — вернуть текущую папку.";return;}
-        Info.Text="Объектов   "+Items.Items.Count+"     Выбрано   "+Items.SelectedItems.Count;
-        Empty.Text=Items.Items.Count==0?(SearchBox.Text==""?"Папка пуста":"Нет совпадений"):"";
+        if(!Confirmed){Info.Text=Ui.T("Enter — открыть путь. Esc — вернуть текущую папку.");return;}
+        Info.Text=Ui.T("Объектов   ")+Items.Items.Count+Ui.T("     Выбрано   ")+Items.SelectedItems.Count;
+        Empty.Text=Items.Items.Count==0?(SearchBox.Text==""?Ui.T("Папка пуста"):Ui.T("Нет совпадений")):"";
     }
     async Task Browse(string path) {
         int request=++generation;
         Ready=false;Changed();
         if(Items.ItemsSource!=null)Items.Items.Filter=null;
         Items.ItemsSource=null;SearchBox.Clear();
-        Address.Text=path;Empty.Text="Открываем папку…";Info.Text="";
+        Address.Text=path;Empty.Text=Ui.T("Открываем папку…");Info.Text="";
         try{
             string location=await Task.Run(()=>{
                 if(host!=null&&!path.Contains(":")&&!path.StartsWith(@"\\")){
-                    if(!new[]{"Профиль владельца","Рабочий стол","Документы","Загрузки"}.Contains(path))throw new IOException("Укажите путь с буквой диска.");
+                    if(!new[]{Ui.T("Профиль владельца"),Ui.T("Рабочий стол"),Ui.T("Документы"),Ui.T("Загрузки")}.Contains(path))throw new IOException(Ui.T("Укажите путь с буквой диска."));
                     string profile=DirectoryReader.Profile(station);
-                    return Resolve(Path.Combine(profile,path=="Рабочий стол"?"Desktop":path=="Документы"?"Documents":path=="Загрузки"?"Downloads":""),host);
+                    return Resolve(Path.Combine(profile,path==Ui.T("Рабочий стол")?"Desktop":path==Ui.T("Документы")?"Documents":path==Ui.T("Загрузки")?"Downloads":""),host);
                 }
                 return Resolve(path,host);
             });
             if(request!=generation)return;
-            if(Address.Text!=path){Empty.Text="Нажмите Enter для перехода.";return;}
+            if(Address.Text!=path){Empty.Text=Ui.T("Нажмите Enter для перехода.");return;}
             Address.Text=location;
             var rows=await Task.Run(()=>{
                 var list=new List<FileRow>();
@@ -135,15 +136,15 @@ public partial class BrowserPane:UserControl {
                 return list.OrderByDescending(x=>x.Folder).ThenBy(x=>x.Name,StringComparer.CurrentCultureIgnoreCase).ToList();
             });
             if(request!=generation)return;
-            if(Address.Text!=location){Empty.Text="Нажмите Enter для перехода.";return;}
+            if(Address.Text!=location){Empty.Text=Ui.T("Нажмите Enter для перехода.");return;}
             Current=location;Items.ItemsSource=rows;Ready=true;
             Address.Text=location;Address.CaretIndex=location.Length;
             if(SearchBox.Text.Length>0)Items.Items.Filter=x=>((FileRow)x).Name.IndexOf(SearchBox.Text,StringComparison.CurrentCultureIgnoreCase)>=0;
             Count();
         }catch(Exception ex){
             if(request!=generation)return;
-            Empty.Text="Не удалось открыть папку.\n"+ex.Message;
-            Info.Text="Выберите диск или введите другой путь.";Changed();
+            Empty.Text=Ui.T("Не удалось открыть папку.\n")+ex.Message;
+            Info.Text=Ui.T("Выберите диск или введите другой путь.");Changed();
         }
     }
     ContextMenu MenuFor(Button button){
@@ -164,7 +165,7 @@ public partial class BrowserPane:UserControl {
         }
         var drives=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach(string root in new[]{@"C:\",@"D:\"}){drives.Add(root);Link(menu,root,root);}
-        var note=new MenuItem{Header="Поиск других дисков…",IsEnabled=false};
+        var note=new MenuItem{Header=Ui.T("Поиск других дисков…"),IsEnabled=false};
         menu.Items.Add(note);menu.IsOpen=true;
         try{
             var found=await Task.Run(()=>{
@@ -175,15 +176,15 @@ public partial class BrowserPane:UserControl {
             });
             menu.Items.Remove(note);
             foreach(var root in found)if(drives.Add(root))Link(menu,root,root);
-        }catch{note.Header="WMI недоступен. Другой диск можно ввести вручную.";}
+        }catch{note.Header=Ui.T("WMI недоступен. Другой диск можно ввести вручную.");}
     }
     void ShowPlaces(){
         var menu=MenuFor(Places);
         if(host==null){
-            Link(menu,"Моя стартовая папка",Desktop.Get("Left",@"C:\"));
-            Link(menu,"Рабочий стол",Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory));
-            Link(menu,"Документы",Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
-            Link(menu,"Загрузки",Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Downloads"));
+            Link(menu,Ui.T("Моя стартовая папка"),Desktop.Get("Left",@"C:\"));
+            Link(menu,Ui.T("Рабочий стол"),Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory));
+            Link(menu,Ui.T("Документы"),Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
+            Link(menu,Ui.T("Загрузки"),Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Downloads"));
         }else foreach(var p in Desktop.Paths())Link(menu,p,p);
         menu.IsOpen=true;
     }

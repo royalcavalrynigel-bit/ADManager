@@ -19,7 +19,7 @@ public sealed class PrinterGroup {
     public string LastDay {get{return Seen.Split(' ')[0];}}
     public string LastTime {get{return Seen.Length>10?Seen.Substring(11):"";}}
     public string Estimate {get;private set;}
-    public string Source {get{return !String.IsNullOrEmpty(Info.Room)?"Вручную":Estimate;}}
+    public string Source {get{return !String.IsNullOrEmpty(Info.Room)?Ui.T("Вручную"):Estimate;}}
     public string DisplayStock {get;private set;}
 
     static string Common(IEnumerable<string> values){
@@ -45,13 +45,13 @@ public sealed class PrinterGroup {
         int known=rooms.Sum(g=>g.Count());
         bool majority=known>0&&rooms[0].Count()*2>known;
         var numbers=rooms.Select(g=>g.Key.Split(',').Last().Trim()).ToList();
-        Room=known==0?"Не указан":majority?numbers[0]:String.Join(" / ",
+        Room=known==0?Ui.T("Не указан"):majority?numbers[0]:String.Join(" / ",
             numbers.Distinct().Count()==numbers.Count?numbers:rooms.Select(g=>g.Key).ToList());
-        Estimate=known==0?"Нет данных":majority?rooms[0].Count()+" из "+known:"Кабинетов: "+rooms.Count;
-        RoomHint=(known==0?"Кабинет неизвестен": "По ПК • "+String.Join("   ·   ",rooms.Select(g=>g.Key+" ("+g.Count()+")")))+
-            (known<Count?"   ·   Без кабинета "+(Count-known):"");
+        Estimate=known==0?Ui.T("Нет данных"):majority?rooms[0].Count()+Ui.T(" из ")+known:Ui.T("Кабинетов: ")+rooms.Count;
+        RoomHint=(known==0?Ui.T("Кабинет неизвестен"): Ui.T("По ПК • ")+String.Join("   ·   ",rooms.Select(g=>g.Key+" ("+g.Count()+")")))+
+            (known<Count?Ui.T("   ·   Без кабинета ")+(Count-known):"");
         if(!String.IsNullOrWhiteSpace(Info.Room)){
-            Room=Info.Room;RoomHint="Вручную • "+Room+"   /   "+RoomHint;
+            Room=Info.Room;RoomHint=Ui.T("Вручную • ")+Room+"   /   "+RoomHint;
         }
         DisplayStock=String.IsNullOrEmpty(Toner)||book==null?"—":book.Balance(Toner).ToString();
     }
@@ -74,6 +74,41 @@ public sealed class PrinterGroup {
         }
         foreach(var group in map.Values)group.Describe(book);
         return map.Values.OrderByDescending(g=>g.Count).ThenBy(g=>g.Name).ToList();
+    }
+    internal NetworkPrinter Device;
+    public string Connection {get{return Device==null?Ui.T("Не проверен"):Device.Online?Ui.T("В сети"):Ui.T("Недоступен");}}
+    public string Indicator {get{return Device!=null&&Device.Online?"#16985C":"#87919F";}}
+    internal static List<PrinterGroup> Confirmed(IEnumerable<PrintReport> reports,PrinterBook book,Dictionary<string,NetworkPrinter> devices){
+        var groups=new Dictionary<string,PrinterGroup>();
+        var records=book.Devices.ToDictionary(d=>d.Key,StringComparer.OrdinalIgnoreCase);
+        foreach(var p in devices.Values){
+            string key="tcp:"+p.Ip;
+            DeviceInfo info;
+            if(!records.TryGetValue(key,out info))info=new DeviceInfo{Key=key,Endpoint=p.Ip};
+            groups[p.Ip]=new PrinterGroup{Device=p,Key=key,Endpoint=p.Ip,Info=info,Items=new List<PrintQueueInfo>()};
+        }
+        var hosts=devices.Values.Where(p=>p.Online&&p.Host!="").ToLookup(p=>p.Host,StringComparer.OrdinalIgnoreCase);
+        foreach(var q in reports.SelectMany(r=>r.Items)){
+            string address=NetworkPrinter.Address(q);
+            if(address=="")continue;
+            PrinterGroup group;
+            if(!groups.TryGetValue(address,out group)){
+                var matches=hosts[address].Take(2).ToList();
+                if(matches.Count!=1)continue;
+                group=groups[matches[0].Ip];
+            }
+            group.Items.Add(q);
+        }
+        foreach(var group in groups.Values){
+            group.Items=group.Items.OrderBy(q=>q.PC.Name).ToList();
+            group.Describe(book);
+            var p=group.Device;
+            if(String.IsNullOrWhiteSpace(group.Info.Model))group.Model=p.Model;
+            if(group.Model=="")group.Model=Ui.T("Модель неизвестна");
+            if(String.IsNullOrWhiteSpace(group.Info.Alias))group.Name=group.Model;
+            group.Seen=p.Seen;
+        }
+        return groups.Values.OrderByDescending(g=>g.Count).ThenBy(g=>g.Name).ToList();
     }
     internal IEnumerable<PrintQueueInfo> ByComputer(){
         return Items.GroupBy(i=>i.PC.Name,StringComparer.OrdinalIgnoreCase).Select(g=>new PrintQueueInfo{
