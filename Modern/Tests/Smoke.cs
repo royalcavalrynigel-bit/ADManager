@@ -890,6 +890,7 @@ internal partial class Smoke {
             Render(splash,"LaunchScreen",836,471);
             RenderIcons();
             NetworkTests.CheckCore();
+            TestDiscovery();
             Desktop.Palette(true);Render(NetworkTests.Screen(false),"NetworkDark",1380,780);
             Render(NetworkTests.Screen(true),"NetworkComparison",1120,680);
             Desktop.Palette(false);Render(NetworkTests.Screen(false),"NetworkLight",990,630);

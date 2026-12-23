@@ -229,6 +229,7 @@ public partial class Shell:Window {
             var network=NetworkHost.Content as NetworkView;
             if(network!=null&&(!network.IsEnabled||!network.CanDiscard())){e.Cancel=true;return;}
             if(builderView!=null&&!builderView.CanClose()){e.Cancel=true;return;}
+            if(network!=null)network.StopDiscovery();
         foreach(var state in new[]{computers,aisScan})if(state.Source!=null)state.Source.Cancel();
             Desktop.Save("Width",RestoreBounds.Width.ToString(System.Globalization.CultureInfo.InvariantCulture));
             Desktop.Save("AdminColumns",String.Join(",",Table.Columns.Select(c=>c.Width.IsStar?0:(int)c.ActualWidth)));

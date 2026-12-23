@@ -125,6 +125,8 @@ internal partial class Smoke {
         var view=(NetworkView)network.NetworkHost.Content;
         view.Replace(records,"network-example.csv");
         Check(view.Save.Content.ToString()=="Save snapshot"&&view.Types.Items.Contains("Printer"),"English network tools");
+        Check(view.Discover.Content.ToString()=="Find devices"&&view.OnlyUnknown.Content.ToString()=="Unknown"&&
+            Ui.T("Общий MAC")=="Shared MAC","English LAN controls");
         Render(network,"EnglishNetwork",1380,780);
         var builder=new Shell();Click(builder.Builder);
         Render(builder,"EnglishBuilder",990,690);

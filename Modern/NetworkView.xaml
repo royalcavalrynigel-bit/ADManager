@@ -1,11 +1,13 @@
 <UserControl x:Class="Modern.NetworkView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:lang="clr-namespace:Modern" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Foreground="{DynamicResource Ink}">
- <DockPanel>
+ <Grid>
+ <DockPanel Name="Workspace">
   <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+    <Button Name="Discover" Content="{lang:Tr 'Поиск в подсети'}" Margin="0,0,8,0" Style="{StaticResource Primary}" ToolTip="{lang:Tr 'Выберите локальный адаптер для поиска всех соседних устройств по ARP'}"/>
     <Button Name="Known" Content="{lang:Tr 'Из ADManager'}" ToolTip="{lang:Tr 'Загрузить ПК с IPv4 из текущего сеанса и принтеры из открытого окна этого подразделения'}"/>
     <Button Name="Import" Content="{lang:Tr 'Импорт CSV'}" Margin="8,0"/>
     <Button Name="Export" Content="{lang:Tr 'Экспорт CSV'}" ToolTip="{lang:Tr 'Экспортировать показанные строки'}"/>
-    <Button Name="Save" Content="{lang:Tr 'Сохранить снимок'}" Margin="8,0,0,0" Style="{StaticResource Primary}" ToolTip="{lang:Tr 'Сохранить весь текущий список без фильтров'}"/>
+    <Button Name="Save" Content="{lang:Tr 'Сохранить снимок'}" Margin="8,0,0,0" ToolTip="{lang:Tr 'Сохранить весь текущий список без фильтров'}"/>
    </StackPanel>
    <StackPanel Orientation="Horizontal"><Border Width="4" Height="21" CornerRadius="2" Background="{DynamicResource Accent}" Margin="0,0,10,0"/><TextBlock Text="{lang:Tr 'Устройства сети'}" Style="{StaticResource Heading}" VerticalAlignment="Center"/></StackPanel>
   </DockPanel>
@@ -57,6 +59,8 @@
      <DockPanel DockPanel.Dock="Top" Margin="11,0,11,6">
       <TextBlock DockPanel.Dock="Right" Name="Count" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="8,0,0,0"/>
       <Button DockPanel.Dock="Right" Name="EndComparison" Content="{lang:Tr 'К списку'}" Style="{StaticResource Quiet}"/>
+      <Button DockPanel.Dock="Right" Name="BackToInventory" Content="{lang:Tr 'К списку'}" Style="{StaticResource Quiet}" Visibility="Collapsed"/>
+      <CheckBox DockPanel.Dock="Right" Name="OnlyUnknown" Content="{lang:Tr 'Неизвестные'}" VerticalAlignment="Center" Visibility="Collapsed"/>
       <CheckBox DockPanel.Dock="Right" Name="OnlyChanges" Content="{lang:Tr 'Изменения'}" VerticalAlignment="Center"/>
       <TextBlock Name="Origin" VerticalAlignment="Center" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}"/>
      </DockPanel>
@@ -65,6 +69,7 @@
        <DataGrid.Columns>
         <DataGridTextColumn Header="{lang:Tr 'IP-адрес'}" Binding="{Binding Ip}" SortMemberPath="Address" MinWidth="138" Width="140"/>
         <DataGridTextColumn Header="{lang:Tr 'Изменения'}" Binding="{Binding Change}" ElementStyle="{StaticResource ReportText}" MinWidth="170" Width="210" Visibility="Collapsed"/>
+        <DataGridTextColumn Header="{lang:Tr 'Сверка'}" Binding="{Binding Match}" ElementStyle="{StaticResource ReportText}" MinWidth="135" Width="148" Visibility="Collapsed"/>
         <DataGridTextColumn Header="{lang:Tr 'Имя'}" Binding="{Binding Name}" ElementStyle="{StaticResource ReportText}" MinWidth="114" Width="155"/>
         <DataGridTextColumn Header="{lang:Tr 'Тип'}" Binding="{Binding Kind}" ElementStyle="{StaticResource ReportText}" MinWidth="122" Width="135"/>
         <DataGridTextColumn Header="{lang:Tr 'Производитель'}" Binding="{Binding Vendor}" ElementStyle="{StaticResource ReportText}" MinWidth="140" Width="174"/>
@@ -78,4 +83,18 @@
    </Border>
   </Grid>
  </DockPanel>
+ <Grid Name="DiscoveryOverlay" Background="#66071121" Visibility="Collapsed">
+  <Border Style="{StaticResource Panel}" Width="480" Padding="22" VerticalAlignment="Center">
+   <StackPanel>
+    <TextBlock Text="{lang:Tr 'Поиск в подсети'}" Style="{StaticResource Heading}"/>
+    <TextBlock Name="ScanScope" Margin="0,8" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
+    <ProgressBar Name="ScanBar" Height="6" Foreground="{DynamicResource Accent}" Background="{DynamicResource Stripe}" BorderThickness="0"/>
+    <DockPanel Margin="0,12,0,0">
+     <Button Name="CancelScan" DockPanel.Dock="Right" Content="{lang:Tr 'Остановить'}"/>
+     <TextBlock Name="ScanStatus" VerticalAlignment="Center"/>
+    </DockPanel>
+   </StackPanel>
+  </Border>
+ </Grid>
+ </Grid>
 </UserControl>

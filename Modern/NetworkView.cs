@@ -23,6 +23,7 @@ public partial class NetworkView : UserControl {
     internal NetworkView(Func<List<NetworkDevice>> source){
         known=source;
         InitializeComponent();
+        InitDiscovery();
         Known.Click+=(o,e)=>RunLocal(UseKnown);
         Import.Click+=(o,e)=>Run(ImportCsv);
         Export.Click+=(o,e)=>Run(ExportCsv);
@@ -65,7 +66,7 @@ public partial class NetworkView : UserControl {
     void UseKnown(){
         var rows=known();
         if(rows.Count==0){
-            Status.Text=message=Ui.T("Сначала загрузите ПК с IPv4 или откройте «Принтеры» для этого подразделения. Можно импортировать CSV.");
+            Status.Text=message=Ui.T("Выберите «Поиск в подсети», загрузите ПК и принтеры из ADManager или импортируйте CSV.");
             return;
         }
         if(CanDiscard())Replace(rows,"ADManager · "+DateTime.Now.ToString("HH:mm"));
@@ -95,7 +96,7 @@ public partial class NetworkView : UserControl {
     async Task SaveList(){
         Status.Text=Ui.T("Сохранение полного списка…");
         var path=await Task.Run(()=>NetworkHistory.Save(current));
-        dirty=false;
+        if(original==null)dirty=false;
         RefreshHistory(path);
         Status.Text=message=Ui.T("Снимок сохранён. Устройств: ")+current.Count+Ui.T(" (включая скрытые фильтрами).");
     }
@@ -112,6 +113,7 @@ public partial class NetworkView : UserControl {
         }else Replace(rows,Ui.T("Снимок ")+baseline.Title);
     }
     internal void Replace(List<NetworkDevice> rows,string label){
+        original=null;
         current=rows;title=label;dirty=false;
         Present(null,title);
     }
@@ -119,6 +121,11 @@ public partial class NetworkView : UserControl {
         comparison=diff;
         Origin.Text=label;
         bool comparing=diff!=null;
+        bool discovered=original!=null&&!comparing;
+        OnlyUnknown.Visibility=BackToInventory.Visibility=Devices.Columns[2].Visibility=
+            discovered?Visibility.Visible:Visibility.Collapsed;
+        ApplyMac.IsEnabled=!discovered;
+        MacBox.IsReadOnly=discovered;
         EndComparison.Visibility=OnlyChanges.Visibility=Devices.Columns[1].Visibility=comparing?Visibility.Visible:Visibility.Collapsed;
         OnlyChanges.IsChecked=comparing;
         Save.IsEnabled=!comparing&&current.Count>0;
@@ -131,7 +138,7 @@ public partial class NetworkView : UserControl {
     static string TypeName(NetworkDevice r){return String.IsNullOrEmpty(r.Kind)?Ui.T("Не определён"):r.Kind;}
     void ClearFilters(){
         updating=true;
-        RangeBox.Clear();Query.Clear();Types.SelectedIndex=0;
+        RangeBox.Clear();Query.Clear();Types.SelectedIndex=0;OnlyUnknown.IsChecked=false;
         updating=false;Filter();
     }
     void Filter(){
@@ -144,8 +151,9 @@ public partial class NetworkView : UserControl {
         try{
             var match=NetworkDevice.Range(RangeBox.Text);
             rows=list.Where(d=>(OnlyChanges.IsChecked!=true||d.Change!="")&&
+                (OnlyUnknown.IsChecked!=true||d.Unrecognized)&&
                 (Types.SelectedIndex<=0||TypeName(d)==(string)Types.SelectedItem)&&match(d)&&
-                (search==""||String.Join(" ",d.Ip,d.Name,d.Kind,d.Vendor,d.Mac,d.Source,d.Change)
+                (search==""||String.Join(" ",d.Ip,d.Name,d.Kind,d.Vendor,d.Mac,d.Source,d.Change,d.Match)
                     .IndexOf(search,StringComparison.OrdinalIgnoreCase)>=0)).ToList();
         }catch(FormatException ex){Status.Text=ex.Message;}
         Devices.ItemsSource=rows;
@@ -153,18 +161,19 @@ public partial class NetworkView : UserControl {
         Count.Text=rows.Count+Ui.T(" из ")+list.Count;
         Export.IsEnabled=rows.Count!=0;
         Empty.Visibility=rows.Count==0?Visibility.Visible:Visibility.Collapsed;
-        Empty.Text=list.Count==0?Ui.T("Загрузите устройства из ADManager или CSV"):
+        Empty.Text=list.Count==0?Ui.T("Для поиска устройств выберите «Поиск в подсети»"):
             comparison!=null&&OnlyChanges.IsChecked==true&&list.All(d=>d.Change=="")?Ui.T("Нет изменений"):Ui.T("Нет подходящих устройств");
         Describe();
     }
     void Describe(){
         var d=Selected;
         DeviceTitle.Text=d==null?Ui.T("Устройство"):String.IsNullOrEmpty(d.Name)?d.Ip:d.Name;
-        AddressText.Text=d==null?Ui.T("Выберите строку"):d.Ip;
+        AddressText.Text=d==null?Ui.T("Выберите строку"):String.IsNullOrEmpty(d.Name)?"":d.Ip;
         Description.Text=d==null?"":TypeName(d)+" · "+(d.Vendor==""?Ui.T("Производитель неизвестен"):d.Vendor)+" · "+d.Source+
             (comparison!=null?"\nMAC: "+d.Mac:"");
-        Differences.Text=d==null?"":d.Change;
+        Differences.Text=d==null?"":comparison==null?d.Match:d.Change;
         WakePanel.Visibility=d==null||comparison!=null?Visibility.Collapsed:Visibility.Visible;
+        Wake.IsEnabled=d!=null&&d.Match!=Ui.T("Общий MAC");
         MacBox.Text=d==null?"":d.Mac;
     }
     async Task WakeSelected(){

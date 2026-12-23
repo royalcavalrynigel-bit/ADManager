@@ -30,6 +30,8 @@ internal sealed class NetworkDevice {
     public string Kind {get;set;}
     public string Source {get;set;}
     public string Change {get;set;}
+    public string Match {get;set;}
+    internal bool Unrecognized;
     public long Address {get{return Number(Ip);}}
     internal NetworkDevice(){Ip=Name=Mac=Vendor=Kind=Source=Change="";}
     internal NetworkDevice Copy(){return (NetworkDevice)MemberwiseClone();}

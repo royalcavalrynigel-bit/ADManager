@@ -144,8 +144,11 @@ internal static class NetworkImport {
     }
     internal static void Write(string path,IEnumerable<NetworkDevice> rows){
         using(var file=new StreamWriter(path,false,new UTF8Encoding(true))){
-            file.WriteLine(Ui.T("IP;Имя;MAC-адрес;Производитель;Тип устройства;Источник;Изменения"));
-            foreach(var r in rows)file.WriteLine(String.Join(";",new[]{r.Ip,r.Name,r.Mac,r.Vendor,r.Kind,r.Source,r.Change}.Select(Cell)));
+            var data=rows.ToList();
+            bool matches=data.Any(r=>!String.IsNullOrEmpty(r.Match));
+            file.WriteLine(Ui.T("IP;Имя;MAC-адрес;Производитель;Тип устройства;Источник;Изменения")+(matches?";"+Ui.T("Сверка"):""));
+            foreach(var r in data)file.WriteLine(String.Join(";",new[]{r.Ip,r.Name,r.Mac,r.Vendor,r.Kind,r.Source,r.Change}.Select(Cell))+
+                (matches?";"+Cell(r.Match):""));
         }
     }
 }

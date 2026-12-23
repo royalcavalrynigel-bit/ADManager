@@ -15,6 +15,10 @@ After a language change, AD Manager displays a restart reminder. It will not clo
 
 ## Network and printers
 
+Select **Find devices**, choose an adapter and confirm the subnet and address count. This works without an AD list. Windows checks local ARP neighbors on the selected private Ethernet or Wi-Fi IPv4 subnet (/16 through /30). Filters do not limit this operation. Large subnets can take a long time. **Stop** waits for outstanding requests and preserves the existing list.
+
+**Unknown** includes unrecognized addresses, MAC mismatches and shared MAC addresses. **IP only** is an unverified match. Devices behind routers, isolated clients and powered-off devices may be missing. Proxy ARP can return the same MAC for multiple addresses. Wake-on-LAN is disabled for these shared entries in the results. Use **Back to list** to restore the previous inventory.
+
 - **From ADManager** uses known IPv4 addresses from the current session and the open Printers window for the selected unit. You can also import the [example CSV](Tests/network-example.csv).
 - The IPv4 range field filters loaded records. Try `192.0.2.1-192.0.2.40, 198.51.100.0/24`. Clear the field to see all addresses.
 - **Save snapshot** stores the complete list in `%LOCALAPPDATA%\ADManager.Modern\Network`. **Export CSV** saves the visible rows. To compare two snapshots, open the newer one, select the older one in History and click **Compare**.
