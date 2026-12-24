@@ -88,16 +88,36 @@ internal static class DirectoryReader {
     }
     internal static string Account(Station s,bool full) {
         if(String.IsNullOrWhiteSpace(s.Owner)) return full?Ui.T("Описание компьютера не заполнено."):"";
+        return LookupAccount(s,full,(path,depth)=>ReadAccount(s,full,path,depth));
+    }
+    // A null result means zero matches. Errors and ambiguous matches must not widen the search.
+    internal static string LookupAccount(Station s,bool full,Func<string,SearchScope,string> read) {
+        var result=read(s.Users,s.UserDepth);
+        if(result!=null || !full)return result??"";
+        var path=s.Users??"";
+        int slash=path.IndexOf('/');
+        if(slash>0){
+            var region=Regex.Match(path.Substring(slash+1),@"(?:^|,)(OU=(?:UFNS|УФНС)\s*\d{2}(?:,.*)?)$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+            if(region.Success){
+                var root=path.Substring(0,slash+1)+region.Groups[1].Value;
+                if(root!=path || s.UserDepth!=SearchScope.Subtree)
+                    result=read(root,SearchScope.Subtree);
+            }
+        }
+        return result??Ui.T("Нет совпадения в AD.");
+    }
+    static string ReadAccount(Station s,bool full,string path,SearchScope depth) {
         string[] fields={"displayName","sAMAccountName","telephoneNumber","mail","title","department","company",
             "physicalDeliveryOfficeName","manager","whenCreated","pwdLastSet","lastLogonTimestamp","memberOf","userAccountControl",
             "msDS-User-Account-Control-Computed","msDS-UserPasswordExpiryTimeComputed","accountExpires"};
-        using(var root=new DirectoryEntry("LDAP://"+s.Users))
+        using(var root=new DirectoryEntry("LDAP://"+path))
         using(var search=new DirectorySearcher(root,"(&(objectCategory=person)(objectClass=user)(displayName="+Escape(s.Owner)+"*)(!(userAccountControl:1.2.840.113556.1.4.803:=2)))",
             full?fields:new[]{"telephoneNumber","physicalDeliveryOfficeName","displayName","sAMAccountName"})) {
-            search.SearchScope=s.UserDepth;search.ReferralChasing=ReferralChasingOption.None;search.SizeLimit=2;
+            search.SearchScope=depth;search.ReferralChasing=ReferralChasingOption.None;search.SizeLimit=2;
             search.ClientTimeout=TimeSpan.FromSeconds(8);
             using(var matches=search.FindAll()) {
-                if(matches.Count!=1) return full?(matches.Count==0?Ui.T("Нет совпадения в AD."):Ui.T("Найдено несколько пользователей. Уточните ФИО.")):"";
+                if(matches.Count==0)return null;
+                if(matches.Count>1)return full?Ui.T("Найдено несколько пользователей. Уточните ФИО."):"";
                 var r=matches[0];
                 if(!full){
                     s.Person=Value(r,"displayName");s.Login=Value(r,"sAMAccountName");

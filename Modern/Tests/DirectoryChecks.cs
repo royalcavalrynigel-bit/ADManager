@@ -65,6 +65,18 @@ public partial class Shell {
     }
     internal async Task TestDirectoryTree(){
         const string office="UFNS61/IFNS6152";
+        var workstation=new Station{Users=new DirectoryScope{Domain="office.example",Unit=office+"/Workstations"}.LdapPath,UserDepth=SearchScope.OneLevel};
+        int attempts=0;
+        Func<string,SearchScope,string> lookup=(path,depth)=>{
+            attempts++;
+            return depth==SearchScope.Subtree && path=="office.example/OU=UFNS61,DC=office,DC=example"?"IFNS6194":null;
+        };
+        Smoke.Check(DirectoryReader.LookupAccount(workstation,true,lookup)=="IFNS6194" && attempts==2,"6152 card finds 6194 in UFNS61");
+        Smoke.Check(DirectoryReader.LookupAccount(workstation,false,lookup)=="" && attempts==3,"No regional bulk queries");
+        Smoke.Check(DirectoryReader.LookupAccount(workstation,true,(path,depth)=>{attempts++;return "local";})=="local" && attempts==4,"Local match wins");
+        workstation.Users="office.example/OU=Workstations,DC=office,DC=example";
+        DirectoryReader.LookupAccount(workstation,true,lookup);
+        Smoke.Check(attempts==5,"No domain-wide fallback");
         string previous=Desktop.Get("Domain");
         var oldProfile=DirectoryScope.Profile("office.example");
         var probes=new List<string>();
