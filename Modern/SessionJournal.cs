@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -11,13 +11,13 @@ internal sealed class PingEntry {
     public override string ToString(){return Line;}
     public string Target {get;private set;}
     public string Result {get;private set;}
-    public string Tone {get;private set;}
-    internal readonly bool Success;
+
+    public bool Success {get;private set;}
     internal PingEntry(Station pc){
         Target=pc.Name;
         Success=pc.Latency.HasValue;
         Result=Success?"is up":"is down";
-        Tone=Success?"#58E695":"#FF737C";
+
         Line=Target+" "+Result;
     }
 }

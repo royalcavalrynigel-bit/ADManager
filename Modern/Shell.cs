@@ -224,8 +224,8 @@ public partial class Shell:Window {
         PingHistory.Click+=(o,e)=>Desktop.Journal(false,false,true);
         History.Click+=(o,e)=>Desktop.Journal();
         Theme.Click+=(o,e)=>{
-            bool dark=!Desktop.Dark;
-            Desktop.Save("Theme",dark?"dark":"light");Desktop.Palette(dark);
+            string next=Desktop.CurrentTheme=="light"?"blue":Desktop.CurrentTheme=="blue"?"dark":"light";
+            Desktop.Save("Theme",next);Desktop.Palette(next);
         };
         Prefs.Click+=(o,e)=>Desktop.Preferences();
         Export.Click+=(o,e)=>Csv();

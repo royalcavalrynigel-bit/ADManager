@@ -119,7 +119,7 @@ internal static class Desktop {
             LoadSettings(file,Path.Combine(Home,"directory.local.xml"));
             Ui.Initialize(Get("Language","ru"));
             ConfigurePaths(Home);
-            Palette(Get("Theme","dark")=="dark");
+            Palette(Get("Theme","dark"));
             string mode=args.Length==0?"":args[0].TrimStart('-').ToLowerInvariant();
             if(mode=="ip"||mode=="init") { Legacy(mode); return; }
             if(mode=="fix")app.Run(new BuilderWindow());
@@ -131,43 +131,48 @@ internal static class Desktop {
     }
     static SolidColorBrush Brush(string hex) {return new SolidColorBrush((Color)ColorConverter.ConvertFromString("#"+hex));}
     internal static bool Dark {get;private set;}
-    internal static void Palette(bool dark) {
+    internal static string CurrentTheme {get;private set;}
+    internal static void Palette(bool dark) { Palette(dark?"dark":"light"); }
+    internal static void Palette(string theme) {
+        bool blue=theme=="blue";
+        bool dark=theme!="light";
+        CurrentTheme=blue?"blue":dark?"dark":"light";
         Dark=dark;
         var r=Application.Current.Resources;
-        r["Canvas"]=Brush(dark?"0D0D0E":"F3F6FA");
-        r["Card"]=Brush(dark?"19191B":"FFFFFF");
-        r["Stripe"]=Brush(dark?"232326":"F1F4F9");
-        r["Line"]=Brush(dark?"313134":"DFE5EE");
-        r["Ink"]=Brush(dark?"F2F2F3":"14233B");
-        r["Muted"]=Brush(dark?"B6B6BC":"566780");
-        r["Accent"]=Brush(dark?"91C6FF":"2258C6");
-        r["Selected"]=Brush(dark?"223346":"EAF2FF");
-        r["Good"]=Brush(dark?"70DFB2":"007B5A");
-        r["GoodBg"]=Brush(dark?"16362C":"E1F7F0");
-        r["Danger"]=Brush(dark?"FF969B":"B53229");
-        r["DangerBg"]=Brush(dark?"3A2025":"FFF0EC");
+        r["Canvas"]=Brush(blue?"0C111C":dark?"0D0D0E":"F3F6FA");
+        r["Card"]=Brush(blue?"141D2C":dark?"19191B":"FFFFFF");
+        r["Stripe"]=Brush(blue?"1B273B":dark?"232326":"F1F4F9");
+        r["Line"]=Brush(blue?"2A384D":dark?"313134":"DFE5EE");
+        r["Ink"]=Brush(blue?"EEF3FF":dark?"F2F2F3":"14233B");
+        r["Muted"]=Brush(blue?"A5B6CE":dark?"B6B6BC":"566780");
+        r["Accent"]=Brush(blue?"86B9FF":dark?"91C6FF":"2258C6");
+        r["Selected"]=Brush(blue?"1D395F":dark?"223346":"EAF2FF");
+        r["Good"]=Brush(blue?"66E1BC":dark?"70DFB2":"007B5A");
+        r["GoodBg"]=Brush(blue?"133F3B":dark?"16362C":"E1F7F0");
+        r["Danger"]=Brush(blue?"FFA198":dark?"FF969B":"B53229");
+        r["DangerBg"]=Brush(blue?"492931":dark?"3A2025":"FFF0EC");
         r["PrimaryAction"]=Brush(dark?"245FC7":"2464DD");
         r["CheckMarkFill"]=Brush(dark?"285DAF":"245ACB");
-        r["JournalBase"]=Brush(dark?"101011":"101B2C");
-        r["JournalEdge"]=Brush(dark?"303033":"2A3A51");
-        r["JournalDivider"]=Brush(dark?"303033":"2C3B50");
-        r["JournalThumb"]=Brush(dark?"525257":"546D8B");
-        r["JournalHover"]=Brush(dark?"232326":"1B2C44");
-        r["JournalSelection"]=Brush(dark?"223346":"244364");
-        r["InputEdge"]=Brush(dark?"414145":"899DBD");
-        r["DeskRule"]=Brush(dark?"27272A":"E7EDF5");
-        r["DeskBase"]=Brush(dark?"09090A":"F2F5FA");
-        r["DeskPanel"]=Brush(dark?"161618":"FFFFFF");
-        r["DeskField"]=Brush(dark?"101012":"F8FAFE");
-        r["DeskEdge"]=Brush(dark?"303033":"D9E1EC");
-        r["DeskHeader"]=Brush(dark?"222225":"EDF2F9");
-        r["DeskSignal"]=Brush(dark?"61D8C0":"006C77");
-        r["DeskActive"]=Brush(dark?"1D3147":"E5EFFF");
-        r["DeskFocus"]=Brush(dark?"69AEFF":"3069D6");
-        r["DeskKey"]=Brush(dark?"344A63":"DBE8FB");
+        r["JournalBase"]=Brush(blue?"101B2C":dark?"101011":"FFFFFF");
+        r["JournalEdge"]=Brush(blue?"2A3A51":dark?"303033":"D9E1EC");
+        r["JournalDivider"]=Brush(blue?"2C3B50":dark?"303033":"DFE5EE");
+        r["JournalThumb"]=Brush(blue?"546D8B":dark?"525257":"899DBD");
+        r["JournalHover"]=Brush(blue?"1B2C44":dark?"232326":"F1F4F9");
+        r["JournalSelection"]=Brush(blue?"244364":dark?"223346":"E0EDFF");
+        r["InputEdge"]=Brush(blue?"3C506C":dark?"414145":"899DBD");
+        r["DeskRule"]=Brush(blue?"202D41":dark?"27272A":"E7EDF5");
+        r["DeskBase"]=Brush(blue?"0A101B":dark?"09090A":"F2F5FA");
+        r["DeskPanel"]=Brush(blue?"121B2B":dark?"161618":"FFFFFF");
+        r["DeskField"]=Brush(blue?"0D1523":dark?"101012":"F8FAFE");
+        r["DeskEdge"]=Brush(blue?"263449":dark?"303033":"D9E1EC");
+        r["DeskHeader"]=Brush(blue?"1B283B":dark?"222225":"EDF2F9");
+        r["DeskSignal"]=Brush(blue?"55DFD0":dark?"61D8C0":"006C77");
+        r["DeskActive"]=Brush(blue?"1B3456":dark?"1D3147":"E5EFFF");
+        r["DeskFocus"]=Brush(blue?"529DFD":dark?"69AEFF":"3069D6");
+        r["DeskKey"]=Brush(blue?"253C59":dark?"344A63":"DBE8FB");
         if(r.MergedDictionaries.Count==0)
             r.MergedDictionaries.Add(new ResourceDictionary{Source=new Uri("/ADManager.Modern;component/Styles.xaml",UriKind.Relative)});
-        r["ThemeGlyph"]=r[dark?"Glyph.Sun":"Glyph.Moon"];
+        r["ThemeGlyph"]=r[blue?"Glyph.Moon":dark?"Glyph.FullMoon":"Glyph.Sun"];
     }
     internal static Window WindowFor(string title,int width,int height) {
         var w=new Window{Title=title,Width=Math.Min(width,SystemParameters.WorkArea.Width),Height=Math.Min(height,SystemParameters.WorkArea.Height),FontSize=14,WindowStartupLocation=WindowStartupLocation.CenterScreen};

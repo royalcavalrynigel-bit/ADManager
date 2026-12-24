@@ -871,6 +871,20 @@ internal partial class Smoke {
             shell.SelectTypes(AdObjects.Computers);shell.Demo(samples);
             shell.Activity.Append(new PingEntry(new Station{Name="WS-0001",Latency=5}));
             shell.Activity.Append(new PingEntry(new Station{Name="WS-0002"}));
+            var previousTheme=Desktop.CurrentTheme;
+            Desktop.Palette("dark");
+            foreach(var modeName in new[]{"light","blue","dark"}){
+                Click(shell.Theme);
+                Check(Desktop.CurrentTheme==modeName && Desktop.Get("Theme")==modeName,"Saved theme "+modeName);
+                Check(shell.Activity.Rows.Items.Count==2,"Journal retained "+modeName);
+                var preview=new Shell();
+                preview.SelectTypes(AdObjects.Computers);
+                preview.Demo(samples);
+                foreach(PingEntry row in shell.Activity.Rows.Items)preview.Activity.Append(row);
+                Render(preview,"Journal-"+modeName,1260,720);
+                preview.Close();
+            }
+            Desktop.Palette(previousTheme);
             Render(shell,"Directory",1260,720);
             var snapshot=shell.Activity.CreateLog();
             Click(shell.Activity.ClearLog);
