@@ -1,4 +1,4 @@
-﻿<Window x:Class="Modern.Shell" xmlns:local="clr-namespace:Modern" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:lang="clr-namespace:Modern" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+<Window x:Class="Modern.Shell" xmlns:local="clr-namespace:Modern" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:lang="clr-namespace:Modern" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  Title="AD Manager" Width="1420" Height="860" MinWidth="990" MinHeight="630" WindowStartupLocation="CenterScreen" Background="{DynamicResource DeskBase}" Foreground="{DynamicResource Ink}" FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
  <WindowChrome.WindowChrome>
   <WindowChrome CaptionHeight="49" ResizeBorderThickness="6" GlassFrameThickness="0"
@@ -9,7 +9,7 @@
   <Style x:Key="ConsolePanel" TargetType="Border" BasedOn="{StaticResource Panel}">
    <Setter Property="Background" Value="{DynamicResource DeskPanel}"/>
    <Setter Property="BorderBrush" Value="{DynamicResource DeskEdge}"/>
-   <Setter Property="CornerRadius" Value="10"/>
+   <Setter Property="CornerRadius" Value="8"/>
   </Style>
   <Style x:Key="SectionTab" TargetType="Button" BasedOn="{StaticResource Nav}">
    <Setter Property="Padding" Value="10,7"/>
@@ -136,7 +136,7 @@
     </DockPanel>
     <DockPanel Grid.Column="1">
     <Button Name="AddField" DockPanel.Dock="Right" Content="{lang:Tr '+ Поле'}" ToolTip="{lang:Tr 'Добавить условие поиска'}" Margin="4,0,0,0" Padding="7,4"/>
-    <Border Name="SearchFrame" Height="40" Padding="12,0,7,0" Background="{DynamicResource DeskPanel}" CornerRadius="9">
+    <Border Name="SearchFrame" Height="40" Padding="12,0,7,0" Background="{DynamicResource DeskPanel}" CornerRadius="6">
      <Border.Style>
       <Style TargetType="Border">
        <Setter Property="BorderThickness" Value="1"/>
@@ -184,30 +184,36 @@
     <StackPanel>
      <Grid>
       <Grid.ColumnDefinitions>
-       <ColumnDefinition Width="144"/><ColumnDefinition Width="212"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="145"/>
+       <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="145"/>
       </Grid.ColumnDefinitions>
-      <StackPanel Margin="0,0,12,0">
-       <TextBlock Text="{lang:Tr 'Подразделение'}" Style="{StaticResource FilterCaption}"/>
-       <Grid>
-        <TextBox Name="Office" MaxLength="100" Height="36" Margin="0" VerticalContentAlignment="Center" Padding="9,0" Background="{DynamicResource DeskField}" BorderBrush="{DynamicResource InputEdge}" AutomationProperties.Name="{lang:Tr 'Подразделение'}"/>
-        <TextBlock Name="OfficeHint" Text="{lang:Tr 'Код или имя'}" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="12,0" IsHitTestVisible="False"/>
-       </Grid>
+      <StackPanel Margin="0,0,20,0">
+       <TextBlock Text="{lang:Tr 'Объекты AD'}" Style="{StaticResource FilterCaption}"/>
+       <StackPanel Name="ObjectChoices" Orientation="Horizontal" Height="36">
+        <CheckBox Name="PickComputers" Content="{lang:Tr 'Компьютер'}" IsChecked="True" Template="{StaticResource DeskCheck}" Cursor="Hand" VerticalAlignment="Center"/>
+        <CheckBox Name="PickUsers" Content="{lang:Tr 'Пользователь'}" Template="{StaticResource DeskCheck}" Cursor="Hand" VerticalAlignment="Center" Margin="14,0"/>
+        <CheckBox Name="PickGroups" Content="{lang:Tr 'Группы'}" Template="{StaticResource DeskCheck}" Cursor="Hand" VerticalAlignment="Center"/>
+       </StackPanel>
       </StackPanel>
-      <StackPanel Grid.Column="1" Margin="0,0,12,0">
-       <TextBlock Text="{lang:Tr 'Ветка AD'}" Style="{StaticResource FilterCaption}"/>
-       <ComboBox Name="Kind" Background="{DynamicResource DeskField}" BorderBrush="{DynamicResource InputEdge}" Height="36" Margin="0" ToolTip="{Binding SelectedItem.Label,RelativeSource={RelativeSource Self}}" AutomationProperties.Name="{lang:Tr 'Ветка AD'}">
-        <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Label}"/></DataTemplate></ComboBox.ItemTemplate>
+      <StackPanel Grid.Column="1">
+       <TextBlock Name="DomainName" TextTrimming="CharacterEllipsis" Style="{StaticResource FilterCaption}" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}"/>
+       <Button Name="ChooseUnit" Height="36" AutomationProperties.Name="{lang:Tr 'Выбрать OU'}" AutomationProperties.AcceleratorKey="F4" Background="{DynamicResource DeskField}" BorderBrush="{DynamicResource InputEdge}" HorizontalContentAlignment="Stretch" Padding="6,0">
+        <DockPanel>
+         <Image Source="{StaticResource Glyph.Folder}" Width="17" Height="17" Margin="3,0,8,0"/>
+         <Path DockPanel.Dock="Right" Data="M0,0 L4,4 L8,0" Stroke="{DynamicResource Muted}" StrokeThickness="1.6" VerticalAlignment="Center" Margin="8,0,4,0"/>
+         <TextBlock DockPanel.Dock="Right" Text="F4" FontFamily="Consolas" FontSize="12" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="5,0,0,0"/>
+         <TextBlock Name="UnitName" Foreground="{DynamicResource Accent}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+        </DockPanel>
+       </Button>
+      </StackPanel>
+      <StackPanel Grid.Column="2" Margin="12,0,16,0">
+       <TextBlock Text="{lang:Tr 'Состояние в AD'}" Style="{StaticResource FilterCaption}"/>
+       <ComboBox Name="AccountState" Width="155" Height="36" Margin="0" SelectedIndex="0" AutomationProperties.Name="{lang:Tr 'Состояние в AD'}">
+        <ComboBoxItem Content="{lang:Tr 'Все'}"/>
+        <ComboBoxItem Content="{lang:Tr 'Активные'}"/>
+        <ComboBoxItem Content="{lang:Tr 'Отключённые'}"/>
        </ComboBox>
       </StackPanel>
-      <StackPanel Grid.Column="2" Margin="14,0,12,0">
-       <TextBlock Text="{lang:Tr 'Домен'}" Style="{StaticResource FilterCaption}"/>
-       <DockPanel Height="36">
-        <TextBlock Style="{StaticResource Icon}" Text="&#xE774;" Foreground="{DynamicResource DeskSignal}" Margin="2,0,8,0"/>
-        <TextBlock Name="DomainName" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}"/>
-       </DockPanel>
-      </StackPanel>
-      <CheckBox Name="Disabled" Grid.Column="3" Content="{lang:Tr 'Отключённые в AD'}" Margin="10,21,24,0" VerticalAlignment="Center" ToolTip="{lang:Tr 'Показать только отключённые учётные записи'}" Cursor="Hand" Template="{StaticResource DeskCheck}"/>
-      <Grid Grid.Column="4" VerticalAlignment="Bottom" Height="36">
+      <Grid Grid.Column="3" VerticalAlignment="Bottom" Height="36">
        <Button Name="Refresh" Height="36" Style="{StaticResource Primary}" Margin="0" Padding="9,6" ToolTip="{lang:Tr 'Загрузить из Active Directory (F5)'}" AutomationProperties.Name="{lang:Tr 'Обновить'}">
         <StackPanel Orientation="Horizontal"><Image Source="{StaticResource Glyph.Refresh}" Width="17" Height="17" Margin="0,0,6,0" VerticalAlignment="Center" IsHitTestVisible="False"/><TextBlock Name="RefreshLabel" Text="{lang:Tr 'Обновить'}"/><TextBlock Text="F5" FontFamily="Consolas" FontSize="12" Margin="12,0,0,0" VerticalAlignment="Center" Opacity=".9"/></StackPanel>
        </Button>
@@ -293,7 +299,7 @@
           </DataGridTemplateColumn>
           <DataGridTemplateColumn Header="{lang:Tr 'Связь'}" SortMemberPath="Online" Width="125" MinWidth="125">
            <DataGridTemplateColumn.CellTemplate><DataTemplate>
-            <Border Padding="8,2" CornerRadius="9" HorizontalAlignment="Left" ToolTip="{Binding NetworkHint}">
+            <Border Padding="8,2" CornerRadius="6" HorizontalAlignment="Left" ToolTip="{Binding NetworkHint}">
              <Border.Style><Style TargetType="Border">
               <Setter Property="Background" Value="{DynamicResource Stripe}"/><Setter Property="TextElement.Foreground" Value="{DynamicResource Muted}"/>
               <Style.Triggers>
@@ -320,7 +326,7 @@
           <DataGridTextColumn Header="{lang:Tr 'Логин'}" Width="1.2*" Binding="{Binding Login}" ElementStyle="{StaticResource ReportText}"/>
           <DataGridTextColumn Header="{lang:Tr 'Описание'}" Width="2*" Binding="{Binding Description}" ElementStyle="{StaticResource ReportText}"/>
           <DataGridTextColumn Header="{lang:Tr 'Состояние'}" Width="140" Binding="{Binding State}"/>
-          <DataGridTextColumn Header="{lang:Tr 'Тип'}" Width="140" Binding="{Binding Type}"/>
+          <DataGridTextColumn Header="{lang:Tr 'Тип'}" Width="140" Binding="{Binding TypeLabel}"/>
           <DataGridTextColumn Header="{lang:Tr 'Компьютер'}" Width="125" Binding="{Binding Machine}" ElementStyle="{StaticResource ReportText}"/>
           <DataGridTextColumn Header="{lang:Tr 'Домен'}" Width="120" Binding="{Binding Domain}" ElementStyle="{StaticResource ReportText}"/>
           <DataGridTextColumn Header="{lang:Tr 'Связь'}" Width="128" Binding="{Binding Reachability}">

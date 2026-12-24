@@ -9,7 +9,7 @@ namespace Modern {
 public partial class Shell {
     internal void EnglishDemo(){
         DomainName.Text="office.example";Identity.Text=@"DEMO\operator";
-        Office.Text="6194";
+        scope.Unit=UnitName.Text="UFNS61/IFNS6152";
         rows=Enumerable.Range(1,24).Select(i=>new Station{
             Domain="office.example",Name="WS-"+i.ToString("0000"),Location=(200+i).ToString(),
             Owner=new[]{"Finance","Support","Operations","Sales"}[i%4],Phone="23-"+(30+i),
@@ -28,23 +28,20 @@ internal partial class Smoke {
         Check(prefs.LanguageChoice.SelectedIndex==(english?1:0)&&prefs.Title==(english?"AD Manager settings":"Настройки AD Manager"),"Language selector and window title");
         prefs.Domain.Text="office.example";
         System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle,new Action(()=>{}));
-        prefs.Legacy.IsChecked=false;
         var root=new TreeViewItem{Header="Office",Tag="Office"};
-        prefs.Catalog.Items.Add(root);
+        prefs.Browser.Catalog.Items.Add(root);
         var target=new TreeViewItem{Header="Workstations",Tag="Office/Workstations"};
         target.Items.Add("…");root.Items.Add(target);
         root.Items.Add(new TreeViewItem{Header="Servers",Tag="Office/Servers"});
         root.Items.Add(new TreeViewItem{Header="Users",Tag="Office/Users"});
-        prefs.Catalog.Items.Add(new TreeViewItem{Header="Service Accounts",Tag="Service Accounts"});
+        prefs.Browser.Catalog.Items.Add(new TreeViewItem{Header="Service Accounts",Tag="Service Accounts"});
         root.IsExpanded=true;
         target.IsSelected=true;
-        Check(prefs.UseNode.IsEnabled&&prefs.SelectedBranch.Text=="Office/Workstations","Tree selection keeps original AD path");
-        prefs.TreeInfo.Text=Ui.T("Доступно веток на уровне: ")+"3";
+        Check(prefs.Browser.UnitPath.Text=="Office/Workstations"&&prefs.Browser.SelectedBranch.Text=="Office/Workstations","Tree selection keeps original AD path");
+        prefs.Browser.TreeInfo.Text=Ui.T("Доступно веток на уровне: ")+"3";
         Render(prefs,english?"EnglishSettings":"RussianSettings",870,740);
         Check(target.ActualHeight>=30&&target.Template.FindName("Arrow",target)!=null,"Tree row rendered");
-        var before=prefs.BranchRows.Children.Count;
-        Click(prefs.UseNode);
-        Check(prefs.BranchRows.Children.Count==before+1,"Tree adds selected AD branch");
+        Check(prefs.PickGroups.Content.ToString()==(english?"Groups":"Группы"),"Object selector translated");
     }
     static void SaveLanguage(int index,bool expectPrompt,bool fail=false){
         var picker=new PreferencesWindow{ShowInTaskbar=false,ShowActivated=false,

@@ -29,7 +29,10 @@ public class Station : System.ComponentModel.INotifyPropertyChanged {
     internal string Person,Login;
     internal string Users, Error, DnsName, Domain;
     internal string DeviceKey {get{return Domain+"\\"+Name;}}
-    internal bool Workstation;
+    internal bool Workstation,Disabled;
+    internal bool Server {get{return (Os??"").IndexOf("Server",StringComparison.OrdinalIgnoreCase)>=0;}}
+    internal string LoginName;
+    internal SearchScope UserDepth=SearchScope.Subtree;
     internal string Target {get{return DirectoryReader.Host(String.IsNullOrWhiteSpace(DnsName)?Name:DnsName);}}
     internal long? Latency;
     internal string NetworkStamp,AisStamp;
@@ -63,20 +66,22 @@ internal static class DirectoryReader {
     static string Escape(string s) {
         return s.Replace("\\",@"\5c").Replace("*",@"\2a").Replace("(",@"\28").Replace(")",@"\29").Replace("\0",@"\00");
     }
-    internal static List<Station> Load(string path,string users,bool disabled,bool computers,CancellationToken token) {
+    internal static List<Station> Load(DirectoryScope scope,AccountFilter status,CancellationToken token) {
+        string path=scope.LdapPath;
         var list=new List<Station>();
-        string bit="(userAccountControl:1.2.840.113556.1.4.803:=2)";
         using(var root=new DirectoryEntry("LDAP://"+path))
-        using(var search=new DirectorySearcher(root,"(&(objectCategory=computer)"+(disabled?bit:"(!"+bit+")")+")",
-            new[]{"cn","description","location","operatingSystem","operatingSystemVersion","dNSHostName","userAccountControl"})) {
-            search.PageSize=500;
-            search.ClientTimeout=TimeSpan.FromSeconds(40);
-            using(var results=search.FindAll()) foreach(SearchResult r in results) {
+        using(var search=scope.Search(root,"(&(objectCategory=computer)"+DirectoryScope.AccountClause(status)+")",
+            new[]{"cn","description","location","operatingSystem","operatingSystemVersion","dNSHostName","userAccountControl","sAMAccountName"})) {
+            foreach(var get in scope.Read(search)){
                 token.ThrowIfCancellationRequested();
                 int flags;
-                bool eligible=computers&&!disabled&&Int32.TryParse(Value(r,"userAccountControl"),out flags)&&(flags&0x2002)==0;
-                list.Add(new Station{Domain=path.Split('/')[0],Workstation=eligible,DnsName=Value(r,"dNSHostName"),Name=Value(r,"cn"),Owner=Value(r,"description"),Location=Value(r,"location"),
-                    Os=(Value(r,"operatingSystem")+" "+Value(r,"operatingSystemVersion")).Trim(),Users=users,Online=Ui.T("Ожидание")});
+                bool known=Int32.TryParse(get("userAccountControl"),out flags);
+                bool disabled=known&&(flags&2)!=0;
+                var pc=new Station{Domain=scope.Domain,Disabled=disabled,DnsName=get("dNSHostName"),Name=get("cn"),Owner=get("description"),Location=get("location"),
+                    Os=(get("operatingSystem")+" "+get("operatingSystemVersion")).Trim(),Users=path,UserDepth=scope.Depth,LoginName=get("sAMAccountName"),
+                    Online=disabled?Ui.T("Отключена"):Ui.T("Ожидание")};
+                pc.Workstation=known&&!pc.Server&&(flags&0x2002)==0;
+                list.Add(pc);
             }
         }
         return list.OrderBy(s=>s.Name).ToList();
@@ -89,7 +94,7 @@ internal static class DirectoryReader {
         using(var root=new DirectoryEntry("LDAP://"+s.Users))
         using(var search=new DirectorySearcher(root,"(&(objectCategory=person)(objectClass=user)(displayName="+Escape(s.Owner)+"*)(!(userAccountControl:1.2.840.113556.1.4.803:=2)))",
             full?fields:new[]{"telephoneNumber","physicalDeliveryOfficeName","displayName","sAMAccountName"})) {
-            search.SizeLimit=2;
+            search.SearchScope=s.UserDepth;search.ReferralChasing=ReferralChasingOption.None;search.SizeLimit=2;
             search.ClientTimeout=TimeSpan.FromSeconds(8);
             using(var matches=search.FindAll()) {
                 if(matches.Count!=1) return full?(matches.Count==0?Ui.T("Нет совпадения в AD."):Ui.T("Найдено несколько пользователей. Уточните ФИО.")):"";
@@ -127,7 +132,7 @@ internal static class DirectoryReader {
         string sid;
         using(var root=new DirectoryEntry("LDAP://"+s.Users))
         using(var search=new DirectorySearcher(root,"(&(objectCategory=person)(objectClass=user)(displayName="+Escape(s.Owner)+"*)(!(userAccountControl:1.2.840.113556.1.4.803:=2)))",new[]{"objectSid"})){
-            search.SizeLimit=2;
+            search.SearchScope=s.UserDepth;search.ReferralChasing=ReferralChasingOption.None;search.SizeLimit=2;
             using(var matches=search.FindAll()){
                 if(matches.Count!=1)throw new InvalidDataException(Ui.T("Для открытия профиля нужен один однозначно определённый пользователь."));
                 sid=new System.Security.Principal.SecurityIdentifier((byte[])matches[0].Properties["objectSid"][0],0).Value;
@@ -144,6 +149,20 @@ internal static class DirectoryReader {
         foreach(var entry in readings.SelectMany(x=>x.Value))result.Add(entry.Key+"    "+entry.Value);
         return new Reading<string>{Time=readings.Min(x=>x.Time),Reused=readings.Any(x=>x.Reused),
             Value=Ui.T("Программы из реестра компьютера • ")+result.Count+"\n\n"+String.Join("\n",result)};
+    }
+    const string AdapterQuery="SELECT MACAddress,IPAddress FROM Win32_NetworkAdapterConfiguration WHERE IPEnabled=True";
+    static void RecordAdapter(HardwareInventory result,ManagementBaseObject row){
+        foreach(var ip in (row["IPAddress"] as string[])??new string[0])
+            if(NetworkDevice.ValidIp(ip))result.Record(ip,Convert.ToString(row["MACAddress"]));
+    }
+    internal static HardwareInventory ReadAdapters(Station pc){
+        var result=new HardwareInventory();
+        var timeout=TimeSpan.FromSeconds(5);
+        var scope=new ManagementScope(@"\\"+pc.Target+@"\root\cimv2",new ConnectionOptions{Timeout=timeout});
+        using(var query=new ManagementObjectSearcher(scope,new ObjectQuery(AdapterQuery),
+            new EnumerationOptions{Timeout=timeout,ReturnImmediately=true}))
+        using(var rows=query.Get())foreach(ManagementBaseObject row in rows)using(row)RecordAdapter(result,row);
+        return result;
     }
     internal static HardwareInventory Inventory(Station s) {
         var result=new HardwareInventory();
@@ -165,10 +184,9 @@ internal static class DirectoryReader {
         query("SELECT Name FROM Win32_Processor",r=>lines.Add(Ui.T("Процессор    ")+r["Name"]));
         query("SELECT LastBootUpTime FROM Win32_OperatingSystem",r=>lines.Add(Ui.T("Загрузка    ")+ManagementDateTimeConverter.ToDateTime((string)r["LastBootUpTime"])));
         query("SELECT DeviceID,FreeSpace,Size FROM Win32_LogicalDisk WHERE DriveType=3",r=>lines.Add(r["DeviceID"]+Ui.T("    свободно ")+Gb(r["FreeSpace"])+Ui.T(" из ")+Gb(r["Size"])));
-        query("SELECT MACAddress,IPAddress FROM Win32_NetworkAdapterConfiguration WHERE IPEnabled=True",r=>{
+        query(AdapterQuery,r=>{
             lines.Add("MAC    "+r["MACAddress"]);
-            foreach(var ip in (r["IPAddress"] as string[])??new string[0])
-                if(NetworkDevice.ValidIp(ip))result.Record(ip,Convert.ToString(r["MACAddress"]));
+            RecordAdapter(result,r);
         });
         query("SELECT Name FROM Win32_Printer",r=>lines.Add(Ui.T("Принтер    ")+r["Name"]));
         result.Details=String.Join("\n",lines);
@@ -215,7 +233,7 @@ internal static class DirectoryReader {
         }
     }
     internal static void CachedContact(Station pc,bool force,CancellationToken token){
-        var result=SessionCache.Shared.Read(pc,"contact\0"+pc.Users+"\0"+pc.Owner+"\0"+pc.Location,10,force,()=>{
+        var result=SessionCache.Shared.Read(pc,"contact\0"+pc.UserDepth+"|"+pc.Users+"\0"+pc.Owner+"\0"+pc.Location,10,force,()=>{
             var data=pc.Copy();
             data.Phone=Account(data,false);
             return data;

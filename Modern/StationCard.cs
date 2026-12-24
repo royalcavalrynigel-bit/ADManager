@@ -64,7 +64,7 @@ namespace Modern {
             ShowDetails(tab,Ui.T("Получение данных…"));
             try{
                 var result=await Task.Run(()=>{
-                    if(tab==Account)return SessionCache.Shared.Read(pc,"account\0"+pc.Users+"\0"+pc.Owner,10,refresh,
+                    if(tab==Account)return SessionCache.Shared.Read(pc,"account\0"+pc.UserDepth+"|"+pc.Users+"\0"+pc.Owner,10,refresh,
                         ()=>DirectoryReader.Account(pc,true),value=>value.StartsWith(Ui.T("Активная учётная запись")));
                     if(tab==Hardware){
                         var hardware=SessionCache.Shared.Read(pc,"inventory",1440,refresh,()=>DirectoryReader.Inventory(pc));

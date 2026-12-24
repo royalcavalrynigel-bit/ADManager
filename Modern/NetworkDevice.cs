@@ -22,7 +22,14 @@ internal sealed class HardwareInventory {
         return adapters.TryGetValue(ip,out mac)?mac:"";
     }
 }
-internal sealed class NetworkDevice {
+internal sealed class NetworkDevice : System.ComponentModel.INotifyPropertyChanged {
+    public event System.ComponentModel.PropertyChangedEventHandler PropertyChanged;
+    internal Station Computer;
+    internal void SetMac(string value){
+        Mac=value;
+        var handler=PropertyChanged;
+        if(handler!=null)handler(this,new System.ComponentModel.PropertyChangedEventArgs("Mac"));
+    }
     public string Ip {get;set;}
     public string Name {get;set;}
     public string Mac {get;set;}
@@ -34,7 +41,7 @@ internal sealed class NetworkDevice {
     internal bool Unrecognized;
     public long Address {get{return Number(Ip);}}
     internal NetworkDevice(){Ip=Name=Mac=Vendor=Kind=Source=Change="";}
-    internal NetworkDevice Copy(){return (NetworkDevice)MemberwiseClone();}
+    internal NetworkDevice Copy(){var copy=(NetworkDevice)MemberwiseClone();copy.PropertyChanged=null;return copy;}
     internal static bool ValidIp(string ip){
         IPAddress value;
         return IPAddress.TryParse(ip,out value)&&value.AddressFamily==AddressFamily.InterNetwork&&ip==value.ToString();
@@ -63,7 +70,7 @@ internal sealed class NetworkDevice {
         return d=>{long n=d.Address;return blocks.Any(b=>n>=b.Item1&&n<=b.Item2);};
     }
     internal static NetworkDevice FromStation(Station pc){
-        var d=new NetworkDevice{Ip=pc.Ip,Name=pc.Name??"",Source="AD"};
+        var d=new NetworkDevice{Computer=pc.Copy(),Ip=pc.Ip,Name=pc.Name??"",Source="AD"};
         HardwareInventory inventory;
         if(SessionCache.Shared.TryGet(pc,"inventory",out inventory)){
             d.Vendor=inventory.Vendor;
@@ -91,9 +98,9 @@ public partial class Printers {
 }
 public partial class Shell {
     internal List<NetworkDevice> KnownDevices(){
-        var all=computers.Rows.Concat(aisScan.Rows).Where(pc=>NetworkDevice.ValidIp(pc.Ip))
+        var all=computers.Rows.Concat(aisScan.Rows).Concat(records.Where(r=>r.Type=="computer"&&r.PC!=null).Select(r=>r.PC)).Where(pc=>NetworkDevice.ValidIp(pc.Ip))
             .GroupBy(pc=>pc.DeviceKey,StringComparer.OrdinalIgnoreCase).Select(g=>NetworkDevice.FromStation(g.First())).ToList();
-        if(Current!=null&&!Compact){
+        if(scope.Ready&&!Compact){
             var windows=Application.Current.Windows.OfType<Printers>().Where(w=>w.IsVisible).ToList();
             if(windows.Count==0)return all;
             var key=PrinterScope();

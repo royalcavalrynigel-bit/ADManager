@@ -88,7 +88,7 @@ public partial class Shell {
     void ShowList(string text){
         var previous=FavoriteEntry.From(Record);
         var list=favorite?favorites.Values.Where(n=>n.Matches(text)).Select(FavoriteRow).ToList():
-            records.Where(r=>String.Join(" ",r.Name,r.Login,r.Description,r.Type,r.State,r.Machine,r.Role,r.Department,r.Room,r.Telephone).IndexOf(text,StringComparison.CurrentCultureIgnoreCase)>=0).ToList();
+            records.Where(r=>String.Join(" ",r.Name,r.Login,r.Description,r.Type,r.TypeLabel,r.State,r.Machine,r.Role,r.Department,r.Room,r.Telephone).IndexOf(text,StringComparison.CurrentCultureIgnoreCase)>=0).ToList();
         list=list.Where(r=>MatchesFields(r.PC,r)).ToList();
         Records.ItemsSource=list;
         if(previous!=null)Records.SelectedItem=list.FirstOrDefault(r=>{var entry=FavoriteEntry.From(r);return entry!=null&&entry.Key==previous.Key;});

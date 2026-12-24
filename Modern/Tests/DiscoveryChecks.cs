@@ -22,10 +22,50 @@ internal partial class Smoke {
             LocalSubnet.Create("Demo",ip,IPAddress.Parse("255.255.255.254"))==null,"LAN rejects invalid or point-to-point mask");
         Check(LocalSubnet.Create("Demo",IPAddress.Parse("172.31.0.10"),IPAddress.Parse("255.255.0.0")).Count==65533,"LAN private /16");
         Check(LocalSubnet.Create("Demo",IPAddress.Parse("10.1.2.2"),IPAddress.Parse("255.255.255.252")).Hosts().Single()=="10.1.2.1","LAN private /30");
+        int requests=0;
+        Func<string,string,string> reply=(local,target)=>{
+            requests++;
+            return local=="192.168.10.1"&&target=="192.168.10.52"?"02:11:22:33:44:59":null;
+        };
+        foreach(var target in new[]{"192.168.10.0","192.168.10.1","192.168.10.255","192.168.11.52","::1"})
+            Check(LocalInventory.KnownNeighbor(target,new[]{subnet},reply)==null&&requests==0,"ARP skip "+target);
+        Check(LocalInventory.KnownNeighbor("192.168.10.52",new[]{subnet,subnet},reply)==null&&requests==0,"ARP skip overlapping interfaces");
         var old=SynchronizationContext.Current;
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
         try{
             Desktop.Palette(true);
+            var first=NetworkDevice.FromStation(new Station{Name="COLD-A",Ip="192.0.2.51"});
+            var denied=NetworkDevice.FromStation(new Station{Name="COLD-B",Ip="192.168.10.52"});
+            var other=NetworkDevice.FromStation(new Station{Name="COLD-C",Ip="192.0.2.53"});
+            var manual=NetworkDevice.FromStation(new Station{Name="COLD-D",Ip="192.0.2.54"});
+            int reads=0;
+            var cold=new NetworkView(()=>new List<NetworkDevice>{first,denied,other,manual,new NetworkDevice{Ip="192.0.2.55"}},pc=>{
+                Interlocked.Increment(ref reads);
+                if(pc.Name=="COLD-B")throw new UnauthorizedAccessException();
+                var inventory=new HardwareInventory();
+                inventory.Record("192.0.2.99","02:11:22:33:44:55");
+                inventory.Record(first.Ip,"02:11:22:33:44:56");
+                inventory.Record(manual.Ip,"02:11:22:33:44:57");
+                return inventory;
+            },target=>LocalInventory.KnownNeighbor(target,new[]{subnet},reply));
+            manual.SetMac("02:11:22:33:44:58");
+            var timer=System.Diagnostics.Stopwatch.StartNew();
+            while(!cold.MacProgress.Text.Contains("4 из 4")&&timer.Elapsed.TotalSeconds<5){
+                Dispatcher.CurrentDispatcher.Invoke(DispatcherPriority.ApplicationIdle,new Action(()=>{}));
+                Thread.Sleep(5);
+            }
+            Check(first.Mac=="02:11:22:33:44:56"&&cold.MacBox.Text==first.Mac,"Network initial MAC without card");
+            Check(reads==4&&other.Mac==""&&requests==1,"Network exact address and isolated ARP fallback");
+            Check(denied.Mac=="02:11:22:33:44:59","Network WMI denial uses local ARP without card");
+            Check(manual.Mac=="02:11:22:33:44:58","Network preserves manual MAC during lookup");
+            var available=new List<NetworkDevice>{new NetworkDevice{Ip="192.0.2.11",Source="AD"}};
+            var changed=new NetworkView(()=>available.ToList());
+            available.Clear();
+            Click(changed.Known);
+            Check(changed.Devices.Items.Count==0&&!changed.Export.IsEnabled&&changed.MacBox.Text=="","Empty directory refresh clears previous OU from Network");
+            changed.Replace(new List<NetworkDevice>{new NetworkDevice{Ip="192.0.2.12",Source="CSV"}},"sample.csv");
+            Click(changed.Known);
+            Check(changed.Devices.Items.Count==1&&changed.Origin.Text=="sample.csv","Empty directory refresh preserves imported inventory");
             var shell=new Shell();Click(shell.NetworkTab);
             var view=(NetworkView)shell.NetworkHost.Content;
             var baseline=new List<NetworkDevice>{

@@ -29,6 +29,21 @@ internal static class Desktop {
         WriteSettings(next,Path.Combine(Store,"settings.xml"));
         settings=next;
     }
+    internal static bool ProfileReset {get;private set;}
+    internal static bool ConfirmReset(Window owner){
+        string account=System.Security.Principal.WindowsIdentity.GetCurrent().Name;
+        return Dialog.Show(owner,String.Format(Ui.T("Сбросить настройки AD Manager для {0}? Избранное, журналы и базы сохранятся. Для применения всех изменений перезапустите программу."),account),
+            Ui.T("Сбросить настройки"),MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes;
+    }
+    internal static void ResetSettings(){
+        string file=Path.Combine(Store,"settings.xml");
+        if(File.Exists(file))File.Copy(file,file+"."+DateTime.UtcNow.ToString("yyyyMMddHHmmssfff")+".bak");
+        var clean=new XElement("settings");
+        WriteSettings(clean,file);
+        settings=clean;
+        NetworkPrinter.Community="";
+        ProfileReset=true;
+    }
     static void WriteSettings(XElement data,string file){
         file=Path.GetFullPath(file);
         Directory.CreateDirectory(Path.GetDirectoryName(file));
@@ -45,6 +60,7 @@ internal static class Desktop {
         }
     }
     internal static void LoadSettings(string file,string local){
+        ProfileReset=false;
         settings=File.Exists(file)?XElement.Load(file):new XElement("settings");
         defaults=File.Exists(local)?XElement.Load(local):new XElement("settings");
         var retired=settings.Elements().Where(x=>x.Name=="Remote"||x.Name=="VncPath").ToArray();
@@ -96,10 +112,14 @@ internal static class Desktop {
         app.DispatcherUnhandledException+=(o,e)=>{ Dialog.Show(e.Exception.Message,"AD Manager"); e.Handled=true; };
         try {
             var file=Path.Combine(Store,"settings.xml");
+            if(args.Length>0&&String.Equals(args[0].TrimStart('-','/'),"reset",StringComparison.OrdinalIgnoreCase)){
+                if(!ConfirmReset(null))return;
+                ResetSettings();
+            }
             LoadSettings(file,Path.Combine(Home,"directory.local.xml"));
             Ui.Initialize(Get("Language","ru"));
             ConfigurePaths(Home);
-            Palette(Get("Theme")=="dark");
+            Palette(Get("Theme","dark")=="dark");
             string mode=args.Length==0?"":args[0].TrimStart('-').ToLowerInvariant();
             if(mode=="ip"||mode=="init") { Legacy(mode); return; }
             if(mode=="fix")app.Run(new BuilderWindow());
@@ -110,32 +130,41 @@ internal static class Desktop {
         } catch(Exception e) { Dialog.Show(e.Message,Ui.T("Ошибка запуска AD Manager")); }
     }
     static SolidColorBrush Brush(string hex) {return new SolidColorBrush((Color)ColorConverter.ConvertFromString("#"+hex));}
+    internal static bool Dark {get;private set;}
     internal static void Palette(bool dark) {
+        Dark=dark;
         var r=Application.Current.Resources;
-        r["Canvas"]=Brush(dark?"0C111C":"F3F6FA");
-        r["Card"]=Brush(dark?"141D2C":"FFFFFF");
-        r["Stripe"]=Brush(dark?"1B273B":"F1F4F9");
-        r["Line"]=Brush(dark?"2A384D":"DFE5EE");
-        r["Ink"]=Brush(dark?"EEF3FF":"14233B");
-        r["Muted"]=Brush(dark?"A5B6CE":"566780");
-        r["Accent"]=Brush(dark?"86B9FF":"2258C6");
-        r["Selected"]=Brush(dark?"1D395F":"EAF2FF");
-        r["Good"]=Brush(dark?"66E1BC":"007B5A");
-        r["GoodBg"]=Brush(dark?"133F3B":"E1F7F0");
-        r["Danger"]=Brush(dark?"FFA198":"B53229");
-        r["DangerBg"]=Brush(dark?"492931":"FFF0EC");
-        // Main workspace only. Keep other windows on the shared application palette.
-        r["InputEdge"]=Brush(dark?"3C506C":"899DBD");
-        r["DeskRule"]=Brush(dark?"202D41":"E7EDF5");
-        r["DeskBase"]=Brush(dark?"0A101B":"F2F5FA");
-        r["DeskPanel"]=Brush(dark?"121B2B":"FFFFFF");
-        r["DeskField"]=Brush(dark?"0D1523":"F8FAFE");
-        r["DeskEdge"]=Brush(dark?"263449":"D9E1EC");
-        r["DeskHeader"]=Brush(dark?"1B283B":"EDF2F9");
-        r["DeskSignal"]=Brush(dark?"55DFD0":"006C77");
-        r["DeskActive"]=Brush(dark?"1B3456":"E5EFFF");
-        r["DeskFocus"]=Brush(dark?"529DFD":"3069D6");
-        r["DeskKey"]=Brush(dark?"253C59":"DBE8FB");
+        r["Canvas"]=Brush(dark?"0D0D0E":"F3F6FA");
+        r["Card"]=Brush(dark?"19191B":"FFFFFF");
+        r["Stripe"]=Brush(dark?"232326":"F1F4F9");
+        r["Line"]=Brush(dark?"313134":"DFE5EE");
+        r["Ink"]=Brush(dark?"F2F2F3":"14233B");
+        r["Muted"]=Brush(dark?"B6B6BC":"566780");
+        r["Accent"]=Brush(dark?"91C6FF":"2258C6");
+        r["Selected"]=Brush(dark?"223346":"EAF2FF");
+        r["Good"]=Brush(dark?"70DFB2":"007B5A");
+        r["GoodBg"]=Brush(dark?"16362C":"E1F7F0");
+        r["Danger"]=Brush(dark?"FF969B":"B53229");
+        r["DangerBg"]=Brush(dark?"3A2025":"FFF0EC");
+        r["PrimaryAction"]=Brush(dark?"245FC7":"2464DD");
+        r["CheckMarkFill"]=Brush(dark?"285DAF":"245ACB");
+        r["JournalBase"]=Brush(dark?"101011":"101B2C");
+        r["JournalEdge"]=Brush(dark?"303033":"2A3A51");
+        r["JournalDivider"]=Brush(dark?"303033":"2C3B50");
+        r["JournalThumb"]=Brush(dark?"525257":"546D8B");
+        r["JournalHover"]=Brush(dark?"232326":"1B2C44");
+        r["JournalSelection"]=Brush(dark?"223346":"244364");
+        r["InputEdge"]=Brush(dark?"414145":"899DBD");
+        r["DeskRule"]=Brush(dark?"27272A":"E7EDF5");
+        r["DeskBase"]=Brush(dark?"09090A":"F2F5FA");
+        r["DeskPanel"]=Brush(dark?"161618":"FFFFFF");
+        r["DeskField"]=Brush(dark?"101012":"F8FAFE");
+        r["DeskEdge"]=Brush(dark?"303033":"D9E1EC");
+        r["DeskHeader"]=Brush(dark?"222225":"EDF2F9");
+        r["DeskSignal"]=Brush(dark?"61D8C0":"006C77");
+        r["DeskActive"]=Brush(dark?"1D3147":"E5EFFF");
+        r["DeskFocus"]=Brush(dark?"69AEFF":"3069D6");
+        r["DeskKey"]=Brush(dark?"344A63":"DBE8FB");
         if(r.MergedDictionaries.Count==0)
             r.MergedDictionaries.Add(new ResourceDictionary{Source=new Uri("/ADManager.Modern;component/Styles.xaml",UriKind.Relative)});
         r["ThemeGlyph"]=r[dark?"Glyph.Sun":"Glyph.Moon"];

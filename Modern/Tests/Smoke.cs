@@ -37,8 +37,8 @@ public partial class Shell {
     internal void DemoUser(){
         Identity.Text=@"DEMO\admin";
         DomainName.Text="office.example";
-        Office.Text="6194";
-        Kind.SelectedIndex=2;
+        scope.Unit=UnitName.Text="UFNS61/IFNS6152";
+        SelectTypes(AdObjects.Users);
         records.Add(new DirectoryRow{Name="Анна Соколова",Login="asokolova",Role="Инженер",Department="Поддержка",Description="Сектор поддержки",State="Активна"});
         loaded=true;Filter();
         Status.Text="Демонстрационные данные";
@@ -55,18 +55,18 @@ public partial class Shell {
         Identity.Text=@"DEMO\operator";
         scope.Domain=withDomain?"office.example":"";
         DomainName.Text=withDomain?scope.Domain:"Не настроен";
-        Office.Text="";
+        scope.Unit="";
         InvalidateScope();
-        Smoke.Check(nextStep==(withDomain?(Office.IsReadOnly?NextStep.Refresh:NextStep.Office):NextStep.Settings)&&
+        Smoke.Check(nextStep==(withDomain?NextStep.Unit:NextStep.Settings)&&
             EmptyAction.Visibility==Visibility.Visible&&SidePanel.Visibility==Visibility.Collapsed&&
-            Grid.GetColumnSpan(ResultPanel)==3&&!Export.IsEnabled&&Refresh.IsEnabled==(withDomain&&Office.IsReadOnly),"First step matches directory configuration");
+            Grid.GetColumnSpan(ResultPanel)==3&&!Export.IsEnabled&&!Refresh.IsEnabled,"First step matches directory configuration");
     }
     internal void DirectoryStates(){
         FirstRun(true);
-        Office.Text="6194";
-        Smoke.Check(nextStep==NextStep.Refresh&&Refresh.IsEnabled,"Scope ready");
+        scope.Unit=UnitName.Text="UFNS61/IFNS6152";
+        InvalidateScope();Smoke.Check(nextStep==NextStep.Refresh&&Refresh.IsEnabled,"Scope ready");
         loadError="Ветка не найдена";Filter();
-        Smoke.Check(nextStep==NextStep.Settings&&Office.Text=="6194","Error preserves scope");
+        Smoke.Check(nextStep==NextStep.Settings&&scope.Unit=="UFNS61/IFNS6152","Error preserves scope");
         loadError=null;loaded=true;
         rows=Enumerable.Range(1,18).Select(i=>new Station{
             Domain="office.example",Name="WS-"+i.ToString("0000"),Location=(200+i).ToString(),
@@ -84,9 +84,8 @@ public partial class Shell {
     internal void EdgeCases(){
         Identity.Text=@"DEMO\operator";
         DomainName.Text="north.administration.department.long.example";
-        Office.Text="Центральное подразделение Управления автоматизации";
-        Kind.ItemsSource=Branch.Parse("Организация/Центральный офис/Рабочие станции|pc");
-        Kind.SelectedIndex=0;
+        scope.Unit=UnitName.Text="Организация/Центральный офис/Рабочие станции";
+        SelectTypes(AdObjects.Computers);
         loaded=true;Filter();
         Smoke.Check(EmptyTitle.Text=="Нет устройств в AD","Empty device query");
         rows.Add(new Station{Name="TERMINAL-SPECIALIST-001",Owner="Специалист",Online="Остановлено",Ip="192.0.2.201",Domain="office.example"});
@@ -103,7 +102,7 @@ public partial class Shell {
     internal void LargeList(bool filtered){
         Identity.Text=@"DEMO\operator";
         DomainName.Text="office.example";
-        Office.Text="6194";
+        scope.Unit=UnitName.Text="UFNS61/IFNS6152";
         rows=Enumerable.Range(1,200).Select(i=>new Station{
             Domain="office.example", Name=(i%9==0?"NB-":"WS-")+i.ToString("0000"),
             Owner=new[]{"Архив","Отдел кадров","Бухгалтерия","Регистрация документов","Канцелярия","Техническая поддержка","Переговорная","Рабочее место специалиста"}[i%8],
@@ -183,7 +182,7 @@ public partial class Shell {
     }
     internal void Demo(List<Station> samples){
         Identity.Text=@"DEMO\admin";DomainName.Text="office.example";
-        Office.Text="6194";
+        scope.Unit=UnitName.Text="UFNS61/IFNS6152";
         rows=samples;loaded=true;
         PrintersButton.IsEnabled=true;
         Search.Text="pC-02";
@@ -240,7 +239,7 @@ internal partial class Smoke {
                     Check(shell.Table.Columns[0].ActualWidth<=310,"Frozen column leaves space");
                 }
                 if(shell.DirectoryView.Visibility==Visibility.Visible)
-                    Check(shell.Office.ActualWidth<=144&&shell.Kind.ActualWidth<=212&&shell.Refresh.ActualWidth>=120,"Scope controls");
+                    Check(shell.PickGroups.ActualWidth>50&&shell.PickGroups.TranslatePoint(new Point(shell.PickGroups.ActualWidth,0),panel).X<shell.ChooseUnit.TranslatePoint(new Point(),panel).X&&shell.ChooseUnit.ActualWidth>80&&shell.Refresh.ActualWidth>=120,"Scope controls");
             }
         }
         var printers=win as Printers;
@@ -532,16 +531,54 @@ internal partial class Smoke {
         File.WriteAllText(path,"<settings><Office>2345</Office><Remote>old</Remote><VncPath>legacy</VncPath></settings>");
         Desktop.LoadSettings(path,local);
         var scope=DirectoryScope.Current();
-        Check(!File.ReadAllText(path).Contains("legacy")&&DirectoryScope.LastCode()=="2345","Keep user settings and retire old fields");
-        Check(DirectoryScope.Nodes("Workstations")+scope.Suffix("1234")=="OU=Workstations,OU=1234,OU=Root,DC=office,DC=example","Local configuration DN order");
+        Check(!File.ReadAllText(path).Contains("legacy")&&scope.Domain=="office.example"&&!scope.Ready,"Legacy code never broadens the OU search");
         Check(!Desktop.ValidUrl("file:///C:/test")&&!Desktop.ValidUrl("")&&Desktop.ValidUrl("https://office.example/book"),"Phone link validation");
         Desktop.Save("PhoneUrl","https://office.example/book");
         Desktop.LoadSettings(path,local);
         var profile=DirectoryScope.Profile("second.example");
-        Check(profile.Suffix("")=="DC=second,DC=example","Direct domain path");
-        profile.Branches="Dept/Workstations|pc\nCN=Users|user";profile.Remember();
-        Check(DirectoryScope.Profile("SECOND.example").Branches==profile.Branches&&DirectoryScope.Current().Domain=="office.example","Independent domain profiles");
+        profile.Unit="UFNS61/IFNS6152/Workstations";profile.Direct=true;
+        profile.Objects=AdObjects.Computers|AdObjects.Users;
+        profile.Remember();
+        Desktop.LoadSettings(path,local);
+        var saved=DirectoryScope.Profile("SECOND.example");
+        Check(saved.Unit==profile.Unit&&saved.Objects==profile.Objects&&saved.Direct&&DirectoryScope.Current().Domain=="office.example","Independent OU profiles");
         Check(Desktop.Get("PhoneUrl")=="https://office.example/book","Persistent phone URL");
+        var settingsWindow=new PreferencesWindow{ShowInTaskbar=false,ShowActivated=false,
+            WindowStartupLocation=WindowStartupLocation.Manual,Left=-5000,Top=-5000};
+        settingsWindow.ContentRendered+=(s,e)=>{
+            settingsWindow.Browser.UnitPath.Text="UFNS61/IFNS6152";
+            settingsWindow.Browser.DirectOnly.IsChecked=true;
+            settingsWindow.PickUsers.IsChecked=true;
+            settingsWindow.PickGroups.IsChecked=true;
+            Click(settingsWindow.Save);
+            if(settingsWindow.IsVisible)settingsWindow.Close();
+        };
+        Check(settingsWindow.ShowDialog()==true,"Save OU from settings");
+        Desktop.LoadSettings(path,local);
+        var selected=DirectoryScope.Current();
+        Check(selected.Unit=="UFNS61/IFNS6152"&&selected.Direct&&(int)selected.Objects==7,"OU and all three types survive restart");
+        var mixed=new Shell();
+        Check(mixed.PickGroups.IsChecked==true&&mixed.PickUsers.IsChecked==true&&mixed.PickComputers.IsChecked==true&&mixed.Records.Visibility==Visibility.Visible,"Main window restores mixed selection");
+        mixed.Identity.Text=@"DEMO\operator";
+        mixed.DemoUsers(DirectoryScope.Combine(new List<DirectoryRow>{
+            new DirectoryRow{Name="Анна Соколова",Login="asokolova",Description="Поддержка",Type="user",State="Активна"},
+            new DirectoryRow{Name="ИТ",Login="IT",Type="group",State="—",LinkHint="—"}},
+            new List<Station>{new Station{Name="PC-001",Owner="Анна Соколова",Online="В сети",Domain=selected.Domain},
+            new Station{Name="SRV-01",Os="Windows Server",Domain=selected.Domain}},selected.Objects));
+        Render(mixed,"MixedOU",1120,680);
+        mixed.SelectTypes(AdObjects.Groups);
+        Check(!mixed.AccountState.IsEnabled&&mixed.Records.Items.Count==0&&mixed.Refresh.IsEnabled,"Group mode clears previous results and excludes disabled filter");
+        mixed.PickGroups.IsChecked=false;
+        mixed.PickGroups.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+        Check(mixed.PickGroups.IsChecked==true,"Keep one object type selected");
+        var other=Path.Combine(Desktop.Store,"keep.log");
+        File.WriteAllText(other,"keep");
+        Desktop.ResetSettings();
+        Check(!DirectoryScope.Current().Ready&&Desktop.Get("PhoneUrl")==""&&DirectoryScope.Current().Domain=="office.example"&&DirectoryScope.Profile("second.example").Unit=="","Profile defaults restored");
+        Check(File.ReadAllText(other)=="keep"&&Directory.GetFiles(Desktop.Store,"settings.xml.*.bak").Length>0,"Settings backup and data isolation");
+        File.WriteAllText(path,"<broken");
+        Desktop.ResetSettings();Desktop.LoadSettings(path,local);
+        Check(Desktop.Get("Domain")=="office.example","Reset works with corrupt settings");
     }
     static void TestMergedData(){
         var path=LocalDb.FilePath;
@@ -747,13 +784,20 @@ internal partial class Smoke {
             Desktop.ConfigurePaths(@"Tests\fixtures");
             Desktop.Palette(false);
             var scope=DirectoryScope.Current();
-            Check(scope.Suffix("6194").StartsWith("OU=IFNS6194,OU=UFNS61,"),"6194");
-            Check(scope.Suffix("6100").StartsWith("OU=CU,OU=UFNS61,"),"6100 exception");
-            Check(scope.Suffix("2222").StartsWith("OU=IFNS2222,OU=UFNS61,"),"2222");
-            scope.Domain="office.example";scope.Root="";scope.Pattern="{код}";
-            Check(scope.Suffix("6194")=="OU=6194,DC=office,DC=example","other domain");
+            scope.Domain="office.example";scope.Unit="UFNS61";
+            Check(scope.LdapPath=="office.example/OU=UFNS61,DC=office,DC=example"&&scope.Depth==System.DirectoryServices.SearchScope.Subtree,"Region subtree");
+            using(var root=new System.DirectoryServices.DirectoryEntry("LDAP://"+scope.LdapPath))
+            using(var query=scope.Search(root,DirectoryScope.RowFilter(AdObjects.Users,AccountFilter.All),new[]{"name"}))
+                Check(query.SearchScope==System.DirectoryServices.SearchScope.Subtree&&query.SearchRoot.Path=="LDAP://office.example/OU=UFNS61,DC=office,DC=example"&&query.PageSize==500,"LDAP regional users subtree and paging");
+            scope.Unit+="/IFNS6152";scope.Direct=true;
+            Check(scope.LdapPath=="office.example/OU=IFNS6152,OU=UFNS61,DC=office,DC=example"&&scope.Depth==System.DirectoryServices.SearchScope.OneLevel,"Office direct children");
+            scope.Unit+="/Workstations";
+            using(var root=new System.DirectoryServices.DirectoryEntry("LDAP://"+scope.LdapPath))
+            using(var query=scope.Search(root,"(objectCategory=computer)",new[]{"cn"}))
+                Check(query.SearchScope==System.DirectoryServices.SearchScope.OneLevel&&query.SearchRoot.Path=="LDAP://office.example/OU=Workstations,OU=IFNS6152,OU=UFNS61,DC=office,DC=example"&&query.ReferralChasing==System.DirectoryServices.ReferralChasingOption.None,"LDAP direct workstation query stays in OU");
+            Check(scope.LdapPath.StartsWith("office.example/OU=Workstations,OU=IFNS6152,OU=UFNS61,")&&scope.Depth==System.DirectoryServices.SearchScope.OneLevel,"Workstations without Disable");
             Check(DirectoryScope.Nodes("IT/CN=Users")=="CN=Users,OU=IT,","nested");
-            bool bad=false;try{scope.Suffix("a,b");}catch(InvalidDataException){bad=true;}
+            bool bad=false;try{DirectoryScope.Nodes("a,b");}catch(InvalidDataException){bad=true;}
             Check(bad,"invalid OU");
             string[] names={"ABBYY FineReader 15","Kaspersky Endpoint Security для Windows","КриптоПро CSP","Справки БК","Lotus Notes","IBM Lotus Notes 8.5.3"};
             string[] versions={"15.0","12.6.0.438","5.0","2.5.5","6.5.4","8.5.3"};
@@ -774,9 +818,12 @@ internal partial class Smoke {
             more.Items.Add(new PrintQueueInfo{PC=samples[0],Name=@"\\server\Laser",Port="Ne02:"});
             var extra=PrinterGroup.Group(new[]{more});
             Check(extra.Count==5&&extra[0].Count==4,"USB, UNC, duplicate");
-            scope.Pattern="";
-            Check(scope.Suffix("")=="DC=office,DC=example","no subdivision");
-            Check(Branch.Parse("Workstations|pc\nOther|all\nCN=Users|user").Select(b=>b.Kind).SequenceEqual(new[]{"pc","pc","user"}),"branch types");
+            Check(DirectoryScope.RowFilter(AdObjects.Groups,AccountFilter.All)=="(objectCategory=group)","Group filter");
+            var both=AdObjects.Users|AdObjects.Groups;
+            Check(DirectoryScope.RowFilter(both,AccountFilter.All).StartsWith("(|")&&!DirectoryScope.RowFilter(both,AccountFilter.Disabled).Contains("group"),"Combined directory filter");
+            var entries=DirectoryScope.Combine(new List<DirectoryRow>{new DirectoryRow{Name="A",Type="user"},new DirectoryRow{Name="B",Type="group"}},
+                new List<Station>{new Station{Name="PC"},new Station{Name="SRV",Os="Windows Server"}},both|AdObjects.Computers);
+            Check(entries.Last().TypeLabel=="Сервер"&&entries.Select(x=>x.Type).SequenceEqual(new[]{"user","group","computer","computer"}),"Mixed OU results include servers");
             Check(Diagnostics.Match("Kaspersky Security Center Network Agent","15.1")<0,"network agent is not KES");
             Check(!DirectoryReader.CanReadAis(new Station{Ip=""},ip=>{throw new Exception("DNS failure reached SMB");}),"DNS failure skips SMB");
             TestSessionCache();
@@ -797,13 +844,13 @@ internal partial class Smoke {
             {
             var previousContext=SynchronizationContext.Current;
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
-            try{Complete(new Shell().TestAvailability());}
+            try{Complete(new Shell().TestAvailability());Complete(new Shell().TestDirectoryTree());Complete(new Shell().TestF4());}
             finally{SynchronizationContext.SetSynchronizationContext(previousContext);}
             var testUsers=new Shell();
             testUsers.Identity.Text=@"DEMO\admin";
             testUsers.DomainName.Text="office.example";
-            testUsers.Office.Text="6194";
-            testUsers.Kind.SelectedIndex=2;
+            testUsers.UnitName.Text="UFNS61/IFNS6152";
+            testUsers.SelectTypes(AdObjects.Users);
             var user=new DirectoryRow{Name="Анна Соколова",Type="user",Domain="office.example",Login="asokolova",Description="Сектор поддержки",State="Активна"};
             var people=new List<DirectoryRow>{user};
             var linkedPC=new Station{Domain=user.Domain,Name="PC-05",Owner="Анна Соколова",Online="В сети",Ip="192.0.2.5",Latency=4};
@@ -819,9 +866,9 @@ internal partial class Smoke {
             users.DemoUser();
             Render(users,"Users",1030,630);
             var shell=new Shell();
-            shell.Kind.SelectedIndex=2;
+            shell.SelectTypes(AdObjects.Users);
             Check(shell.Records.Visibility==Visibility.Visible&&shell.SidePanel.Visibility==Visibility.Collapsed,"Users");
-            shell.Kind.SelectedIndex=0;shell.Demo(samples);
+            shell.SelectTypes(AdObjects.Computers);shell.Demo(samples);
             shell.Activity.Append(new PingEntry(new Station{Name="WS-0001",Latency=5}));
             shell.Activity.Append(new PingEntry(new Station{Name="WS-0002"}));
             Render(shell,"Directory",1260,720);
@@ -831,7 +878,13 @@ internal partial class Smoke {
             snapshot.Close();
             foreach(bool dark in new[]{false,true}){
                 Desktop.Palette(dark);
-                var first=new Shell();first.FirstRun(false);
+                var first=new Shell();
+                Check(((SolidColorBrush)first.Background).Color.ToString()==(dark?"#FF09090A":"#FFF2F5FA"),"Workspace palette "+dark);
+                Check(((SolidColorBrush)first.Refresh.Background).Color.ToString()==(dark?"#FF245FC7":"#FF2464DD"),"Primary palette "+dark);
+                Desktop.Palette(!dark);
+                Check(((SolidColorBrush)first.Background).Color.ToString()==(dark?"#FFF2F5FA":"#FF09090A"),"Live theme switch "+dark);
+                Desktop.Palette(dark);
+                first.FirstRun(false);
                 Render(first,dark?"WelcomeDark":"WelcomeLight",1580,850);
                 var office=new Shell();office.FirstRun(true);
                 Render(office,dark?"OfficeDark":"OfficeLight",990,630);
@@ -881,7 +934,7 @@ internal partial class Smoke {
             }
             Desktop.Palette(true);
             var prefs=new PreferencesWindow();
-            Check(prefs.BranchRows.Children.Count==Branch.Parse(DirectoryScope.Current().Branches).Count,"settings rows");prefs.Domain.Text="office.example";
+            Check(prefs.PickComputers.IsChecked==true&&prefs.Browser.DirectOnly.IsChecked==false,"settings rows");prefs.Domain.Text="office.example";
             Render(prefs,"Settings",830,650);
             app.ShutdownMode=ShutdownMode.OnExplicitShutdown;
             var splash=new LaunchScreen();

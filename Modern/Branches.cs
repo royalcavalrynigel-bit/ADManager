@@ -12,13 +12,14 @@ public sealed class DirectoryRow {
     internal FavoriteEntry Entry;
     internal string Role,Department,Room,Telephone;
     internal Station PC;
+    internal bool Disabled;
     public string Domain {get;set;}
     public string Machine {get{return PC==null?"":PC.Name;}}
     public string Reachability {get{return PC==null?LinkHint:PC.Online;}}
     internal string LinkHint=Ui.T("ПК не найден");
     internal static void Link(List<DirectoryRow> entries,IEnumerable<Station> machines){
         // Mirror the displayName prefix lookup in DirectoryReader.Account, rejecting ambiguity in either direction.
-        var users=entries.Where(r=>r.Type=="user"&&!String.IsNullOrWhiteSpace(r.Name)).ToList();
+        var users=entries.Where(r=>r.Type=="user"&&!r.Disabled&&!String.IsNullOrWhiteSpace(r.Name)).ToList();
         foreach(var user in users){user.PC=null;user.LinkHint=Ui.T("ПК не найден");}
         var names=new Dictionary<string,DirectoryRow>(StringComparer.OrdinalIgnoreCase);
         foreach(var user in users){
@@ -28,7 +29,7 @@ public sealed class DirectoryRow {
             }
         }
         var ambiguous=new HashSet<DirectoryRow>();
-        foreach(var machine in machines.GroupBy(m=>m.DeviceKey,StringComparer.OrdinalIgnoreCase).Select(g=>g.First())){
+        foreach(var machine in machines.Where(pc=>!pc.Disabled).GroupBy(m=>m.DeviceKey,StringComparer.OrdinalIgnoreCase).Select(g=>g.First())){
             DirectoryRow user;
             if(String.IsNullOrWhiteSpace(machine.Owner)||!names.TryGetValue(machine.Owner.Trim(),out user)||user==null)continue;
             if(user.PC!=null||ambiguous.Contains(user)){
@@ -41,69 +42,56 @@ public sealed class DirectoryRow {
     public string Description {get;set;}
     public string State {get;set;}
     public string Type {get;set;}
+    public string TypeLabel {get{return Type=="user"?Ui.T("Пользователь"):Type=="computer"?(PC!=null&&PC.Server?Ui.T("Сервер"):Ui.T("Компьютер")):Type=="group"?Ui.T("Группа"):Type;}}
 }
-internal sealed class Branch {
-    internal string Path,Kind;
-    public string Label {get{return Path;}}
-    internal bool Machines {get{return Kind=="pc"||Kind=="server";}}
-    internal static List<Branch> Parse(string text){
-        var list=new List<Branch>();
-        foreach(string line in text.Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries)){
-            string[] parts=line.Split('|');
-            string path=parts[0].Trim(),kind=parts.Length<2?"all":parts[1].Trim().ToLowerInvariant();
-            if(path.Length==0||parts.Length>2||!new[]{"pc","server","user","all"}.Contains(kind))
-                throw new InvalidDataException(Ui.T("Укажите путь и тип ветки, например Workstations|pc."));
-            DirectoryScope.Nodes(path);
-            if(list.Any(b=>String.Equals(b.Path,path,StringComparison.OrdinalIgnoreCase)))throw new InvalidDataException(Ui.T("Повторяется ветка ")+path);
-            list.Add(new Branch{Path=path,Kind=kind=="all"?"pc":kind});
-        }
-        if(list.Count==0)throw new InvalidDataException(Ui.T("Добавьте хотя бы одну ветку."));
-        return list;
+[Flags]
+internal enum AdObjects { Computers=1, Users=2, Groups=4 }
+
+internal enum AccountFilter { All, Active, Disabled }
+internal class DirectoryScope {
+    internal string Domain="",Unit="";
+    internal AdObjects Objects=AdObjects.Computers;
+    internal bool Direct;
+    internal static AdObjects Selection(System.Windows.Controls.CheckBox pcs,System.Windows.Controls.CheckBox users,System.Windows.Controls.CheckBox groups){
+        return (pcs.IsChecked==true?AdObjects.Computers:0)|(users.IsChecked==true?AdObjects.Users:0)|(groups.IsChecked==true?AdObjects.Groups:0);
     }
-}
-internal sealed class DirectoryScope {
-    internal string Domain,Root,Pattern,Branches;
-    internal bool Legacy;
+    internal SearchScope Depth {get{return Direct?SearchScope.OneLevel:SearchScope.Subtree;}}
+    internal bool Ready {get{return !String.IsNullOrWhiteSpace(Domain)&&!String.IsNullOrWhiteSpace(Unit);}}
+    internal string LdapPath {
+        get{
+            if(!Ready)throw new InvalidDataException(Ui.T("Выберите OU в настройках."));
+            return Domain+"/"+Nodes(Unit)+DomainDn(Domain);
+        }
+    }
+    internal static string DomainDn(string domain){
+        if(!Regex.IsMatch(domain,@"\A[\p{L}0-9_-]+(\.[\p{L}0-9_-]+)*\z"))throw new InvalidDataException(Ui.T("Проверьте DNS-имя домена в настройках."));
+        return "DC="+domain.Replace(".",",DC=");
+    }
     internal static string Ini(string key,string fallback=""){
         string value=Config.ReadOption(Path.Combine(Desktop.Config,"optiones.ini"),key);
         return value.Length==0?fallback:value;
     }
-    static IEnumerable<XElement> Read(string file){
-        string path=Path.Combine(Desktop.Config,file.TrimStart('\\','/'));
-        return File.Exists(path)?XDocument.Load(path).Descendants("AD"):Enumerable.Empty<XElement>();
-    }
-    static string Attr(XElement node,string attr){return node==null?"":((string)node.Attribute(attr)??"").Trim();}
-    internal static string LastCode(){return Desktop.Get("Office",Attr(Read("last.xml").FirstOrDefault(),"desc"));}
-    static string Key(string domain){ return "AD_"+System.Xml.XmlConvert.EncodeLocalName(domain.ToLowerInvariant()); }
+    static string Key(string domain){return "OU_"+System.Xml.XmlConvert.EncodeLocalName(domain.ToLowerInvariant());}
     internal void Remember(Action<string,string> save=null){
-        if(String.IsNullOrEmpty(Domain))return;
+        if(Domain=="")return;
         if(save==null)save=Desktop.Save;
-        save(Key(Domain),new XElement("profile",new XAttribute("root",Root),new XAttribute("pattern",Pattern),
-            new XAttribute("legacy",Legacy),Branches).ToString(SaveOptions.DisableFormatting));
+        save(Key(Domain),new XElement("scope",new XAttribute("unit",Unit),new XAttribute("direct",Direct),
+            new XAttribute("objects",(int)Objects)).ToString(SaveOptions.DisableFormatting));
     }
     internal static DirectoryScope Profile(string domain){
+        var profile=new DirectoryScope{Domain=domain};
+        if(domain=="")return profile;
         string saved=Desktop.Get(Key(domain));
-        if(saved=="")return new DirectoryScope{Domain=domain,Root="",Pattern="",Branches="CN=Computers|pc\nCN=Users|user"};
+        if(saved=="")return profile;
         var data=XElement.Parse(saved);
-        return new DirectoryScope{Domain=domain,Root=(string)data.Attribute("root"),Pattern=(string)data.Attribute("pattern"),
-            Legacy=(bool)data.Attribute("legacy"),Branches=data.Value};
+        profile.Unit=(string)data.Attribute("unit")??"";
+        profile.Direct=(bool?)data.Attribute("direct")??false;
+        int mask=(int?)data.Attribute("objects")??1;
+        if(mask>=1&&mask<=7)profile.Objects=(AdObjects)mask;
+        return profile;
     }
     internal static DirectoryScope Current(){
-        string domain=Desktop.Get("Domain",Ini("domain",Environment.GetEnvironmentVariable("USERDNSDOMAIN")??""));
-        if(domain!=""&&Desktop.Get(Key(domain))!="")return Profile(domain);
-        if(Desktop.Get("RootOU")==""&&Desktop.Get("OfficeOU")==""&&Desktop.Get("Branches")==""&&Ini("domain")=="")
-            return Profile(domain);
-
-        var last=Read("last.xml").FirstOrDefault();
-        var region=Desktop.Get("Region",Attr(last,"reg"));
-        var reg=Read("regions.xml").FirstOrDefault(r=>Attr(r,"desc")==region);
-        string pc=Ini("domain_computerName","Workstations"),server=Ini("domain_serverName","Servers");
-        return new DirectoryScope{
-            Domain=domain,
-            Root=Desktop.Get("RootOU",Attr(reg,"reg")),Pattern=Desktop.Get("OfficeOU",reg==null?"{код}":"IFNS{код}"),
-            Branches=Desktop.Get("Branches",(pc=="workstations"?"Workstations":pc)+"|pc\n"+(server=="servers"?"Servers":server)+"|server\nUsers|user"),
-            Legacy=Desktop.Get("UseCodes","1")=="1"
-        };
+        return Profile(Desktop.Get("Domain",Ini("domain",Environment.GetEnvironmentVariable("USERDNSDOMAIN")??"")));
     }
     internal static string Nodes(string path){
         if(String.IsNullOrWhiteSpace(path))return "";
@@ -117,7 +105,7 @@ internal sealed class DirectoryScope {
         }));
     }
     internal static List<string> Children(string domain,string parent){
-        string suffix=new DirectoryScope{Domain=domain,Root="",Pattern=""}.Suffix("");
+        string suffix=DomainDn(domain);
         var paths=new List<string>();
         using(var root=new DirectoryEntry("LDAP://"+domain+"/"+Nodes(parent)+suffix))
         using(var search=new DirectorySearcher(root,"(|(objectClass=organizationalUnit)(objectClass=container))",
@@ -138,47 +126,57 @@ internal sealed class DirectoryScope {
         paths.Sort(StringComparer.CurrentCultureIgnoreCase);
         return paths;
     }
-    internal string Suffix(string code){
-        if(!Regex.IsMatch(Domain,@"\A[\p{L}0-9_-]+(\.[\p{L}0-9_-]+)*\z"))throw new InvalidDataException(Ui.T("Проверьте DNS-имя домена в настройках."));
-        if(code.Contains("/")||code.Contains("="))throw new InvalidDataException(Ui.T("Введите только код или имя подразделения."));
-        string pattern=Pattern;
-        if(pattern.Contains("{код}")&&code.Length==0)throw new InvalidDataException(Ui.T("Введите код подразделения."));
-        string root=Root,unit=pattern.Replace("{код}",code),extra="";
-        if(Legacy&&code.Length>0&&pattern.Contains("{код}")&&String.Equals(Domain,Ini("domain"),StringComparison.OrdinalIgnoreCase)){
-            foreach(var entry in Read("code.xml")){
-                var records=Attr(entry,"desc")=="file"?Read(Attr(entry,"code")):new[]{entry};
-                var found=records.FirstOrDefault(x=>String.Equals(Attr(x,"desc"),code,StringComparison.OrdinalIgnoreCase));
-                if(found==null)continue;
-                var region=Read("regions.xml").FirstOrDefault(x=>Attr(x,"desc")==Attr(entry,"reg"));
-                if(region==null)continue;
-                root=Attr(region,"reg");unit=Attr(found,"code");extra=Attr(found,"code_other");
-                if(extra=="(no item)")extra="";
-                break;
-            }
-        }
-        return Nodes(extra)+Nodes(unit)+Nodes(root)+"DC="+Domain.Replace(".",",DC=");
+    internal DirectorySearcher Search(DirectoryEntry root,string filter,string[] fields){
+        return new DirectorySearcher(root,filter,fields,Depth){
+            ReferralChasing=ReferralChasingOption.None,PageSize=500,ClientTimeout=TimeSpan.FromSeconds(40)};
     }
-    internal static List<DirectoryRow> ReadRows(string path,bool disabled,CancellationToken token){
+    // Keep the search parameters and mapping identical for LDAP and offline tests.
+    internal virtual IEnumerable<Func<string,string>> Read(DirectorySearcher query){
+        using(var matches=query.FindAll())foreach(SearchResult row in matches){
+            yield return key=>{
+                if(!row.Properties.Contains(key))return "";
+                if(key=="objectClass")return row.Properties[key].Cast<string>().Contains("group")?"group":"user";
+                return Convert.ToString(row.Properties[key][0]);
+            };
+        }
+    }
+    internal static string AccountClause(AccountFilter filter){
+        const string bit="(userAccountControl:1.2.840.113556.1.4.803:=2)";
+        return filter==AccountFilter.All?"":filter==AccountFilter.Disabled?bit:"(!"+bit+")";
+    }
+    internal static string RowFilter(AdObjects objects,AccountFilter status){
+        string users="(&(objectCategory=person)(objectClass=user)"+AccountClause(status)+")";
+        const string groups="(objectCategory=group)";
+        if(!objects.HasFlag(AdObjects.Users))return groups;
+        return objects.HasFlag(AdObjects.Groups)&&status!=AccountFilter.Disabled?"(|"+users+groups+")":users;
+    }
+    internal List<DirectoryRow> ReadRows(AdObjects objects,AccountFilter status,CancellationToken token){
         var result=new List<DirectoryRow>();
-        string bit="(userAccountControl:1.2.840.113556.1.4.803:=2)";
-        string filter="(&(objectCategory=person)(objectClass=user)"+(disabled?bit:"(!"+bit+")")+")";
+        if(!objects.HasFlag(AdObjects.Users)&&(!objects.HasFlag(AdObjects.Groups)||status==AccountFilter.Disabled))return result;
+        string path=LdapPath;
+        string filter=RowFilter(objects,status);
         using(var root=new DirectoryEntry("LDAP://"+path))
-        using(var query=new DirectorySearcher(root,filter,new[]{"name","displayName","sAMAccountName","description","objectClass","userAccountControl","distinguishedName","dNSHostName","title","department","physicalDeliveryOfficeName","telephoneNumber"})){
-            query.PageSize=500;query.ClientTimeout=TimeSpan.FromSeconds(40);
-            using(var matches=query.FindAll())foreach(SearchResult row in matches){
+        using(var query=Search(root,filter,new[]{"name","displayName","sAMAccountName","description","objectClass","userAccountControl","distinguishedName","dNSHostName","title","department","physicalDeliveryOfficeName","telephoneNumber"})){
+            foreach(var get in Read(query)){
                 token.ThrowIfCancellationRequested();
-                Func<string,string> get=key=>row.Properties.Contains(key)?Convert.ToString(row.Properties[key][0]):"";
                 if(String.Equals(get("distinguishedName"),path.Substring(path.IndexOf('/')+1),StringComparison.OrdinalIgnoreCase))continue;
                 int flags;
                 string domain=path.Split('/')[0];
-                var type=row.Properties["objectClass"].Cast<string>().LastOrDefault();
-                result.Add(new DirectoryRow{Domain=domain,PC=type=="computer"?new Station{Domain=domain,Name=get("name"),Owner=get("description"),DnsName=get("dNSHostName")}:null,Name=get("displayName")==""?get("name"):get("displayName"),Login=get("sAMAccountName"),
+                var type=get("objectClass");
+                result.Add(new DirectoryRow{Domain=domain,LinkHint=type=="group"?"—":Ui.T("ПК не найден"),Name=get("displayName")==""?get("name"):get("displayName"),Login=get("sAMAccountName"),
                     Role=get("title"),Department=get("department"),Room=get("physicalDeliveryOfficeName"),Telephone=get("telephoneNumber"),
-                    Type=type,Description=get("description"),
+                    Type=type,Description=get("description"),Disabled=Int32.TryParse(get("userAccountControl"),out flags)&&(flags&2)!=0,
                     State=Int32.TryParse(get("userAccountControl"),out flags)?((flags&2)==0?Ui.T("Активна"):Ui.T("Отключена")):"—"});
             }
         }
-        return result.OrderBy(r=>r.Name).ToList();
+        return result;
+    }
+    internal static List<DirectoryRow> Combine(List<DirectoryRow> entries,List<Station> machines,AdObjects objects){
+        if(objects.HasFlag(AdObjects.Users))DirectoryRow.Link(entries,machines);
+        if(objects.HasFlag(AdObjects.Computers))entries.AddRange(machines.Select(pc=>new DirectoryRow{
+            PC=pc,Name=pc.Name,Domain=pc.Domain,Description=pc.Owner,Type="computer",Login=pc.LoginName,
+            Disabled=pc.Disabled,State=pc.Disabled?Ui.T("Отключена"):Ui.T("Активна")}));
+        return entries.OrderBy(r=>r.Name).ToList();
     }
 }
 }

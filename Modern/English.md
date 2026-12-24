@@ -9,9 +9,11 @@ After a language change, AD Manager displays a restart reminder. It will not clo
 ## Directory and computers
 
 1. Open **Settings → Active Directory** and enter the domain DNS name. Select **Browse tree**. Expand one level at a time and verify the selected path at the top of the tree.
-2. Select **Add from tree** and choose the object type. Legacy paths are relative to the selected unit. Before switching to full paths, check the existing branch definitions. Save your changes.
-3. On **Computers**, select the branch and enter the unit if required. Press **F5** to load records. **Ctrl+F5** bypasses the PC cache. **Ctrl+F** focuses search.
+2. Select an OU and one or more object types. Computers include servers. Leave **Exclude nested folders** unchecked to include the entire subtree. Check it to list direct children only, for example to omit Disable accounts under Workstations. Save your changes.
+3. **AD status** defaults to **All**. Choose **Enabled** or **Disabled** to filter computers and users. Disabled computers are skipped during automatic checks. Click the OU path or press F4. Select a folder and search depth, then click **Select and load** to remember the location and reload the list. Esc cancels the change. Toggle object types in the main window for a temporary selection. Press **F5** to load records. **Ctrl+F5** bypasses the PC cache. **Ctrl+F** focuses search.
 4. Select a row to see its details. A missing ICMP reply does not prove that the PC is powered off. Open **Details and diagnostics** to review hardware, software and system information.
+
+To reset settings for the current Windows user, choose **Reset settings** or run ADManager.Modern.exe -reset and confirm. The program backs up settings.xml and preserves logs, databases and favorites. Restart after using the settings dialog.
 
 ## Network and printers
 

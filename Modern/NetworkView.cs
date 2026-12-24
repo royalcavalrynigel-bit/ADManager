@@ -13,14 +13,20 @@ public partial class NetworkView : UserControl {
     readonly Func<List<NetworkDevice>> known;
     List<NetworkDevice> current=new List<NetworkDevice>(), comparison;
     string title=Ui.T("Инвентаризация"), message="";
-    bool updating,dirty;
+    bool updating,dirty,fromDirectory;
     NetworkDevice Selected {get{return Devices.SelectedItem as NetworkDevice;}}
     sealed class Snapshot {
         public string FilePath {get;set;}
         public string Title {get;set;}
     }
     Snapshot Baseline {get{return Snapshots.SelectedItem as Snapshot;}}
-    internal NetworkView(Func<List<NetworkDevice>> source){
+    readonly Func<Station,HardwareInventory> readAdapters;
+    readonly Func<string,string> readNeighbor;
+    readonly Queue<NetworkDevice> pending=new Queue<NetworkDevice>();
+    int workers, generation, remaining, total;
+    internal NetworkView(Func<List<NetworkDevice>> source,Func<Station,HardwareInventory> reader=null,Func<string,string> neighbor=null){
+        readNeighbor=neighbor??(ip=>LocalInventory.KnownNeighbor(ip,LocalSubnet.Available(),LocalInventory.Resolve));
+        readAdapters=reader??DirectoryReader.ReadAdapters;
         known=source;
         InitializeComponent();
         InitDiscovery();
@@ -34,7 +40,7 @@ public partial class NetworkView : UserControl {
         OnlyChanges.Click+=(o,e)=>Filter();
         ApplyMac.Click+=(o,e)=>RunLocal(()=>{
             var row=Selected;
-            row.Mac=WakePacket.Normalize(MacBox.Text.Trim());
+            row.SetMac(WakePacket.Normalize(MacBox.Text.Trim()));
             dirty=true;
             message=Ui.T("MAC изменён в текущем списке. Сохраните снимок, чтобы оставить изменение.");
             Filter();
@@ -66,10 +72,56 @@ public partial class NetworkView : UserControl {
     void UseKnown(){
         var rows=known();
         if(rows.Count==0){
+            if(fromDirectory&&original==null&&comparison==null&&!dirty)
+                Replace(rows,Ui.T("Инвентаризация"));
             Status.Text=message=Ui.T("Выберите «Поиск в подсети», загрузите ПК и принтеры из ADManager или импортируйте CSV.");
             return;
         }
-        if(CanDiscard())Replace(rows,"ADManager · "+DateTime.Now.ToString("HH:mm"));
+        if(!CanDiscard())return;
+        Replace(rows,"ADManager · "+DateTime.Now.ToString("HH:mm"));
+        fromDirectory=true;
+        foreach(var row in rows)
+            if(row.Computer!=null&&String.IsNullOrEmpty(row.Mac))pending.Enqueue(row);
+        remaining=total=pending.Count;
+        if(total==0)return;
+        ShowMacProgress();
+        while(workers<6&&pending.Count>0)ReadNextMac();
+    }
+    internal void StopMacReads(){
+        generation++;
+        pending.Clear();
+        MacProgress.Text="";
+    }
+    void ShowMacProgress(){
+        MacProgress.Text=String.Format(Ui.T("MAC по WMI / ARP · проверено {0} из {1}"),total-remaining,total);
+    }
+    async void ReadNextMac(){
+        workers++;
+        try{
+            while(pending.Count>0){
+                int batch=generation;
+                var row=pending.Dequeue();
+                string mac="";
+                bool wmiFailed=false;
+                try{
+                    var adapters=await Task.Run(()=>readAdapters(row.Computer));
+                    mac=adapters.MacFor(row.Ip);
+                }catch(Exception){wmiFailed=true;}
+                // An ambiguous adapter match stays blank.
+                if(wmiFailed&&batch==generation&&String.IsNullOrEmpty(row.Mac)){
+                    try{mac=await Task.Run(()=>readNeighbor(row.Ip));}
+                    catch(Exception){ /* Interface unavailable or no ARP response. */ }
+                }
+                if(batch!=generation)continue;
+                if(!String.IsNullOrEmpty(mac)&&String.IsNullOrEmpty(row.Mac)){
+                    row.SetMac(mac);
+                    if(Selected==row&&MacBox.Text.Length==0)MacBox.Text=mac;
+                }
+                remaining--;
+                ShowMacProgress();
+                if(remaining==0&&Query.Text.Length>0)Filter();
+            }
+        }finally{workers--;}
     }
     async Task ImportCsv(){
         var file=new OpenFileDialog{Filter="CSV (*.csv)|*.csv",Title=Ui.T("Устройства сети")};
@@ -81,7 +133,7 @@ public partial class NetworkView : UserControl {
     async Task ExportCsv(){
         var file=new SaveFileDialog{Filter="CSV (*.csv)|*.csv",FileName="Network-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".csv"};
         if(file.ShowDialog(Window.GetWindow(this))!=true)return;
-        var rows=Devices.Items.Cast<NetworkDevice>().ToList();
+        var rows=Devices.Items.Cast<NetworkDevice>().Select(d=>d.Copy()).ToList();
         await Task.Run(()=>NetworkImport.Write(file.FileName,rows));
         Status.Text=message=Ui.T("Экспортировано строк: ")+rows.Count;
     }
@@ -95,7 +147,8 @@ public partial class NetworkView : UserControl {
     }
     async Task SaveList(){
         Status.Text=Ui.T("Сохранение полного списка…");
-        var path=await Task.Run(()=>NetworkHistory.Save(current));
+        var snapshot=current.Select(d=>d.Copy()).ToList();
+        var path=await Task.Run(()=>NetworkHistory.Save(snapshot));
         if(original==null)dirty=false;
         RefreshHistory(path);
         Status.Text=message=Ui.T("Снимок сохранён. Устройств: ")+current.Count+Ui.T(" (включая скрытые фильтрами).");
@@ -106,6 +159,7 @@ public partial class NetworkView : UserControl {
         Status.Text=Ui.T("Чтение истории…");
         var rows=await Task.Run(()=>NetworkHistory.Load(baseline.FilePath));
         if(compare){
+            StopMacReads();
             var diff=await Task.Run(()=>NetworkHistory.Compare(rows,current));
             Present(diff,baseline.Title+" → "+title);
             Status.Text=message=Ui.T("Новые: ")+diff.Count(r=>r.Change==Ui.T("Новое"))+Ui.T("    Отсутствуют: ")+diff.Count(r=>r.Change==Ui.T("Отсутствует"))+
@@ -113,8 +167,9 @@ public partial class NetworkView : UserControl {
         }else Replace(rows,Ui.T("Снимок ")+baseline.Title);
     }
     internal void Replace(List<NetworkDevice> rows,string label){
+        StopMacReads();
         original=null;
-        current=rows;title=label;dirty=false;
+        current=rows;title=label;dirty=false;fromDirectory=false;
         Present(null,title);
     }
     void Present(List<NetworkDevice> diff,string label){

@@ -13,21 +13,21 @@
     <StackPanel Orientation="Horizontal"><Image Width="17" Height="17" Margin="0,0,7,0" Source="{StaticResource Glyph.Delete}"/><TextBlock Text="Clear" Width="58"/></StackPanel>
    </Button>
   </Grid>
-  <Border Background="#101B2C" BorderBrush="#2A3A51" BorderThickness="1" CornerRadius="11" Padding="5,8,3,8">
+  <Border Background="{DynamicResource JournalBase}" BorderBrush="{DynamicResource JournalEdge}" BorderThickness="1" CornerRadius="8" Padding="5,8,3,8">
     <ListBox Name="Rows" Background="Transparent" BorderThickness="0" Padding="0" SelectionMode="Extended"
              PreviewKeyDown="CopySelection" AutomationProperties.Name="{lang:Tr 'Записи журнала'}" Foreground="White">
      <ListBox.Resources>
-      <SolidColorBrush x:Key="DeskField" Color="#101B2C"/>
-      <SolidColorBrush x:Key="InputEdge" Color="#546D8B"/>
       <Style TargetType="ScrollBar" BasedOn="{StaticResource DeskScrollBar}">
        <Style.Resources>
         <sys:Double x:Key="{x:Static SystemParameters.VerticalScrollBarButtonHeightKey}">52</sys:Double>
        </Style.Resources>
        <Setter Property="Width" Value="11"/>
+       <Setter Property="Background" Value="{DynamicResource JournalBase}"/>
+       <Setter Property="Foreground" Value="{DynamicResource JournalThumb}"/>
       </Style>
       <DataTemplate DataType="{x:Type local:PingEntry}">
        <Grid Width="{DynamicResource PingWidth}" Height="22" ToolTip="{Binding Line}">
-        <Border BorderBrush="#2C3B50" BorderThickness="0,0,1,0" Margin="0,2"/>
+        <Border BorderBrush="{DynamicResource JournalDivider}" BorderThickness="0,0,1,0" Margin="0,2"/>
         <DockPanel Margin="15,0,12,0" VerticalAlignment="Center">
          <TextBlock DockPanel.Dock="Right" Text="{Binding Result}" Foreground="{Binding Tone}"
                     FontWeight="SemiBold" Width="57" Margin="7,0,0,0"/>
@@ -53,8 +53,8 @@
         <Setter.Value><ControlTemplate TargetType="ListBoxItem">
          <Border Name="Surface" Background="Transparent" CornerRadius="4"><ContentPresenter/></Border>
          <ControlTemplate.Triggers>
-          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Background" Value="#1B2C44"/></Trigger>
-          <Trigger Property="IsSelected" Value="True"><Setter TargetName="Surface" Property="Background" Value="#244364"/></Trigger>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Background" Value="{DynamicResource JournalHover}"/></Trigger>
+          <Trigger Property="IsSelected" Value="True"><Setter TargetName="Surface" Property="Background" Value="{DynamicResource JournalSelection}"/></Trigger>
          </ControlTemplate.Triggers>
         </ControlTemplate></Setter.Value>
        </Setter>

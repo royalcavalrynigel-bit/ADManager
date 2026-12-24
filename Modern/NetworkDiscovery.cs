@@ -55,6 +55,7 @@ public partial class NetworkView {
     internal async Task ReadSubnet(LocalSubnet subnet,Func<string,string,string> read){
         if(discovery!=null)return;
         using(var owner=new CancellationTokenSource()){
+            StopMacReads();
             discovery=owner;
             Workspace.IsEnabled=false;
             DiscoveryOverlay.Visibility=Visibility.Visible;
