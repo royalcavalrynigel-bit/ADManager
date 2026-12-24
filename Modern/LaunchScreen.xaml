@@ -2,14 +2,23 @@
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:lang="clr-namespace:Modern" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  Title="AD Manager" WindowStartupLocation="CenterScreen" WindowStyle="None"
- ResizeMode="NoResize" Background="#020B18" Width="836" Height="470.5">
+ ResizeMode="NoResize" Background="{DynamicResource DeskBase}" Width="836" Height="470.5">
  <Viewbox Stretch="Uniform">
   <Grid Width="1672" Height="941">
    <Image Name="Artwork" Source="/ADManager.Modern;component/Startup.png"
           Stretch="Fill" RenderOptions.BitmapScalingMode="HighQuality"/>
+   <Border IsHitTestVisible="False">
+    <Border.Background>
+     <RadialGradientBrush Center="0.5,0.42" GradientOrigin="0.5,0.42" RadiusX="0.72" RadiusY="0.76">
+      <GradientStop Color="#0009090A" Offset="0.26"/>
+      <GradientStop Color="#5009090A" Offset="0.65"/>
+      <GradientStop Color="#CF09090A" Offset="1"/>
+     </RadialGradientBrush>
+    </Border.Background>
+   </Border>
    <StackPanel VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,610,0,0" Width="516">
     <Grid Height="20">
-     <Border Height="10" Background="#071E38" CornerRadius="5" BorderBrush="#487ADCF9" BorderThickness="1"/>
+     <Border Height="10" Background="#18181B" CornerRadius="5" BorderBrush="#487ADCF9" BorderThickness="1"/>
      <Canvas Width="514" Height="10" ClipToBounds="True">
       <Rectangle Name="Light" Width="218" Height="10" RadiusX="5" RadiusY="5">
        <Rectangle.RenderTransform><TranslateTransform X="-218"/></Rectangle.RenderTransform>

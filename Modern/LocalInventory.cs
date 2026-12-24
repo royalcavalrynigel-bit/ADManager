@@ -45,6 +45,11 @@ internal sealed class LocalSubnet {
             }
         }
     }
+    internal bool IsNeighbor(string ip){
+        if(!NetworkDevice.ValidIp(ip)||ip==Local)return false;
+        uint value=Number(IPAddress.Parse(ip));
+        return value>start&&value<end;
+    }
     internal IEnumerable<string> Hosts(){
         for(uint value=start+1;value<end;value++){
             string ip=Address(value);
@@ -68,6 +73,16 @@ internal static class LocalInventory {
         if(status!=0)throw new Win32Exception((int)status);
         if(size!=6||address.Take(6).All(b=>b==0)||(address[0]&1)!=0)return null;
         return BitConverter.ToString(address,0,6).Replace('-',':');
+    }
+    internal static string KnownNeighbor(string ip,IEnumerable<LocalSubnet> interfaces,Func<string,string,string> resolve){
+        LocalSubnet selected=null;
+        foreach(var subnet in interfaces){
+            if(ip==subnet.Local)return null;
+            if(!subnet.IsNeighbor(ip))continue;
+            if(selected!=null)return null;
+            selected=subnet;
+        }
+        return selected==null?null:resolve(selected.Local,ip);
     }
     static string MacKey(string value){
         return (value??"").Replace("-","").Replace(":","").Replace(".","").ToUpperInvariant();

@@ -21,6 +21,7 @@
     <Button Name="Reset" Content="{lang:Tr 'Сбросить'}" Grid.Column="3" Margin="12,0,0,0" VerticalAlignment="Bottom"/>
    </Grid>
   </Border>
+  <TextBlock Name="MacProgress" DockPanel.Dock="Bottom" FontSize="13" Foreground="{DynamicResource Muted}"/>
   <TextBlock Name="Status" DockPanel.Dock="Bottom" Margin="2,8,2,0" FontSize="13" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" MaxHeight="58"/>
   <Grid Margin="0,12,0,0">
    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="286"/></Grid.ColumnDefinitions>
@@ -83,7 +84,7 @@
    </Border>
   </Grid>
  </DockPanel>
- <Grid Name="DiscoveryOverlay" Background="#66071121" Visibility="Collapsed">
+ <Grid Name="DiscoveryOverlay" Background="#70000000" Visibility="Collapsed">
   <Border Style="{StaticResource Panel}" Width="480" Padding="22" VerticalAlignment="Center">
    <StackPanel>
     <TextBlock Text="{lang:Tr 'Поиск в подсети'}" Style="{StaticResource Heading}"/>

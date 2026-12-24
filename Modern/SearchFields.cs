@@ -60,7 +60,7 @@ public partial class Shell {
                 case 10:field=row!=null?row.State:pc.Online;break;
                 case 12:field=row==null?null:row.Role;break;
                 case 13:field=row==null?null:row.Department;break;
-                case 11:field=row!=null?row.Type:Ui.T("ПК");break;
+                case 11:field=row!=null?row.TypeLabel:Ui.T("ПК");break;
             }
             if((field??"").IndexOf(term,StringComparison.CurrentCultureIgnoreCase)<0)return false;
         }
@@ -82,7 +82,7 @@ public partial class Shell {
             var source=computers;
             var token=lifetime.Token;
             var queue=new Queue<IGrouping<string,Station>>(computers.Rows.Concat(aisScan.Rows)
-                .Concat(records.Select(r=>r.PC)).Where(p=>p!=null).GroupBy(p=>p.DeviceKey,StringComparer.OrdinalIgnoreCase));
+                .Concat(records.Select(r=>r.PC)).Where(p=>p!=null&&!p.Disabled).GroupBy(p=>p.DeviceKey,StringComparer.OrdinalIgnoreCase));
             await Task.WhenAll(Enumerable.Range(0,2).Select(async worker=>{
                 while(source==computers&&queue.Count>0&&!token.IsCancellationRequested&&!AnyScan&&!computers.Checking&&!aisScan.Checking){
                     var group=queue.Dequeue();

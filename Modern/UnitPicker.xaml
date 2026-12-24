@@ -1,0 +1,17 @@
+<Window x:Class="Modern.UnitPicker" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:lang="clr-namespace:Modern" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="{lang:Tr 'Выбрать OU'}" Width="590" Height="600" MinWidth="440" MinHeight="460" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
+ Background="{DynamicResource DeskBase}" Foreground="{DynamicResource Ink}" FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True">
+ <DockPanel Margin="18,14">
+  <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+   <Button Name="Apply" Content="{lang:Tr 'Выбрать и загрузить'}" Style="{StaticResource Primary}" DockPanel.Dock="Right" IsDefault="True"/>
+   <Button Content="{lang:Tr 'Отмена'}" IsCancel="True" Style="{StaticResource Quiet}" DockPanel.Dock="Right" Margin="0,0,8,0"/>
+   <TextBlock Name="Error" Foreground="{DynamicResource Danger}" TextWrapping="Wrap" VerticalAlignment="Center" MaxHeight="55" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}"/>
+  </DockPanel>
+  <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+   <Button Name="RefreshTree" DockPanel.Dock="Right" Style="{StaticResource Quiet}" Content="{lang:Tr 'Обновить дерево'}"/>
+   <Image Source="{StaticResource Glyph.Network}" Width="20" Height="20" Margin="0,0,9,0"/>
+   <TextBlock Name="Host" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}"/>
+  </DockPanel>
+  <lang:UnitBrowser x:Name="Browser"/>
+ </DockPanel>
+</Window>

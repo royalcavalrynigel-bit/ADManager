@@ -38,8 +38,8 @@ public partial class Shell:Window {
     private string directoryQuery="";
     private Station Selected {get{return Table.SelectedItem as Station;}}
     DirectoryScope scope;
-    Branch Current {get{return Kind.SelectedItem as Branch;}}
-    bool Compact {get{return Current!=null&&!Current.Machines;}}
+    AdObjects SelectedTypes {get{return DirectoryScope.Selection(PickComputers,PickUsers,PickGroups);}}
+    bool Compact {get{return SelectedTypes!=AdObjects.Computers;}}
     List<DirectoryRow> records=new List<DirectoryRow>();
     void ReloadFavorites(){
         try{
@@ -54,7 +54,7 @@ public partial class Shell:Window {
         var active=page==Page.Network?NetworkTab:page==Page.Builder?Builder:monitor?Monitor:favorite?Favorites:Machines;
         foreach(var button in new[]{Machines,Monitor,Favorites,Builder,NetworkTab})
             button.Tag=button==active?"active":"";
-        TitleText.Text=favorite?Ui.T("Избранное"):Compact?(Current.Kind=="user"?Ui.T("Пользователи"):Ui.T("Объекты AD")):
+        TitleText.Text=favorite?Ui.T("Избранное"):Compact?(SelectedTypes==AdObjects.Users?Ui.T("Пользователи"):Ui.T("Объекты AD")):
             monitor?Ui.T("Контроль АИС"):Ui.T("Рабочие места");
         SearchHint.Text=favorite?Ui.T("Имя, логин, домен"):Compact?Ui.T("Имя, логин, отдел, должность"):Ui.T("ПК, кабинет, IP, телефон");
         Search.ToolTip=SearchHint.Text;
@@ -86,18 +86,15 @@ public partial class Shell:Window {
             if(ais==monitor&&fav==favorite)return;
         }
         if(fav){Mode(false,true);Search.Clear();ReloadFavorites();return;}
-        if(Compact&&!AnyScan){
-            var first=Kind.Items.Cast<Branch>().FirstOrDefault(b=>b.Machines);
-            if(first!=null)Kind.SelectedItem=first;
-        }
+        if(Compact&&!AnyScan&&ais)SelectTypes(AdObjects.Computers);
         if(!Compact||!ais)Mode(ais,fav);
     }
+    AccountFilter StateFilter {get{return (AccountFilter)AccountState.SelectedIndex;}}
     string PrinterScope(){
-        string path=scope.Domain+"/"+DirectoryScope.Nodes(Current.Path)+scope.Suffix(Office.IsReadOnly?"":Office.Text.Trim());
-        return path.ToUpperInvariant()+(Disabled.IsChecked==true?"|disabled":"");
+        return scope.LdapPath.ToUpperInvariant()+(scope.Direct?"|direct":"")+(StateFilter==AccountFilter.Disabled?"|disabled":"");
     }
     void OpenPrinters(){
-        if(Current==null||Compact)return;
+        if(Compact||!scope.Ready)return;
         try{
             string key=PrinterScope();
             var existing=Application.Current.Windows.OfType<Printers>().FirstOrDefault(w=>w.ScopeId==key);
@@ -107,26 +104,35 @@ public partial class Shell:Window {
                 if(loaded)existing.UpdateTargets(rows.Select(x=>x.Copy()).ToList());
                 return;
             }
-            new Printers(loaded?rows.Select(x=>x.Copy()).ToList():new List<Station>(),Office.Text+"   /   "+Current.Path,key).Show();
+            new Printers(loaded?rows.Select(x=>x.Copy()).ToList():new List<Station>(),scope.Unit,key).Show();
         }catch(Exception ex){Dialog.Show(this,ex.Message,Ui.T("Принтеры"));}
     }
-    void Configure(){
+    async Task PickUnit(){
+        if(AnyScan||checking)return;
+        if(String.IsNullOrWhiteSpace(scope.Domain)){Desktop.Preferences();return;}
+        var picker=new UnitPicker(scope){Owner=this};
+        if(picker.ShowDialog()!=true)return;
+        Configure(true);
+        await Load();
+    }
+    void Configure(bool keepFilters=false){
         scope=DirectoryScope.Current();
         DomainName.Text=String.IsNullOrWhiteSpace(scope.Domain)?Ui.T("Не настроен"):scope.Domain;
-        Office.IsReadOnly=!scope.Pattern.Contains("{код}");
-        Office.ToolTip=Ui.T("Подразделение");
-        if(Office.IsReadOnly)Office.Text=scope.Pattern.Length==0?Ui.T("Корень"):scope.Pattern;
-        else Office.Text=DirectoryScope.LastCode();
-        Kind.ItemsSource=Branch.Parse(scope.Branches);
-        Kind.SelectedIndex=0;
+        if(scope.Ready)DomainName.Text+="   ·   "+(scope.Direct?Ui.T("Только выбранная OU"):Ui.T("Включая вложенные OU"));
+        PrintersButton.IsEnabled=scope.Ready;
+        UnitName.Text=scope.Unit==""?Ui.T("Выбрать OU"):scope.Unit;
+        ChooseUnit.ToolTip=Ui.T("Открыть дерево (F4)")+" · "+UnitName.Text+" · "+(scope.Direct?Ui.T("Только выбранная OU"):Ui.T("Включая вложенные OU"));
+        if(!keepFilters)AccountState.SelectedIndex=0;
+        SelectTypes(keepFilters?SelectedTypes:scope.Objects);
     }
-    void SwitchBranch(){
+    internal void SelectTypes(AdObjects types){
+        PickComputers.IsChecked=types.HasFlag(AdObjects.Computers);
+        PickUsers.IsChecked=types.HasFlag(AdObjects.Users);
+        PickGroups.IsChecked=types.HasFlag(AdObjects.Groups);
+        if(types==AdObjects.Groups)AccountState.SelectedIndex=0;
         Fields.Children.Clear();
         InvalidateScope();
-        bool compact=Compact;
-        Mode(!compact&&monitor,false);
-        Disabled.IsEnabled=Current!=null;
-        if(!Disabled.IsEnabled)Disabled.IsChecked=false;
+        Mode(!Compact&&monitor,false);
     }
     void HeaderSizeChanged(object sender,SizeChangedEventArgs e){
         BrandName.Visibility=e.NewSize.Width<1130?Visibility.Collapsed:Visibility.Visible;
@@ -218,7 +224,7 @@ public partial class Shell:Window {
         PingHistory.Click+=(o,e)=>Desktop.Journal(false,false,true);
         History.Click+=(o,e)=>Desktop.Journal();
         Theme.Click+=(o,e)=>{
-            bool dark=Desktop.Get("Theme")!="dark";
+            bool dark=!Desktop.Dark;
             Desktop.Save("Theme",dark?"dark":"light");Desktop.Palette(dark);
         };
         Prefs.Click+=(o,e)=>Desktop.Preferences();
@@ -229,8 +235,9 @@ public partial class Shell:Window {
             var network=NetworkHost.Content as NetworkView;
             if(network!=null&&(!network.IsEnabled||!network.CanDiscard())){e.Cancel=true;return;}
             if(builderView!=null&&!builderView.CanClose()){e.Cancel=true;return;}
-            if(network!=null)network.StopDiscovery();
+            if(network!=null){network.StopMacReads();network.StopDiscovery();}
         foreach(var state in new[]{computers,aisScan})if(state.Source!=null)state.Source.Cancel();
+            if(Desktop.ProfileReset)return;
             Desktop.Save("Width",RestoreBounds.Width.ToString(System.Globalization.CultureInfo.InvariantCulture));
             Desktop.Save("AdminColumns",String.Join(",",Table.Columns.Select(c=>c.Width.IsStar?0:(int)c.ActualWidth)));
         };
@@ -239,11 +246,12 @@ public partial class Shell:Window {
             int value; if(Int32.TryParse(widths[i],out value)&&value>=45&&value<=900) Table.Columns[i].Width=value;
         }
         Mode(false,false);Describe();
-        Office.ToolTipOpening+=(o,e)=>Office.ToolTip=Office.IsReadOnly?Ui.T("Фиксированный путь · ")+Office.Text:Ui.T("Введите код и нажмите Enter. ")+Office.Text;
-        Office.TextChanged+=(o,e)=>InvalidateScope();
-        Office.KeyDown+=async(o,e)=>{if(e.Key==Key.Enter&&scan==null){e.Handled=true;await Load(Keyboard.Modifiers.HasFlag(ModifierKeys.Control));}};
-        Kind.SelectionChanged+=(o,e)=>SwitchBranch();
-        Disabled.Click+=(o,e)=>InvalidateScope();
+        ChooseUnit.Click+=async(o,e)=>await PickUnit();
+        foreach(var pick in new[]{PickComputers,PickUsers,PickGroups})pick.Click+=(o,e)=>{
+            if(SelectedTypes==0){((CheckBox)o).IsChecked=true;return;}
+            SelectTypes(SelectedTypes);
+        };
+        AccountState.SelectionChanged+=(o,e)=>{if(scope!=null)InvalidateScope();};
         Configure();
         ReloadFavorites();
         FavoriteEntry.FavoritesChanged+=ReloadFavorites;
@@ -252,18 +260,18 @@ public partial class Shell:Window {
         Closed+=(o,e)=>Desktop.SettingsChanged-=OnPreferences;
         PreviewKeyDown+=async(o,e)=>{
         if(page!=Page.Directory)return;
-        if(e.Key==Key.F5&&scan==null){e.Handled=true;await Load(Keyboard.Modifiers.HasFlag(ModifierKeys.Control));}
+        if(e.Key==Key.F4&&Keyboard.Modifiers==ModifierKeys.None&&!AccountState.IsDropDownOpen){e.Handled=true;await PickUnit();}
+        else if(e.Key==Key.F5&&scan==null){e.Handled=true;await Load(Keyboard.Modifiers.HasFlag(ModifierKeys.Control));}
             else if(e.Key==Key.F && Keyboard.Modifiers==ModifierKeys.Control){Search.Focus();Search.SelectAll();e.Handled=true;}
             else if(e.Key==Key.F8&&Active!=null&&Active.PC!=null){Desktop.Connect(Active.PC);e.Handled=true;}
         };
     }
-    void OnPreferences(){
+    void OnPreferences(){ApplyPreferences(true);}
+    void ApplyPreferences(bool saved){
         var next=DirectoryScope.Current();
-        if(next.Domain==scope.Domain&&next.Root==scope.Root&&next.Pattern==scope.Pattern&&next.Branches==scope.Branches&&next.Legacy==scope.Legacy)return;
         if(AnyScan)return;
-        string entered=Office.IsReadOnly||next.Domain!=scope.Domain?null:Office.Text;
+        if(next.Domain==scope.Domain&&next.Unit==scope.Unit&&next.Objects==scope.Objects&&next.Direct==scope.Direct&&(!saved||SelectedTypes==next.Objects))return;
         Configure();ReloadFavorites();
-        if(entered!=null&&!Office.IsReadOnly)Office.Text=entered;
     }
     void Mode(bool ais,bool fav) {
         bool changed=monitor!=ais||favorite!=fav;
@@ -281,8 +289,10 @@ public partial class Shell:Window {
         Filters.Visibility=Table.Visibility=PrintersButton.Visibility=Listing?Visibility.Collapsed:Visibility.Visible;
         Records.Visibility=Listing?Visibility.Visible:Visibility.Collapsed;
         Records.Columns[2].Visibility=Records.Columns[3].Visibility=fav?Visibility.Collapsed:Visibility.Visible;
-        Records.Columns[4].Visibility=fav||Current==null||Current.Kind!="user"?Visibility.Visible:Visibility.Collapsed;
-        for(int i=5;i<7;i++)Records.Columns[i].Visibility=fav?Visibility.Visible:Visibility.Collapsed;
+        Records.Columns[4].Visibility=fav||SelectedTypes!=AdObjects.Users?Visibility.Visible:Visibility.Collapsed;
+        Records.Columns[5].Visibility=fav||SelectedTypes.HasFlag(AdObjects.Users)?Visibility.Visible:Visibility.Collapsed;
+        Records.Columns[6].Visibility=fav?Visibility.Visible:Visibility.Collapsed;
+        Records.Columns[7].Visibility=fav||SelectedTypes!=AdObjects.Groups?Visibility.Visible:Visibility.Collapsed;
         connectivity=fav?0:ActiveScan.Connectivity;
         if(changed&&!fav&&page==Page.Directory)Search.Text=ActiveScan.Query;
         UpdateHeader();
@@ -298,10 +308,11 @@ public partial class Shell:Window {
         if(AnyScan)return;
         computers=new ScanState();aisScan=new ScanState();records.Clear();
         connectivity=0;ScanProgress.Value=0;
+        if(!favorite){Fields.Children.Clear();Search.Clear();}
         Table.SelectedItem=null;
         Describe();Filter();
         Status.Text=String.IsNullOrWhiteSpace(scope.Domain)?Ui.T("Домен не настроен"):
-            !Office.IsReadOnly&&String.IsNullOrWhiteSpace(Office.Text)?Ui.T("Ожидание ввода подразделения"):Ui.T("F5  ·  Загрузить список");
+            !scope.Ready?Ui.T("Выберите OU для поиска."):Ui.T("F5  ·  Загрузить список");
     }
     static string Present(string s){return String.IsNullOrWhiteSpace(s)?"—":s;}
     void Describe(){
@@ -330,13 +341,13 @@ public partial class Shell:Window {
             String.Join(" ",s.Name,s.Owner,s.Login,s.Person,s.Ip,s.Location,s.Phone,s.Os,s.Version).IndexOf(text,StringComparison.CurrentCultureIgnoreCase)>=0;
     }
     bool NoAnswer(Station s){return s.Online==Ui.T("Нет ICMP")||s.Online==Ui.T("Ошибка DNS")||s.Online==Ui.T("Тайм-аут");}
-    enum NextStep { None, Settings, Office, Refresh, ClearSearch, Machines }
+    enum NextStep { None, Settings, Unit, Refresh, ClearSearch, Machines }
     NextStep nextStep;
 
     async void EmptyActionClick(object sender,RoutedEventArgs e){
         switch(nextStep){
+            case NextStep.Unit: await PickUnit();break;
             case NextStep.Settings: Desktop.Preferences();break;
-            case NextStep.Office: Office.Focus();Office.SelectAll();break;
             case NextStep.Refresh: await Load();break;
             case NextStep.ClearSearch: Fields.Children.Clear();Search.Clear();Filter();Search.Focus();break;
             case NextStep.Machines: NavigateDirectory(false,false);break;
@@ -355,8 +366,7 @@ public partial class Shell:Window {
     }
 
     void UpdateRefresh(){
-        Refresh.IsEnabled=scan==null&&!checking&&(favorite||scope!=null&&!String.IsNullOrWhiteSpace(scope.Domain)
-            &&(Office.IsReadOnly||!String.IsNullOrWhiteSpace(Office.Text)));
+        Refresh.IsEnabled=scan==null&&!checking&&(favorite||scope!=null&&scope.Ready);
     }
 
     void UpdateResults(int visible){
@@ -367,7 +377,6 @@ public partial class Shell:Window {
         Grid.SetColumnSpan(ResultPanel,showDetails?1:3);
         ResultTables.Visibility=ResultsBar.Visibility=hasList?Visibility.Visible:Visibility.Collapsed;
         ScanProgress.Visibility=scan!=null?Visibility.Visible:Visibility.Collapsed;
-        OfficeHint.Visibility=Office.Text.Length==0&&!Office.IsReadOnly?Visibility.Visible:Visibility.Collapsed;
         Export.IsEnabled=visible>0;
         UpdateRefresh();
         Empty.Visibility=visible==0?Visibility.Visible:Visibility.Collapsed;
@@ -380,16 +389,16 @@ public partial class Shell:Window {
         else if(scan!=null)
             EmptyMessage(Ui.T("Чтение Active Directory"),Ui.T("Результаты появятся по мере загрузки."),"\uE895");
         else if(loadError!=null)
-            EmptyMessage(loadError,Ui.T("Проверьте подразделение и путь к ветке в настройках."),"\uE7BA",NextStep.Settings,Ui.T("Открыть настройки"));
+            EmptyMessage(loadError,Ui.T("Проверьте домен и путь к OU в настройках."),"\uE7BA",NextStep.Settings,Ui.T("Открыть настройки"));
         else if(!loaded){
             if(scope==null||String.IsNullOrWhiteSpace(scope.Domain))
                 EmptyMessage(Ui.T("Настройте подключение к домену"),Ui.T("Укажите DNS-имя домена, чтобы загрузить объекты из Active Directory."),null,NextStep.Settings,Ui.T("Настроить домен"));
-            else if(!Office.IsReadOnly&&String.IsNullOrWhiteSpace(Office.Text))
-                EmptyMessage(Ui.T("Введите подразделение"),Ui.T("Укажите код или название подразделения и нажмите Enter."),null,NextStep.Office,Ui.T("Перейти к вводу"));
+            else if(!scope.Ready)
+                EmptyMessage(Ui.T("Выберите OU для поиска."),Ui.T("Откройте дерево домена и выберите папку для поиска."),null,NextStep.Unit,Ui.T("Выбрать OU"));
             else
-                EmptyMessage(Ui.T("Загрузите список из Active Directory"),Ui.T("Проверьте выбранную ветку и нажмите F5."),null,NextStep.Refresh,Ui.T("Загрузить список"));
+                EmptyMessage(Ui.T("Загрузите список из Active Directory"),Ui.T("Проверьте OU и типы объектов, затем нажмите F5."),null,NextStep.Refresh,Ui.T("Загрузить список"));
         }else if(total==0)
-            EmptyMessage(Compact?Ui.T("Ветка пуста"):Ui.T("Нет устройств в AD"),Ui.T("Проверьте подразделение, ветку и фильтр отключённых записей."),"\uE8B7");
+            EmptyMessage(Compact?Ui.T("Ветка пуста"):Ui.T("Нет устройств в AD"),Ui.T("Проверьте OU, глубину поиска и фильтр отключённых записей."),"\uE8B7");
         else if(Fields.Children.Count>0||!String.IsNullOrWhiteSpace(directoryQuery))
             EmptyMessage(Ui.T("Нет совпадений"),Ui.T("Измените запрос или проверьте фильтры."),"\uE721",NextStep.ClearSearch,Ui.T("Очистить поиск"));
         else
@@ -420,8 +429,8 @@ public partial class Shell:Window {
     }
     void ShowScan(){
         bool busy=scan!=null;
-        Prefs.IsEnabled=Office.IsEnabled=Kind.IsEnabled=!AnyScan;
-        Disabled.IsEnabled=!AnyScan&&Current!=null;
+        Prefs.IsEnabled=ChooseUnit.IsEnabled=ObjectChoices.IsEnabled=!AnyScan;
+        AccountState.IsEnabled=!AnyScan&&SelectedTypes!=AdObjects.Groups;
         Ping.IsEnabled=Check.IsEnabled=!busy&&!checking;
         Stop.IsEnabled=busy&&!scan.IsCancellationRequested;
         Stop.Visibility=busy?Visibility.Visible:Visibility.Collapsed;
@@ -437,49 +446,44 @@ public partial class Shell:Window {
         if(favorite){ReloadFavorites();return Task.FromResult(false);}
         return monitor?RunScan(aisScan,true,force):RunScan(computers,false,force);
     }
-    async Task RunScan(ScanState state,bool ais,bool force){
-        if(state.Source!=null||state.Checking||Current==null)return;
-        string code=Office.IsReadOnly?"":Office.Text.Trim();
-        var branch=Current;
-        var users=Kind.Items.Cast<Branch>().FirstOrDefault(b=>b.Kind=="user");
-        bool disabled=Disabled.IsChecked==true;
+    async Task RunScan(ScanState state,bool ais,bool force,ProbeStation probe=null){
+        if(state.Source!=null||state.Checking||!scope.Ready)return;
+        var types=SelectedTypes;
+        var status=StateFilter;
         state.Source=new CancellationTokenSource();
         var token=state.Source.Token;
         state.Error=null;state.Loaded=false;state.Finished=0;state.Selection=null;
         state.Rows=new List<Station>();
-        if(!branch.Machines)records.Clear();
+        if(Compact)records.Clear();
         state.Status=Ui.T("Чтение Active Directory…");
         ShowScan();Filter();
         string path="";
         try{
             var config=scope;
-            string suffix=await Task.Run(()=>config.Suffix(code),token);
-            token.ThrowIfCancellationRequested();
-            path=config.Domain+"/"+DirectoryScope.Nodes(branch.Path)+suffix;
-            string profiles=config.Domain+"/"+DirectoryScope.Nodes(users==null?"Users":users.Path)+suffix;
-            if(!Office.IsReadOnly)Desktop.Save("Office",code);
-            if(!branch.Machines){
-                var paths=Kind.Items.Cast<Branch>().Where(b=>b.Kind=="pc").Select(b=>scope.Domain+"/"+DirectoryScope.Nodes(b.Path)+suffix).ToArray();
+            path=config.LdapPath;
+            if(types!=AdObjects.Computers){
                 string warning="";
                 var resultRows=await Task.Run(()=>{
-                    var result=DirectoryScope.ReadRows(path,disabled,token);
-                    if(!disabled&&result.Any(r=>r.Type=="user")){
-                        try{
-                            var machines=paths.SelectMany(p=>DirectoryReader.Load(p,profiles,false,true,token)).ToList();
-                            DirectoryRow.Link(result,machines);
-                        }catch(COMException ex){warning=Ui.T("Связь с ПК не определена • ")+ex.Message;}
+                    var result=config.ReadRows(types,status,token);
+                    var machines=new List<Station>();
+                    if(types.HasFlag(AdObjects.Computers))
+                        machines=DirectoryReader.Load(config,status,token);
+                    else if(result.Any(r=>r.Type=="user"&&!r.Disabled)){
+                        try{machines=DirectoryReader.Load(config,AccountFilter.Active,token);}
+                        catch(COMException ex){warning=Ui.T("Связь с ПК не определена • ")+ex.Message;}
                     }
-                    return result;
-                });
+                    foreach(var machine in machines.Where(pc=>!pc.Disabled))machine.Online="—";
+                    return DirectoryScope.Combine(result,machines,types);
+                },token);
                 token.ThrowIfCancellationRequested();
                 records=resultRows;state.Loaded=true;state.Status=warning!=""?warning:Ui.T("Объектов в AD   ")+records.Count+"   ·   "+path;return;
             }
-            var devices=await Task.Run(()=>DirectoryReader.Load(path,profiles,disabled,branch.Kind=="pc",token),token);
+            var devices=await Task.Run(()=>DirectoryReader.Load(config,status,token),token);
             token.ThrowIfCancellationRequested();
         
             state.Rows=devices;state.Loaded=true;
         if(state==ActiveScan&&!favorite){Filter();ShowScan();}
-            await Poll(state,ais,token,(pc,checkAis,ct)=>DirectoryReader.BoundedProbe(pc,checkAis,ct,force:force));
+            await Poll(state,ais,token,probe??((pc,checkAis,ct)=>DirectoryReader.BoundedProbe(pc,checkAis,ct,force:force)));
             token.ThrowIfCancellationRequested();
             state.Status=Ui.T("Список от ")+DateTime.Now.ToShortTimeString()+Ui.T(" • Из кэша: сеть ")+devices.Count(p=>p.NetworkReused)
                 +(ais?Ui.T(", АИС ")+devices.Count(p=>p.AisReused):"")+Ui.T(" • Ctrl+F5 без кэша • ")+path;
@@ -492,7 +496,7 @@ public partial class Shell:Window {
         }catch(Exception ex){state.Error=Ui.T("Ошибка загрузки");state.Status=state.Error+" • "+ex.Message;}
         finally{
             state.Source.Dispose();state.Source=null;
-            if(!AnyScan)OnPreferences();
+            if(!AnyScan)ApplyPreferences(false);
             if(state==ActiveScan&&!favorite){Filter();Describe();}
             ShowScan();
         }
@@ -504,7 +508,7 @@ public partial class Shell:Window {
         await Task.WhenAll(Enumerable.Range(0,8).Select(async i=>{
             while(queue.Count>0&&!token.IsCancellationRequested){
                 var pc=queue.Dequeue();
-                await probe(pc,ais,token);
+                if(!pc.Disabled)await probe(pc,ais,token);
                 if(token.IsCancellationRequested)break;
                 state.Finished++;
                 state.Status=Ui.T("Проверено ")+state.Finished+Ui.T(" из ")+state.Rows.Count;
@@ -525,7 +529,7 @@ public partial class Shell:Window {
         }else if(Compact){
             lines.Add(Ui.T("Имя;Логин;Описание;Состояние;Тип"));
             foreach(var r in Records.Items.Cast<DirectoryRow>())
-                lines.Add(String.Join(";",new[]{r.Name,r.Login,r.Description,r.State,r.Type}.Select(Cell)));
+                lines.Add(String.Join(";",new[]{r.Name,r.Login,r.Description,r.State,r.TypeLabel}.Select(Cell)));
         }else{
             lines.Add(Ui.T("Компьютер;Связь;Описание;Кабинет;IP;Телефон;ОС;Версия АИС"));
             foreach(var s in Table.Items.Cast<Station>())
