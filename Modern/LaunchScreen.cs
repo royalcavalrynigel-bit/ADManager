@@ -11,6 +11,7 @@ public partial class LaunchScreen : Window {
     readonly TaskCompletionSource<bool> skip = new TaskCompletionSource<bool>();
     public LaunchScreen(){
         InitializeComponent();
+        WindowButtons.AddOutline(this);
         var area=SystemParameters.WorkArea;
         double scale=Math.Min(1,Math.Min(area.Width/Width,area.Height/Height)*.90);
         Width*=scale;

@@ -94,7 +94,7 @@ public partial class SessionJournal:UserControl {
 public partial class LogWindow:Window {
     internal LogWindow(){
         InitializeComponent();
-        CaptionButtons.Attach(this,Workspace);
+        CaptionButtons.Attach(this);
         Journal.Actions.Visibility=Visibility.Collapsed;
     }
 }

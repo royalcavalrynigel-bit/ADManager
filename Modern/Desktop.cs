@@ -164,6 +164,7 @@ internal static class Desktop {
         r["DeskBase"]=Brush(blue?"0A101B":dark?"09090A":"F2F5FA");
         r["DeskPanel"]=Brush(blue?"121B2B":dark?"161618":"FFFFFF");
         r["DeskField"]=Brush(blue?"0D1523":dark?"101012":"F8FAFE");
+        r["WindowOutline"]=Brush(blue?"465B76":dark?"52565F":"B4C1D1");
         r["DeskEdge"]=Brush(blue?"263449":dark?"303033":"D9E1EC");
         r["DeskHeader"]=Brush(blue?"1B283B":dark?"222225":"EDF2F9");
         r["DeskSignal"]=Brush(blue?"55DFD0":dark?"61D8C0":"006C77");

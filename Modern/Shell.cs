@@ -139,7 +139,7 @@ public partial class Shell:Window {
     }
     public Shell() {
         InitializeComponent();
-        CaptionButtons.Attach(this,Workspace);
+        CaptionButtons.Attach(this);
         Identity.Text=System.Security.Principal.WindowsIdentity.GetCurrent().Name;
         double width;
         if(Double.TryParse(Desktop.Get("Width"),System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,out width)&&width>=MinWidth)Width=width;

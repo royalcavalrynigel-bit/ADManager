@@ -28,11 +28,24 @@ public partial class WindowButtons:UserControl {
         System.Windows.Shell.WindowChrome.SetWindowChrome(window,new System.Windows.Shell.WindowChrome{
             CaptionHeight=33,GlassFrameThickness=new Thickness(0),ResizeBorderThickness=new Thickness(5),
             UseAeroCaptionButtons=false,CornerRadius=new CornerRadius(0)});
-        buttons.Attach(window,root);
+        buttons.Attach(window);
         if(window.ResizeMode!=ResizeMode.CanResize&&window.ResizeMode!=ResizeMode.CanResizeWithGrip)
             buttons.MaximizeWindow.Visibility=Visibility.Collapsed;
     }
-    internal void Attach(Window window, FrameworkElement workspace){
+    // Overlay the outline so the caption and resize hit areas keep their original coordinates.
+    internal static Grid AddOutline(Window window){
+        var body=(UIElement)window.Content;
+        window.Content=null;
+        var layer=new Grid();
+        layer.Children.Add(body);
+        var outline=new Border{BorderThickness=new Thickness(1),IsHitTestVisible=false,SnapsToDevicePixels=true};
+        outline.SetResourceReference(Border.BorderBrushProperty,"WindowOutline");
+        layer.Children.Add(outline);
+        window.Content=layer;
+        return layer;
+    }
+    internal void Attach(Window window){
+        var layer=AddOutline(window);
         MinimizeWindow.Click+=(o,e)=>SystemCommands.MinimizeWindow(window);
         MaximizeWindow.Click+=(o,e)=>{
             if(window.WindowState==WindowState.Maximized)SystemCommands.RestoreWindow(window);
@@ -43,7 +56,7 @@ public partial class WindowButtons:UserControl {
             if(window.WindowState==WindowState.Minimized)return;
             bool full=window.WindowState==WindowState.Maximized;
             // Windows places the invisible resize frame outside the work area when maximized.
-            workspace.Margin=full?MaximizedFrame(window):new Thickness(0);
+            layer.Margin=full?MaximizedFrame(window):new Thickness(0);
             MaximizeWindow.Content=full?"\uE923":"\uE922";
             MaximizeWindow.ToolTip=full?Ui.T("Восстановить"):Ui.T("Развернуть");
         };

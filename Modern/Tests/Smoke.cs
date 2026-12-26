@@ -211,6 +211,13 @@ internal partial class Smoke {
         panel.Measure(new Size(width,height));panel.Arrange(new Rect(0,0,width,height));panel.UpdateLayout();
         System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle,new Action(()=>{}));
         panel.UpdateLayout();
+        if(System.Windows.Shell.WindowChrome.GetWindowChrome(win)!=null||win is LaunchScreen){
+            var layer=root as Grid;
+            var edge=layer!=null&&layer.Children.Count==2?layer.Children[1] as Border:null;
+            Check(edge!=null&&!edge.IsHitTestVisible&&edge.BorderThickness==new Thickness(1)&&
+                edge.BorderBrush==Application.Current.Resources["WindowOutline"]&&edge.RenderSize==panel.RenderSize,
+                "Full window outline "+name);
+        }
         var shell=win as Shell;
         if(shell!=null){
             var chrome=System.Windows.Shell.WindowChrome.GetWindowChrome(shell);

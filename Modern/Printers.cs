@@ -133,7 +133,7 @@ public partial class Printers:Window {
     PrinterGroup Current {get{return List.SelectedItem as PrinterGroup;}}
     internal Printers(List<Station> pcs,string scope,string id="DEMO"){
         InitializeComponent();
-        CaptionButtons.Attach(this,Workspace);
+        CaptionButtons.Attach(this);
         Width=Math.Min(Width,SystemParameters.WorkArea.Width);
         Height=Math.Min(Height,SystemParameters.WorkArea.Height);
         ScopeId=id;label=scope;
